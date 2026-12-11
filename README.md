@@ -73,6 +73,11 @@ These shortcuts apply when the Secondary Explorer view is focused.
 | `F2`         | Rename the selected item          |
 | `Delete`     | Delete the selected item          |
 | `Ctrl+Z`     | Undo the last supported operation |
+| `Ctrl+P`     | Search files in the Secondary Explorer |
+
+### Search files
+
+Run **Secondary Explorer: Search Files** (view title search icon or `Ctrl+P` while the view is focused). With no input it lists your recently opened files (opened from the Secondary Explorer, most recent first, kept per workspace). Typing searches every file under the configured paths, respecting each path's `include`/`exclude` (`exclude` wins), with exact filename matches first. For a path whose `basePath` is a file, its custom `name` is searchable too. Each row has an **Open to the Side** button; recent rows also have a **Remove** button to drop them from the recent list.
 
 ### Quick view actions
 
@@ -142,7 +147,7 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
   "secondaryExplorer.paths": [
     // Simple paths
 
-    "${workspaceFolder",
+    "${workspaceFolder}",
     "${workspaceFolders[0]}/guides",
     "${workspaceFolders[0]:Docs}/docs",
     "${userHome}/workspace",

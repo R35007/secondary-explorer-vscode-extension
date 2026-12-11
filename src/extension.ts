@@ -8,6 +8,7 @@ import { registerCommands } from './commands';
 import { UndoAction } from './commands/crud';
 import { TreeDataProvider, TreeDragAndDropController } from './providers';
 import { registerPathWatchers } from './registerPathWatchers';
+import { RecentFiles } from './RecentFiles';
 import { Settings } from './Settings';
 import { log, setContext } from './utils';
 
@@ -20,6 +21,8 @@ export async function activate(context: vscode.ExtensionContext) {
   await setContext('secondaryExplorer.hasValidPaths', false);
 
   const provider = new TreeDataProvider();
+  context.subscriptions.push(provider);
+  RecentFiles.init(context);
   const undoState: { action: UndoAction | null } = { action: null };
   const treeView = vscode.window.createTreeView('secondaryExplorerView', {
     treeDataProvider: provider,
@@ -45,32 +48,43 @@ export async function activate(context: vscode.ExtensionContext) {
         return;
       }
     }
+    treeView.description = undefined;
     treeView.title = 'Secondary Explorer';
   }
 
   updateViewTitle();
-  vscode.workspace.onDidChangeConfiguration((e) => {
-    if (
-      e.affectsConfiguration('secondaryExplorer.paths') ||
-      e.affectsConfiguration('secondaryExplorer.groupByTags') ||
-      e.affectsConfiguration('secondaryExplorer.viewAsList') ||
-      e.affectsConfiguration('secondaryExplorer.showEmptyDirectories') ||
-      e.affectsConfiguration('secondaryExplorer.showUntaggedAtRoot') ||
-      e.affectsConfiguration('secondaryExplorer.addFoldersOnly') ||
-      e.affectsConfiguration('secondaryExplorer.rootPathSortOrder') ||
-      e.affectsConfiguration('secondaryExplorer.itemsSortOrderPattern')
-    ) {
-      log('Configuration changed, refreshing view');
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (
+        e.affectsConfiguration('secondaryExplorer.paths') ||
+        e.affectsConfiguration('secondaryExplorer.groupByTags') ||
+        e.affectsConfiguration('secondaryExplorer.viewAsList') ||
+        e.affectsConfiguration('secondaryExplorer.showEmptyDirectories') ||
+        e.affectsConfiguration('secondaryExplorer.showUntaggedAtRoot') ||
+        e.affectsConfiguration('secondaryExplorer.addFoldersOnly') ||
+        e.affectsConfiguration('secondaryExplorer.rootPathSortOrder') ||
+        e.affectsConfiguration('secondaryExplorer.itemsSortOrderPattern')
+      ) {
+        log('Configuration changed, refreshing view');
 
-      if (e.affectsConfiguration('secondaryExplorer.paths')) {
-        provider.loadPaths();
-        registerPathWatchers(context, provider, Settings.parsedPaths);
-        updateViewTitle();
+        if (e.affectsConfiguration('secondaryExplorer.paths')) {
+          provider.loadPaths();
+          registerPathWatchers(context, provider, Settings.parsedPaths);
+          updateViewTitle();
+        }
+
+        provider.refresh();
       }
-
+    }),
+    // Paths using ${workspaceFolder} variables resolve differently when workspace folders change
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      log('Workspace folders changed, refreshing view');
+      provider.loadPaths();
+      registerPathWatchers(context, provider, Settings.parsedPaths);
+      updateViewTitle();
       provider.refresh();
-    }
-  });
+    }),
+  );
 
   context.subscriptions.push(treeView.onDidChangeSelection((e) => setContext('secondaryExplorer.hasSelection', e.selection.length > 0)));
 

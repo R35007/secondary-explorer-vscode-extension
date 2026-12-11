@@ -2,7 +2,7 @@
   "name": "secondary-explorer",
   "displayName": "Secondary Explorer",
   "description": "Adds a secondary explorer view to manage files and folders outside the default workspace explorer.",
-  "version": "16.1.0",
+  "version": "17.0.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
@@ -46,180 +46,222 @@
   "contributes": {
     "commands": [
       {
+        "command": "secondary-explorer.searchFiles",
+        "category": "Secondary Explorer",
+        "title": "Search Files",
+        "icon": "$(search)"
+      },
+      {
         "command": "secondary-explorer.openFile",
+        "category": "Secondary Explorer",
         "title": "Open File",
         "icon": "$(eye)"
       },
       {
         "command": "secondary-explorer.openToTheSide",
+        "category": "Secondary Explorer",
         "title": "Open to the Side",
         "icon": "$(eye)"
       },
       {
         "command": "secondary-explorer.revealInFileExplorer",
+        "category": "Secondary Explorer",
         "title": "Reveal in File Explorer",
         "icon": "$(file-directory)"
       },
       {
         "command": "secondary-explorer.revealInExplorerView",
+        "category": "Secondary Explorer",
         "title": "Reveal in Explorer View",
         "icon": "$(file-directory)"
       },
       {
         "command": "secondary-explorer.revealInSecondaryExplorer",
+        "category": "Secondary Explorer",
         "title": "Reveal in Secondary Explorer View",
         "icon": "$(file-directory)"
       },
       {
         "command": "secondary-explorer.openInTerminal",
+        "category": "Secondary Explorer",
         "title": "Open in Integrated Terminal",
         "icon": "$(terminal)"
       },
       {
         "command": "secondary-explorer.openFolderInNewWindow",
+        "category": "Secondary Explorer",
         "title": "Open in New Window",
         "icon": "$(link-external)"
       },
       {
         "command": "secondary-explorer.addSelectedToWorkspace",
+        "category": "Secondary Explorer",
         "title": "Add Folder to Workspace...",
         "icon": "$(add)"
       },
       {
         "command": "secondary-explorer.createFile",
+        "category": "Secondary Explorer",
         "title": "New File...",
         "icon": "$(new-file)"
       },
       {
         "command": "secondary-explorer.createFolder",
+        "category": "Secondary Explorer",
         "title": "New Folder...",
         "icon": "$(new-folder)"
       },
       {
         "command": "secondary-explorer.cutEntry",
+        "category": "Secondary Explorer",
         "title": "Cut",
         "icon": "$(cut)"
       },
       {
         "command": "secondary-explorer.copyEntry",
+        "category": "Secondary Explorer",
         "title": "Copy",
         "icon": "$(copy)"
       },
       {
         "command": "secondary-explorer.pasteEntry",
+        "category": "Secondary Explorer",
         "title": "Paste",
         "icon": "$(paste)"
       },
       {
         "command": "secondary-explorer.copyPath",
+        "category": "Secondary Explorer",
         "title": "Copy Path",
         "icon": "$(clippy)"
       },
       {
         "command": "secondary-explorer.copyRelativePath",
+        "category": "Secondary Explorer",
         "title": "Copy Relative Path",
         "icon": "$(clippy)"
       },
       {
         "command": "secondary-explorer.copyToWorkspaceRoot",
+        "category": "Secondary Explorer",
         "title": "Copy to Workspace Root",
         "icon": "$(copy)"
       },
       {
         "command": "secondary-explorer.moveToWorkspaceRoot",
+        "category": "Secondary Explorer",
         "title": "Move to Workspace Root",
         "icon": "$(move)"
       },
       {
         "command": "secondary-explorer.renameEntry",
+        "category": "Secondary Explorer",
         "title": "Rename...",
         "icon": "$(edit)"
       },
       {
         "command": "secondary-explorer.deleteEntry",
+        "category": "Secondary Explorer",
         "title": "Delete",
         "icon": "$(trash)"
       },
       {
         "command": "secondary-explorer.undoEntry",
+        "category": "Secondary Explorer",
         "title": "Undo",
         "icon": "$(discard)"
       },
       {
         "command": "secondary-explorer.assignTagToPaths",
+        "category": "Secondary Explorer",
         "title": "Assign Tag to Paths...",
         "icon": "$(edit)"
       },
       {
         "command": "secondary-explorer.editPathTags",
+        "category": "Secondary Explorer",
         "title": "Manage Path Tags...",
         "icon": "$(tag)"
       },
       {
         "command": "secondary-explorer.toggleViewMode",
+        "category": "Secondary Explorer",
         "title": "Toggle View Mode"
       },
       {
         "command": "secondary-explorer.toggleEmptyDirectories",
+        "category": "Secondary Explorer",
         "title": "Toggle Empty Directories"
       },
       {
         "command": "secondary-explorer.hidePath",
+        "category": "Secondary Explorer",
         "title": "Hide From Explorer",
         "icon": "$(eye-closed)"
       },
       {
         "command": "secondary-explorer.removePath",
+        "category": "Secondary Explorer",
         "title": "Remove From Explorer",
         "icon": "$(trash)"
       },
       {
         "command": "secondary-explorer.refresh",
+        "category": "Secondary Explorer",
         "title": "Refresh",
         "icon": "$(refresh)"
       },
       {
         "command": "secondary-explorer.pickAndAddToSecondaryExplorer",
+        "category": "Secondary Explorer",
         "title": "Add File/Folder to Secondary Explorer...",
         "icon": "$(add)"
       },
       {
         "command": "secondary-explorer.addToSecondaryExplorer",
+        "category": "Secondary Explorer",
         "title": "Add to Secondary Explorer",
         "icon": "$(add)"
       },
       {
         "command": "secondary-explorer.groupByTags",
+        "category": "Secondary Explorer",
         "title": "Group By Tags",
         "icon": "$(tag)"
       },
       {
         "command": "secondary-explorer.groupByNone",
+        "category": "Secondary Explorer",
         "title": "✔ Group By Tags",
         "icon": "$(tag-remove)"
       },
       {
         "command": "secondary-explorer.viewAsList",
+        "category": "Secondary Explorer",
         "title": "View as List",
         "icon": "$(list-tree)"
       },
       {
         "command": "secondary-explorer.viewAsTree",
+        "category": "Secondary Explorer",
         "title": "✔ View as List",
         "icon": "$(list-unordered)"
       },
       {
         "command": "secondary-explorer.showEmptyDirectories",
+        "category": "Secondary Explorer",
         "title": "Show Empty Directories",
         "icon": "$(eye)"
       },
       {
         "command": "secondary-explorer.hideEmptyDirectories",
+        "category": "Secondary Explorer",
         "title": "✔ Show Empty Directories",
         "icon": "$(eye-closed)"
       },
       {
         "command": "secondary-explorer.openSettings",
+        "category": "Secondary Explorer",
         "title": "Settings",
         "icon": "$(gear)"
       }
@@ -231,7 +273,7 @@
         "secondaryExplorer.paths": {
           "order": 1,
           "type": "array",
-          "description": "List of groups to show in Secondary Explorer. Each item can be a string path or an object with baseFolder, pattern(s), ignorepattern(s), and title.",
+          "description": "List of groups to show in Secondary Explorer. Each item can be a string path or an object with basePath, name, description, tooltip, include, exclude, and tags.",
           "items": {
             "oneOf": [
               {
@@ -255,7 +297,7 @@
                     },
                     "default": [],
                     "additionalItems": true,
-                    "markdownDescription": "ags used to group multiple paths into a single folder within the tree view. Helps organize your secondary explorer paths by categorizing."
+                    "markdownDescription": "Tags used to group multiple paths into a single folder within the tree view. Helps organize your secondary explorer paths by categorizing."
                   },
                   "basePath": {
                     "type": "string",
@@ -727,15 +769,7 @@
     "menus": {
       "commandPalette": [
         {
-          "command": "secondary-explorer.refresh",
-          "when": "false"
-        },
-        {
           "command": "secondary-explorer.addToSecondaryExplorer",
-          "when": "false"
-        },
-        {
-          "command": "secondary-explorer.openSettings",
           "when": "false"
         },
         {
@@ -819,22 +853,6 @@
           "when": "false"
         },
         {
-          "command": "secondary-explorer.viewAsList",
-          "when": "false"
-        },
-        {
-          "command": "secondary-explorer.viewAsTree",
-          "when": "false"
-        },
-        {
-          "command": "secondary-explorer.showEmptyDirectories",
-          "when": "false"
-        },
-        {
-          "command": "secondary-explorer.hideEmptyDirectories",
-          "when": "false"
-        },
-        {
           "command": "secondary-explorer.copyToWorkspaceRoot",
           "when": "false"
         },
@@ -845,6 +863,42 @@
         {
           "command": "secondary-explorer.addSelectedToWorkspace",
           "when": "false"
+        },
+        {
+          "command": "secondary-explorer.openInTerminal",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.toggleViewMode",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.toggleEmptyDirectories",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.groupByTags",
+          "when": "!config.secondaryExplorer.groupByTags"
+        },
+        {
+          "command": "secondary-explorer.groupByNone",
+          "when": "config.secondaryExplorer.groupByTags"
+        },
+        {
+          "command": "secondary-explorer.viewAsList",
+          "when": "!config.secondaryExplorer.viewAsList"
+        },
+        {
+          "command": "secondary-explorer.viewAsTree",
+          "when": "config.secondaryExplorer.viewAsList"
+        },
+        {
+          "command": "secondary-explorer.showEmptyDirectories",
+          "when": "!config.secondaryExplorer.showEmptyDirectories"
+        },
+        {
+          "command": "secondary-explorer.hideEmptyDirectories",
+          "when": "config.secondaryExplorer.showEmptyDirectories"
         }
       ],
       "explorer/context": [
@@ -868,6 +922,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "secondary-explorer.searchFiles",
+          "when": "view == secondaryExplorerView",
+          "group": "navigation@0"
+        },
         {
           "command": "secondary-explorer.createFile",
           "when": "view == secondaryExplorerView",
@@ -1058,6 +1117,11 @@
       ]
     },
     "keybindings": [
+      {
+        "command": "secondary-explorer.searchFiles",
+        "key": "ctrl+p",
+        "when": "focusedView == secondaryExplorerView"
+      },
       {
         "command": "secondary-explorer.createFile",
         "key": "ctrl+n",

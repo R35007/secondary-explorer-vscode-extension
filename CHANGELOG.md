@@ -4,6 +4,17 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [17.0.0] - 2026-03-09
+
+- Added: `Search Files` command (view title search icon, `Ctrl+P` when the Secondary Explorer is focused). Lists recently opened files first, then ranks matches with exact filename matches on top. Rows include Open to the Side, and recent rows can be removed from the recent list.
+- Fixed: Deleting a mixed selection no longer deletes protected root paths or tags.
+- Fixed: Create and rename now reject names that resolve outside the selected folder (for example `../x`).
+- Fixed: The view refreshes when workspace folders are added or removed, so `${workspaceFolder}` paths stay correct.
+- Fixed: Search no longer lowercases paths on case-sensitive file systems and no longer matches sibling folders sharing a name prefix.
+- Fixed: Configuration listeners and the tree provider are now disposed with the extension.
+- Updated: `engines.vscode` is `^1.109.0` to match the API typings and the secondary sidebar contribution.
+- Updated: Corrected the `secondaryExplorer.paths` settings description, a typo in the `tags` description, and an invalid README example.
+
 ## [16.1.0] - 2026-03-08
 
 - Added: Per-path `icon` support in `secondaryExplorer.paths`. You can now specify an `icon` for each configured path. The value may be an absolute path to an SVG/PNG file or a VS Code ThemeIcon name (for example, `folder`, `book`, `star`, or other product icons).

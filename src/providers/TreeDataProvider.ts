@@ -12,13 +12,14 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   public tags: string[] = [];
 
   #onDidChangeTreeData: vscode.EventEmitter<FSItem | undefined | void> = new vscode.EventEmitter<FSItem | undefined | void>();
+  #configListener: vscode.Disposable;
 
   readonly onDidChangeTreeData: vscode.Event<FSItem | undefined | void> = this.#onDidChangeTreeData.event;
 
   constructor() {
     this.loadPaths();
 
-    vscode.workspace.onDidChangeConfiguration((e) => {
+    this.#configListener = vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration('workbench.iconTheme') ||
         e.affectsConfiguration('workbench.tree.renderIcons') ||
@@ -28,6 +29,11 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
         this.refresh();
       }
     });
+  }
+
+  dispose() {
+    this.#configListener.dispose();
+    this.#onDidChangeTreeData.dispose();
   }
 
   loadPaths() {

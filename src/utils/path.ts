@@ -29,6 +29,11 @@ export function normalizePath(input: string): string {
   }
 }
 
+export function isPathInside(basePath: string, targetPath: string): boolean {
+  const relative = path.relative(path.resolve(basePath), path.resolve(targetPath));
+  return !!relative && relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+}
+
 export async function exists(p: string): Promise<boolean> {
   try {
     await fsx.access(p);

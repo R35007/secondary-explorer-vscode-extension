@@ -5,6 +5,7 @@ import { log } from '../utils';
 import { getCrudCommands, UndoAction } from './crud';
 import { getGeneralCommands } from './general';
 import { getRevealCommands } from './reveal';
+import { getSearchCommands } from './search';
 import { getToggleCommands } from './toggle';
 
 export function registerCommands(
@@ -18,6 +19,7 @@ export function registerCommands(
     ...getCrudCommands(treeView, provider, undoState),
     ...getRevealCommands(treeView, provider),
     ...getToggleCommands(treeView),
+    ...getSearchCommands(),
   };
 
   for (let [command, callback] of Object.entries(commands)) {

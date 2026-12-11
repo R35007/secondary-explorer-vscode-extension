@@ -6,8 +6,9 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { isWindows, windowsInvalidName } from '../constants';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
+import { RecentFiles } from '../RecentFiles';
 import { Settings } from '../Settings';
-import { exists, getSelectedItems, getSeparators, getUniqueDestPath, log, normalizePath } from '../utils';
+import { exists, getSelectedItems, getSeparators, getUniqueDestPath, isPathInside, log, normalizePath } from '../utils';
 
 const trash = require('trash').default;
 
@@ -37,6 +38,7 @@ function getOpenCommands(treeView: vscode.TreeView<FSItem>) {
           // If same file clicked again, open permanently (preview: false)
           const isSameFile = lastOpenedFile === fileItem.basePath;
           lastOpenedFile = fileItem.basePath;
+          RecentFiles.add(fileItem.basePath);
 
           return vscode.commands.executeCommand('vscode.open', uri, {
             preview: !isSameFile && filesToOpen.length === 1,
@@ -73,6 +75,7 @@ function getOpenCommands(treeView: vscode.TreeView<FSItem>) {
       const results = await Promise.allSettled(
         filesToOpen.map((fileItem) => {
           const uri = vscode.Uri.file(fileItem.basePath);
+          RecentFiles.add(fileItem.basePath);
           return vscode.commands.executeCommand('vscode.open', uri, {
             viewColumn: vscode.ViewColumn.Beside,
             preview: filesToOpen.length === 1,
@@ -186,6 +189,7 @@ function getCreateCommands(treeView: vscode.TreeView<FSItem>, provider: TreeData
           if (!input) return 'Name is required';
           if (path.isAbsolute(input)) return 'Provide a relative path, not absolute';
           const target = path.resolve(basePath, normalizePath(input));
+          if (!isPathInside(basePath, target)) return 'Path must stay inside the selected folder';
           if (await exists(target)) return 'File already exists';
           return undefined;
         },
@@ -238,6 +242,7 @@ function getCreateCommands(treeView: vscode.TreeView<FSItem>, provider: TreeData
           if (!input) return 'Name is required';
           if (path.isAbsolute(input)) return 'Provide a relative path, not absolute';
           const target = path.resolve(basePath, normalizePath(input));
+          if (!isPathInside(basePath, target)) return 'Path must stay inside the selected folder';
           if (await exists(target)) return 'Folder already exists';
           return undefined;
         },
@@ -575,6 +580,7 @@ function getEditCommands(treeView: vscode.TreeView<FSItem>, undoState: { action:
 
           const newPath = path.resolve(parentDir, normalizePath(name));
           if (newPath === oldPath) return undefined;
+          if (!isPathInside(parentDir, newPath)) return 'Name must stay inside the current folder';
           if (await exists(newPath)) return 'Target already exists';
           return undefined;
         },
@@ -678,11 +684,11 @@ function getEditCommands(treeView: vscode.TreeView<FSItem>, undoState: { action:
         }
       }
 
-      const hasFolder = selectedItems.some((i) => i.type === 'folder');
-      const showProgress = selectedItems.length > 1 || hasFolder;
+      const hasFolder = itemsToDelete.some((i) => i.type === 'folder');
+      const showProgress = itemsToDelete.length > 1 || hasFolder;
 
       const doDelete = async (progress?: vscode.Progress<unknown>, cancelToken?: vscode.CancellationToken) => {
-        for (const [idx, s] of selectedItems.entries()) {
+        for (const [idx, s] of itemsToDelete.entries()) {
           if (cancelToken?.isCancellationRequested) {
             log('Delete operation cancelled.');
             vscode.window.showInformationMessage('Delete operation cancelled.');
@@ -699,8 +705,8 @@ function getEditCommands(treeView: vscode.TreeView<FSItem>, undoState: { action:
 
           if (showProgress && progress) {
             progress.report({
-              increment: Math.floor((100 * (idx + 1)) / selectedItems.length),
-              message: `${idx + 1}/${selectedItems.length} deleted`,
+              increment: Math.floor((100 * (idx + 1)) / itemsToDelete.length),
+              message: `${idx + 1}/${itemsToDelete.length} deleted`,
             });
           }
         }

@@ -1,7 +1,7 @@
 import fsx from 'fs-extra';
 import path from 'path';
 import * as vscode from 'vscode';
-import { defaultExclude, defaultInclude, NO_TAGS, workspaceFolders } from './constants';
+import { defaultExclude, defaultInclude, NO_TAGS } from './constants';
 import { extractVariableAndValue, getFormattedPatternPaths, getInterpolateObject, getSettingSaveTarget, log, normalizePath } from './utils';
 import { interpolate } from './utils/parsing';
 
@@ -175,7 +175,7 @@ export class Settings {
           const interpolatedPath = interpolate(variable.replace(/\\/g, '/') || '${workspaceFolder}', interpolateObject);
 
           if (!interpolatedPath) return {} as NormalizedPaths;
-          if (!workspaceFolders.length && !path.isAbsolute(interpolatedPath)) return {} as NormalizedPaths;
+          if (!interpolateObject.workspaceFolders.length && !path.isAbsolute(interpolatedPath)) return {} as NormalizedPaths;
 
           const resolvedBasePath = normalizePath(path.resolve(interpolateObject.workspaceFolder, interpolatedPath)); // resolve with workspace folder to support multiple folders
           const basePath =
