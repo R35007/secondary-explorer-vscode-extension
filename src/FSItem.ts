@@ -3,7 +3,8 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { NO_TAGS } from './constants';
 import { Settings } from './Settings';
-import { normalizePath } from './utils';
+import { log, normalizePath } from './utils';
+import { getEmojiAssetUri } from './utils/emoji';
 
 export type FSItemProps = {
   tag?: string;
@@ -111,8 +112,20 @@ export class FSItem extends vscode.TreeItem {
     this.resourceUri = vscode.Uri.file(normalizedBasePath);
     this.description = isRoot ? description : undefined;
     this.tooltip = isRoot ? tooltip || `Root: ${itemLabel}` : normalizedBasePath;
-    if (isRoot && !isFile) {
-      if (icon && path.isAbsolute(icon)) {
+    if (isRoot && (icon || !isFile)) {
+      if (icon?.startsWith('emoji:')) {
+        const match = /^emoji:([a-f0-9]+(?:-[a-f0-9]+)*)$/.exec(icon);
+        const extension = vscode.extensions.getExtension('Thinker.secondary-explorer');
+        const uri = match && extension ? getEmojiAssetUri(extension.extensionUri, match[1]) : undefined;
+        if (match && uri && fsx.existsSync(uri.fsPath)) {
+          this.iconPath = uri;
+          const emoji = String.fromCodePoint(...match[1].split('-').map((codepoint) => parseInt(codepoint, 16)));
+          this.accessibilityInformation = { label: `${itemLabel}, ${emoji}` };
+        } else {
+          log(`Unable to load emoji icon: ${icon}`);
+          if (!isFile) this.iconPath = new vscode.ThemeIcon('root-folder');
+        }
+      } else if (icon && path.isAbsolute(icon)) {
         this.iconPath = vscode.Uri.file(icon);
       } else {
         this.iconPath = new vscode.ThemeIcon(icon || 'root-folder');

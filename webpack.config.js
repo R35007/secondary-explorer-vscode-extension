@@ -3,7 +3,8 @@
 'use strict';
 
 const path = require('path');
-const { webpack } = require('webpack');
+const fs = require('fs-extra');
+const webpack = require('webpack');
 
 //@ts-check
 /** @typedef {import('webpack').Configuration} WebpackConfig **/
@@ -25,6 +26,24 @@ const extensionConfig = {
     vscode: 'commonjs vscode', // the vscode-module is created on-the-fly and must be excluded. Add other modules that cannot be webpack'ed, 📖 -> https://webpack.js.org/configuration/externals/
     // modules added here also need to be added in the .vscodeignore file
   },
+  plugins: [
+    {
+      apply(compiler) {
+        compiler.hooks.thisCompilation.tap('EmojiAssets', (compilation) => {
+          compilation.hooks.processAssets.tap(
+            { name: 'EmojiAssets', stage: webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL },
+            () => {
+              const directory = path.dirname(require.resolve('@twemoji/svg/package.json'));
+              for (const file of fs.readdirSync(directory)) {
+                if (!/^[a-f0-9-]+\.svg$/.test(file)) continue;
+                compilation.emitAsset(`emoji/${file}`, new webpack.sources.RawSource(fs.readFileSync(path.join(directory, file))));
+              }
+            },
+          );
+        });
+      },
+    },
+  ],
   resolve: {
     // support reading TypeScript and JavaScript files, 📖 -> https://github.com/TypeStrong/ts-loader
     extensions: ['.ts', '.js'],

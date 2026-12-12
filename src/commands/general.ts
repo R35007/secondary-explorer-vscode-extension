@@ -6,8 +6,33 @@ import { FSItem } from '../FSItem';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { Settings } from '../Settings';
 import { getSelectedItems, getSettingSaveTarget, log, pickPaths, pickTags, resolveVariables } from '../utils';
+import { pickRootIcon } from './iconPicker';
 
-export function getGeneralCommands(treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider) {
+export function getGeneralCommands(context: vscode.ExtensionContext, treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider) {
+  const changeRootIcon = async (item?: FSItem) => {
+    const target = item || getSelectedItems(treeView).at(-1);
+    if (!target?.isRoot || target.rootIndex < 0) {
+      log('Cannot change icon: not a root item');
+      return;
+    }
+
+    try {
+      const paths = JSON.stringify(Settings.paths);
+      const currentRoot = Settings.parsedPaths.find((root) => root.rootIndex === target.rootIndex);
+      if (!currentRoot || currentRoot.basePath !== target.basePath) {
+        throw new Error('The selected root has changed. Please try again.');
+      }
+      const icon = await pickRootIcon(context, currentRoot.icon);
+      if (icon === undefined) return;
+      if (await Settings.updatePathIcon(target.rootIndex, paths, icon)) {
+        log(`Updated icon for root: ${target.basePath}`);
+      }
+    } catch (error) {
+      log(`Failed to change root icon: ${String(error)}`);
+      void vscode.window.showErrorMessage(`Could not change root icon: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
   const pickAndAddToSecondaryExplorer = async () => {
     try {
       log('Browse path and add to Secondary Explorer');
@@ -276,6 +301,7 @@ export function getGeneralCommands(treeView: vscode.TreeView<FSItem>, provider: 
     hidePath,
     assignTagToPaths,
     editPathTags,
+    changeRootIcon,
   };
 
   return generalCommands;

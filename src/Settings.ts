@@ -86,6 +86,40 @@ export class Settings {
     Settings.paths = updatedPaths;
   }
 
+  static async updatePathIcon(index: number, expectedPaths: string, icon: string | null): Promise<boolean> {
+    let target: vscode.ConfigurationTarget | undefined;
+    if (Settings.hasWorkspacePathSetting) {
+      target = vscode.ConfigurationTarget.Workspace;
+    } else {
+      if (Settings._sessionTarget === undefined) {
+        const choice = await getSettingSaveTarget();
+        if (choice === undefined) return false;
+        Settings._sessionTarget = choice;
+      }
+      target = Settings.hasWorkspacePathSetting ? vscode.ConfigurationTarget.Workspace : Settings._sessionTarget;
+    }
+
+    const paths = [...Settings.paths];
+    if (JSON.stringify(paths) !== expectedPaths || index < 0 || index >= paths.length) {
+      throw new Error('Configured paths changed while the icon picker was open. Please try again.');
+    }
+
+    const current = paths[index];
+    if (typeof current === 'string') {
+      if (icon === null) return true;
+      const [basePath, name] = extractVariableAndValue(current);
+      paths[index] = { basePath, ...(name ? { name } : {}), icon };
+    } else {
+      const updated = { ...current };
+      if (icon === null) delete updated.icon;
+      else updated.icon = icon;
+      paths[index] = updated;
+    }
+
+    await Settings.configuration.update('paths', paths, target);
+    return true;
+  }
+
   static updateSettingsTags(selectedIndices: number[], tags: string[], updateAll: boolean = false) {
     Settings.paths = Settings.paths.map((p, i) => {
       const isSelected = selectedIndices.includes(i);

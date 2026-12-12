@@ -1,0 +1,25 @@
+Product icon identifiers are adapted from Microsoft's
+VS Code Product Icon Reference at commits
+8b222d75fd47080c96e339b894205f090b414787:
+https://github.com/microsoft/vscode-docs/blob/8b222d75fd47080c96e339b894205f090b414787/api/references/icons-in-labels.md
+and 106008ed2d131e491713ed6ee08771833b10d3ab:
+https://github.com/microsoft/vscode-docs/blob/106008ed2d131e491713ed6ee08771833b10d3ab/api/references/icons-in-labels.md
+Copyright Microsoft Corporation. Licensed under CC BY 3.0 US:
+https://creativecommons.org/licenses/by/3.0/us/
+The list has been converted to JSON and combined with Codicon aliases.
+
+Codicon identifiers are from Microsoft's vscode-codicons package
+versions 0.0.45-4 and 0.0.46-54, https://github.com/microsoft/vscode-codicons.
+Copyright Microsoft Corporation. Licensed under CC BY 4.0:
+https://creativecommons.org/licenses/by/4.0/
+The full license is included in codicon-license.txt.
+
+Emoji artwork is Twemoji, Copyright 2020 Twitter, Inc. and other contributors,
+licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Source: https://github.com/jdecked/twemoji. The CC BY 4.0 license is included
+in codicon-license.txt. Optimized artwork is distributed by @twemoji/svg
+15.0.0; its MIT license is included in twemoji-package-license.txt.
+
+Emoji names are adapted from Unicode Emoji 15.0 test data:
+https://unicode.org/Public/emoji/15.0/emoji-test.txt
+Copyright Unicode, Inc. The Unicode license is included in unicode-license.txt.
