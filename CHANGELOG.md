@@ -4,6 +4,10 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [Unreleased]
+
+- Updated: `Exclude This File` and `Exclude This Folder` are replaced by a single `Exclude Selected File(s) / Folder(s)` command (`secondary-explorer.excludeSelected`) that applies to all selected files and folders (root paths are skipped).
+
 ## [17.0.0] - 2026-03-09
 
 - Added: `Search Files` command (view title search icon, `Ctrl+P` when the Secondary Explorer is focused). Lists recently opened files first, then ranks matches with exact filename matches on top. Rows include Open to the Side, and recent rows can be removed from the recent list.

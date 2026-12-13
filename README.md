@@ -39,6 +39,8 @@ Secondary Explorer supports the file tasks you need most without leaving the edi
 - Open the integrated terminal at the selected location or open a folder in a new window.
 - Reveal items in the OS file explorer, the native Explorer, or Secondary Explorer itself.
 - Copy absolute or relative paths, add folders to the workspace, and copy or move content to the workspace root.
+- Right-click one or more nested files or folders and choose **Exclude Selected File(s) / Folder(s)** to save
+  them in that root's `exclude` patterns. Folder exclusions include all descendants; root items are not eligible.
 
 ## Getting Started
 

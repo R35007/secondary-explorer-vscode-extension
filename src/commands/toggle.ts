@@ -18,7 +18,7 @@ export function getToggleCommands(treeView: vscode.TreeView<FSItem>) {
         return;
       }
 
-      Settings.updatePathConfig(treeViewItem.rootIndex, { viewAsList: !treeViewItem.viewAsList });
+      await Settings.updatePathConfig(treeViewItem.rootIndex, { viewAsList: !treeViewItem.viewAsList });
       vscode.window.setStatusBarMessage(`View mode set to ${!treeViewItem.viewAsList ? 'List' : 'Tree'}`, 1500);
       log(`View mode changed to ${!treeViewItem.viewAsList ? 'List' : 'Tree'} for: ${treeViewItem.basePath}`);
     } catch (err) {
@@ -40,7 +40,7 @@ export function getToggleCommands(treeView: vscode.TreeView<FSItem>) {
         return;
       }
 
-      Settings.updatePathConfig(treeViewItem.rootIndex, { showEmptyDirectories: !treeViewItem.showEmptyDirectories });
+      await Settings.updatePathConfig(treeViewItem.rootIndex, { showEmptyDirectories: !treeViewItem.showEmptyDirectories });
       vscode.window.setStatusBarMessage(`Empty directories ${!treeViewItem.showEmptyDirectories ? 'hidden' : 'shown'}`, 1500);
       log(`${!treeViewItem.showEmptyDirectories ? 'Hiding' : 'Showing'} empty directories for: ${treeViewItem.basePath}`);
     } catch (err) {

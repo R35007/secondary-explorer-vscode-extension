@@ -55,24 +55,26 @@ export class Settings {
     return Settings.hasWorkspaceSetting('paths');
   }
 
-  static async setSettings(key: string, val: any) {
+  static async setSettings(key: string, val: any): Promise<boolean> {
     // 1. If the setting already exists in the workspace, update it there (No prompt)
     if (Settings.hasWorkspaceSetting(key)) {
-      return Settings.configuration.update(key, val, vscode.ConfigurationTarget.Workspace);
+      await Settings.configuration.update(key, val, vscode.ConfigurationTarget.Workspace);
+      return true;
     }
 
     // 2. If we haven't asked the user in THIS session yet, prompt them
     if (Settings._sessionTarget === undefined) {
       const choice = await getSettingSaveTarget();
-      if (!choice) return;
+      if (!choice) return false;
       Settings._sessionTarget = choice;
     }
 
     // 3. Save using the choice made in this session
-    return Settings.configuration.update(key, val, Settings._sessionTarget);
+    await Settings.configuration.update(key, val, Settings._sessionTarget);
+    return true;
   }
 
-  static updatePathConfig(index: number, updates: Partial<UserPaths>) {
+  static async updatePathConfig(index: number, updates: Partial<UserPaths>): Promise<boolean> {
     const updatedPaths = [...Settings.paths];
     const current = updatedPaths[index];
 
@@ -83,7 +85,7 @@ export class Settings {
       updatedPaths[index] = { ...current, ...updates };
     }
 
-    Settings.paths = updatedPaths;
+    return Settings.setSettings('paths', updatedPaths);
   }
 
   static async updatePathIcon(index: number, expectedPaths: string, icon: string | null): Promise<boolean> {
