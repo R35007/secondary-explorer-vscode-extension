@@ -184,6 +184,12 @@
         "icon": "$(tag)"
       },
       {
+        "command": "secondary-explorer.changeRootIcon",
+        "category": "Secondary Explorer",
+        "title": "Change icon",
+        "icon": "$(symbol-color)"
+      },
+      {
         "command": "secondary-explorer.toggleViewMode",
         "category": "Secondary Explorer",
         "title": "Toggle View Mode"
@@ -198,6 +204,12 @@
         "category": "Secondary Explorer",
         "title": "Hide From Explorer",
         "icon": "$(eye-closed)"
+      },
+      {
+        "command": "secondary-explorer.excludeSelected",
+        "category": "Secondary Explorer",
+        "title": "Exclude Selected File(s) / Folder(s)",
+        "icon": "$(exclude)"
       },
       {
         "command": "secondary-explorer.removePath",
@@ -459,7 +471,7 @@
                       "file-directory",
                       "C:/path/to/icon.svg"
                     ],
-                    "description": "Icon for this root folder. Use a ThemeIcon ID (e.g. 'star', 'folder', 'book') or an absolute path to a custom SVG/PNG file. Supports variable interpolation."
+                    "description": "Icon for this root file or folder. Use a ThemeIcon ID, an emoji identifier selected through Change icon, or an absolute path to a custom SVG/PNG file. Supports variable interpolation."
                   }
                 },
                 "examples": [
@@ -832,7 +844,15 @@
           "when": "false"
         },
         {
+          "command": "secondary-explorer.excludeSelected",
+          "when": "false"
+        },
+        {
           "command": "secondary-explorer.editPathTags",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.changeRootIcon",
           "when": "false"
         },
         {
@@ -1082,6 +1102,11 @@
           "group": "5_editing@2"
         },
         {
+          "command": "secondary-explorer.excludeSelected",
+          "when": "view == secondaryExplorerView && (viewItem == file || viewItem == folder)",
+          "group": "5_editing@3"
+        },
+        {
           "command": "secondary-explorer.assignTagToPaths",
           "when": "view == secondaryExplorerView && viewItem == tag",
           "group": "inline"
@@ -1089,7 +1114,12 @@
         {
           "command": "secondary-explorer.editPathTags",
           "when": "view == secondaryExplorerView && viewItem == root",
-          "group": "5_editing@3"
+          "group": "5_editing@4"
+        },
+        {
+          "command": "secondary-explorer.changeRootIcon",
+          "when": "view == secondaryExplorerView && viewItem == root",
+          "group": "5_editing@5"
         },
         {
           "command": "secondary-explorer.hidePath",
@@ -1161,6 +1191,7 @@
     "lint": "eslint src"
   },
   "devDependencies": {
+    "@twemoji/svg": "15.0.0",
     "@types/fs-extra": "^11.0.4",
     "@types/micromatch": "^4.0.10",
     "@types/node": "22.x",

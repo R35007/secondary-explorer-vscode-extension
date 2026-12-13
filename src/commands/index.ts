@@ -15,7 +15,7 @@ export function registerCommands(
   undoState: { action: UndoAction | null },
 ) {
   const commands = {
-    ...getGeneralCommands(treeView, provider),
+    ...getGeneralCommands(context, treeView, provider),
     ...getCrudCommands(treeView, provider, undoState),
     ...getRevealCommands(treeView, provider),
     ...getToggleCommands(treeView),

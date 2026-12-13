@@ -4,6 +4,12 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [Unreleased]
+
+- Added: `Change icon` for visible root files and folders. Choose a product icon, search and select an emoji, browse for a local SVG, or restore the default icon. Icons can also be set with the `icon` property in `secondaryExplorer.paths`.
+- Improved: The icon picker highlights the current icon and emoji, and lets you return from emoji selection to the icon picker.
+- Added: `Exclude Selected File(s) / Folder(s)` (`secondary-explorer.excludeSelected`) applies exclusions to all selected nested files and folders. Folder exclusions include descendants; root paths and tags are skipped.
+
 ## [17.0.0] - 2026-03-09
 
 - Added: `Search Files` command (view title search icon, `Ctrl+P` when the Secondary Explorer is focused). Lists recently opened files first, then ranks matches with exact filename matches on top. Rows include Open to the Side, and recent rows can be removed from the recent list.

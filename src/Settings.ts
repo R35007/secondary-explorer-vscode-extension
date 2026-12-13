@@ -55,24 +55,26 @@ export class Settings {
     return Settings.hasWorkspaceSetting('paths');
   }
 
-  static async setSettings(key: string, val: any) {
+  static async setSettings(key: string, val: any): Promise<boolean> {
     // 1. If the setting already exists in the workspace, update it there (No prompt)
     if (Settings.hasWorkspaceSetting(key)) {
-      return Settings.configuration.update(key, val, vscode.ConfigurationTarget.Workspace);
+      await Settings.configuration.update(key, val, vscode.ConfigurationTarget.Workspace);
+      return true;
     }
 
     // 2. If we haven't asked the user in THIS session yet, prompt them
     if (Settings._sessionTarget === undefined) {
       const choice = await getSettingSaveTarget();
-      if (!choice) return;
+      if (!choice) return false;
       Settings._sessionTarget = choice;
     }
 
     // 3. Save using the choice made in this session
-    return Settings.configuration.update(key, val, Settings._sessionTarget);
+    await Settings.configuration.update(key, val, Settings._sessionTarget);
+    return true;
   }
 
-  static updatePathConfig(index: number, updates: Partial<UserPaths>) {
+  static async updatePathConfig(index: number, updates: Partial<UserPaths>): Promise<boolean> {
     const updatedPaths = [...Settings.paths];
     const current = updatedPaths[index];
 
@@ -83,7 +85,41 @@ export class Settings {
       updatedPaths[index] = { ...current, ...updates };
     }
 
-    Settings.paths = updatedPaths;
+    return Settings.setSettings('paths', updatedPaths);
+  }
+
+  static async updatePathIcon(index: number, expectedPaths: string, icon: string | null): Promise<boolean> {
+    let target: vscode.ConfigurationTarget | undefined;
+    if (Settings.hasWorkspacePathSetting) {
+      target = vscode.ConfigurationTarget.Workspace;
+    } else {
+      if (Settings._sessionTarget === undefined) {
+        const choice = await getSettingSaveTarget();
+        if (choice === undefined) return false;
+        Settings._sessionTarget = choice;
+      }
+      target = Settings.hasWorkspacePathSetting ? vscode.ConfigurationTarget.Workspace : Settings._sessionTarget;
+    }
+
+    const paths = [...Settings.paths];
+    if (JSON.stringify(paths) !== expectedPaths || index < 0 || index >= paths.length) {
+      throw new Error('Configured paths changed while the icon picker was open. Please try again.');
+    }
+
+    const current = paths[index];
+    if (typeof current === 'string') {
+      if (icon === null) return true;
+      const [basePath, name] = extractVariableAndValue(current);
+      paths[index] = { basePath, ...(name ? { name } : {}), icon };
+    } else {
+      const updated = { ...current };
+      if (icon === null) delete updated.icon;
+      else updated.icon = icon;
+      paths[index] = updated;
+    }
+
+    await Settings.configuration.update('paths', paths, target);
+    return true;
   }
 
   static updateSettingsTags(selectedIndices: number[], tags: string[], updateAll: boolean = false) {

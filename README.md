@@ -39,6 +39,8 @@ Secondary Explorer supports the file tasks you need most without leaving the edi
 - Open the integrated terminal at the selected location or open a folder in a new window.
 - Reveal items in the OS file explorer, the native Explorer, or Secondary Explorer itself.
 - Copy absolute or relative paths, add folders to the workspace, and copy or move content to the workspace root.
+- Right-click one or more nested files or folders and choose **Exclude Selected File(s) / Folder(s)** to save
+  them in that root's `exclude` patterns. Folder exclusions include all descendants; root items are not eligible.
 
 ## Getting Started
 
@@ -92,6 +94,17 @@ The view title also provides quick access to:
 - show or hide empty directories
 - open settings
 
+### Root icons
+
+Right-click a visible root file or folder and choose **Change icon**.
+Search the built-in product icon list, choose an emoji, browse for a local SVG,
+or restore the default icon. The choice is saved in that root's `icon` property.
+Product icons use your active product icon theme; emoji icons use bundled
+artwork for Unicode Emoji 15.0. VS Code 1.150 and later show the newer built-in
+catalog; earlier versions show the VS Code 1.109 catalog for compatibility.
+When only one folder is configured, its root is flattened and has no context
+menu. An icon set in `secondaryExplorer.paths` appears when that root is visible.
+
 ## Configuration
 
 Secondary Explorer uses the `secondaryExplorer.*` settings namespace.
@@ -131,7 +144,7 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 | `name`                 | Display name shown in the view                   |
 | `description`          | Optional description for the root                |
 | `tooltip`              | Custom tooltip text                              |
-| `icon`                 | ThemeIcon name or absolute path to an SVG or PNG |
+| `icon`                 | ThemeIcon, emoji ID, or absolute SVG/PNG path    |
 | `include`              | File patterns to include                         |
 | `exclude`              | File or folder patterns to exclude               |
 | `tags`                 | Tags used for grouping                           |
