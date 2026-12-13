@@ -6,7 +6,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
-- Updated: `Exclude This File` and `Exclude This Folder` are replaced by a single `Exclude Selected File(s) / Folder(s)` command (`secondary-explorer.excludeSelected`) that applies to all selected files and folders (root paths are skipped).
+- Added: `Change icon` for visible root files and folders. Choose a product icon, search and select an emoji, browse for a local SVG, or restore the default icon. Icons can also be set with the `icon` property in `secondaryExplorer.paths`.
+- Improved: The icon picker highlights the current icon and emoji, and lets you return from emoji selection to the icon picker.
+- Added: `Exclude Selected File(s) / Folder(s)` (`secondary-explorer.excludeSelected`) applies exclusions to all selected nested files and folders. Folder exclusions include descendants; root paths and tags are skipped.
 
 ## [17.0.0] - 2026-03-09
 
