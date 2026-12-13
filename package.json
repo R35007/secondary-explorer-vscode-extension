@@ -709,13 +709,7 @@
             "type": "string"
           },
           "additionalItems": true,
-          "default": [
-            "*.instructions.md",
-            "*.prompt.md",
-            "*.agent.md",
-            "*.chatmode.md",
-            "*.SKILL.md"
-          ],
+          "default": [],
           "examples": [
             [
               "*.instructions.md",
