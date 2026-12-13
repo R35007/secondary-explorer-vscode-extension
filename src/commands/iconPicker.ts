@@ -8,7 +8,10 @@ type IconQuickPickItem = vscode.QuickPickItem &
 
 type EmojiQuickPickItem = vscode.QuickPickItem & { id: string };
 
-async function pickEmoji(context: vscode.ExtensionContext, currentIcon?: string): Promise<string | undefined> {
+const SELECTED = '$(check) Selected';
+const BACK = Symbol('back');
+
+async function pickEmoji(context: vscode.ExtensionContext, currentIcon?: string): Promise<string | typeof BACK | undefined> {
   const catalog: unknown = await fsx.readJson(vscode.Uri.joinPath(context.extensionUri, 'media', 'emoji.json').fsPath);
   if (
     !Array.isArray(catalog) ||
@@ -28,14 +31,40 @@ async function pickEmoji(context: vscode.ExtensionContext, currentIcon?: string)
 
   const emojis: EmojiQuickPickItem[] = catalog.map(([id, name]) => ({
     label: name,
-    description: currentIcon === `emoji:${id}` ? 'Current' : undefined,
+    description: currentIcon === `emoji:${id}` ? SELECTED : undefined,
     iconPath: getEmojiAssetUri(context.extensionUri, id),
     id,
   }));
-  const selected = await vscode.window.showQuickPick(emojis, {
-    title: 'Choose an emoji',
-    placeHolder: 'Search emojis by name',
+  const currentIndex = emojis.findIndex((item) => item.description === SELECTED);
+  if (currentIndex > 0) emojis.unshift(...emojis.splice(currentIndex, 1));
+
+  const picker = vscode.window.createQuickPick<EmojiQuickPickItem>();
+  picker.title = 'Choose an emoji';
+  picker.placeholder = 'Search emojis by name';
+  picker.items = emojis;
+  picker.buttons = [vscode.QuickInputButtons.Back];
+  if (currentIndex >= 0) picker.activeItems = [emojis[0]];
+
+  const selected = await new Promise<EmojiQuickPickItem | typeof BACK | undefined>((resolve) => {
+    let finished = false;
+    const finish = (item?: EmojiQuickPickItem | typeof BACK) => {
+      if (finished) return;
+      finished = true;
+      picker.dispose();
+      resolve(item);
+    };
+
+    picker.onDidTriggerButton((button) => {
+      if (button === vscode.QuickInputButtons.Back) finish(BACK);
+    });
+    picker.onDidAccept(() => {
+      const item = picker.selectedItems[0];
+      if (item) finish(item);
+    });
+    picker.onDidHide(() => finish());
+    picker.show();
   });
+  if (selected === BACK) return BACK;
   return selected ? `emoji:${selected.id}` : undefined;
 }
 
@@ -53,21 +82,45 @@ export async function pickRootIcon(context: vscode.ExtensionContext, currentIcon
 
   const icons: IconQuickPickItem[] = catalog.map((id) => ({
     label: id,
-    description: id === currentIcon ? 'Current' : undefined,
     iconPath: new vscode.ThemeIcon(id),
     action: 'icon',
     id,
   }));
-  const initialItems: IconQuickPickItem[] = [
-    { label: 'Browse SVG...', iconPath: new vscode.ThemeIcon('file-media'), action: 'browse' },
-    { label: 'Default icon', iconPath: new vscode.ThemeIcon('discard'), action: 'reset' },
-    { label: 'Emoji', iconPath: new vscode.ThemeIcon('smiley'), action: 'emoji' },
-    ...icons,
-  ];
+  const currentIconIndex = currentIcon ? icons.findIndex((item) => item.action === 'icon' && item.id === currentIcon) : -1;
+  const [currentIconItem] = currentIconIndex >= 0 ? icons.splice(currentIconIndex, 1) : [];
+  if (currentIconItem) currentIconItem.description = SELECTED;
+
+  const currentEmojiId = /^emoji:([a-f0-9]+(?:-[a-f0-9]+)*)$/.exec(currentIcon ?? '')?.[1];
+  const isSvg = !!currentIcon && !currentIconItem && !currentEmojiId;
+  const browseItem: IconQuickPickItem = {
+    label: 'Browse SVG...',
+    description: isSvg ? SELECTED : undefined,
+    detail: isSvg ? currentIcon : undefined,
+    iconPath: new vscode.ThemeIcon('file-media'),
+    action: 'browse',
+  };
+  const resetItem: IconQuickPickItem = {
+    label: 'Default icon',
+    description: currentIcon ? undefined : SELECTED,
+    iconPath: new vscode.ThemeIcon('discard'),
+    action: 'reset',
+  };
+  const emojiItem: IconQuickPickItem = {
+    label: 'Emoji',
+    description: currentEmojiId ? SELECTED : undefined,
+    iconPath: currentEmojiId ? getEmojiAssetUri(context.extensionUri, currentEmojiId) : new vscode.ThemeIcon('smiley'),
+    action: 'emoji',
+  };
+  const searchItems = currentIconItem ? [currentIconItem, ...icons] : icons;
+  const initialItems: IconQuickPickItem[] = [browseItem, resetItem, ...(currentIconItem ? [currentIconItem] : []), emojiItem, ...icons];
+  const initialActive = [currentIconItem ?? (currentEmojiId ? emojiItem : isSvg ? browseItem : currentIcon ? undefined : resetItem)].filter(
+    (item): item is IconQuickPickItem => !!item,
+  );
   const picker = vscode.window.createQuickPick<IconQuickPickItem>();
   picker.title = 'Change icon';
   picker.placeholder = 'Search icons or browse for an SVG';
   picker.items = initialItems;
+  picker.activeItems = initialActive;
 
   const selected = await new Promise<IconQuickPickItem | undefined>((resolve) => {
     let finished = false;
@@ -79,7 +132,7 @@ export async function pickRootIcon(context: vscode.ExtensionContext, currentIcon
     };
 
     picker.onDidChangeValue((value) => {
-      picker.items = value ? icons : initialItems;
+      picker.items = value ? searchItems : initialItems;
     });
     picker.onDidAccept(() => {
       const item = picker.selectedItems[0];
@@ -92,7 +145,10 @@ export async function pickRootIcon(context: vscode.ExtensionContext, currentIcon
   if (!selected) return undefined;
   if (selected.action === 'reset') return null;
   if (selected.action === 'icon') return selected.id;
-  if (selected.action === 'emoji') return pickEmoji(context, currentIcon);
+  if (selected.action === 'emoji') {
+    const emoji = await pickEmoji(context, currentIcon);
+    return emoji === BACK ? pickRootIcon(context, currentIcon) : emoji;
+  }
 
   const selection = await vscode.window.showOpenDialog({
     title: 'Choose an SVG icon',
