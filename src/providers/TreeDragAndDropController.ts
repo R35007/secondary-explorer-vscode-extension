@@ -1,7 +1,7 @@
 import * as fs from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { UndoAction } from '../commands/crud';
+import type { UndoManager } from '../UndoManager';
 import { NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
 import { Settings } from '../Settings';
@@ -16,7 +16,7 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
 
   constructor(
     private provider: TreeDataProvider,
-    private undoState: { action: UndoAction | null },
+    private undoManager: UndoManager,
   ) {}
 
   /**
@@ -261,7 +261,7 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
       const showProgress = draggedPaths.length > 1 || hasFolder;
       const movedItems = await this.runMove(draggedPaths, targetDir, showProgress);
       if (movedItems.length > 0) {
-        this.undoState.action = { type: 'move', items: movedItems };
+        this.undoManager.push({ type: 'move', items: movedItems });
         for (const { from, to } of movedItems) await Tags.remapPath(from, to);
       }
       log(`All items moved successfully into: ${targetDir}`);

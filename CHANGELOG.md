@@ -6,6 +6,13 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [19.0.0]
 
+### Undo / Redo
+
+- Added: Undo is now a history stack (default depth 20, `secondaryExplorer.undoHistoryDepth`) instead of a single action, with redo on `Ctrl+Shift+Z` / `Ctrl+Y`.
+- Added: **Show Operation History...** lists recent operations and undoes or redoes up to the one you pick.
+- Added: Create, rename, bulk rename, move, copy, drag and drop and Copy/Move to Workspace Root are recorded.
+- Changed: Undoing a create or copy follows `secondaryExplorer.deleteBehavior` instead of always deleting permanently.
+
 ### Tags
 
 - Changed: Tags are now stored in the new `secondaryExplorer.tags` setting (tag name → paths) instead of `tags` on each `secondaryExplorer.paths` entry. Any file or folder can be tagged with `Manage Tags...`, and an item with several tags appears under each tag group.

@@ -190,6 +190,18 @@
         "icon": "$(discard)"
       },
       {
+        "command": "secondary-explorer.redoEntry",
+        "category": "Secondary Explorer",
+        "title": "Redo",
+        "icon": "$(redo)"
+      },
+      {
+        "command": "secondary-explorer.showOperationHistory",
+        "category": "Secondary Explorer",
+        "title": "Show Operation History...",
+        "icon": "$(history)"
+      },
+      {
         "command": "secondary-explorer.assignTagToPaths",
         "category": "Secondary Explorer",
         "title": "Assign Tag to Root Paths...",
@@ -1229,6 +1241,14 @@
           "type": "boolean",
           "default": false,
           "markdownDescription": "Controls extensions when renaming several files at once. `false`: a file keeps its original extension when the pattern has no `${ext}`. `true`: the pattern decides the extension, so a pattern without `${ext}` (e.g. `${name}`) produces names without an extension. Folders never have an extension."
+        },
+        "secondaryExplorer.undoHistoryDepth": {
+          "order": 14,
+          "type": "integer",
+          "default": 20,
+          "minimum": 1,
+          "maximum": 100,
+          "markdownDescription": "How many operations (create, rename, bulk rename, move, copy) can be undone with `Ctrl+Z`. Undone operations can be redone with `Ctrl+Shift+Z` or `Ctrl+Y`. The history is kept for the current window session only."
         }
       }
     },
@@ -1317,6 +1337,14 @@
         {
           "command": "secondary-explorer.undoEntry",
           "when": "false"
+        },
+        {
+          "command": "secondary-explorer.redoEntry",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.showOperationHistory",
+          "when": "secondaryExplorer.canUndo || secondaryExplorer.canRedo"
         },
         {
           "command": "secondary-explorer.revealInFileExplorer",
@@ -1515,9 +1543,14 @@
           "group": "secondaryExplorer@9"
         },
         {
+          "command": "secondary-explorer.showOperationHistory",
+          "when": "view == secondaryExplorerView && (secondaryExplorer.canUndo || secondaryExplorer.canRedo)",
+          "group": "secondaryExplorer@10"
+        },
+        {
           "command": "secondary-explorer.openSettings",
           "when": "view == secondaryExplorerView",
-          "group": "secondaryExplorer@10"
+          "group": "secondaryExplorer@11"
         }
       ],
       "view/item/context": [
@@ -1737,6 +1770,16 @@
       {
         "command": "secondary-explorer.undoEntry",
         "key": "ctrl+z",
+        "when": "focusedView == secondaryExplorerView"
+      },
+      {
+        "command": "secondary-explorer.redoEntry",
+        "key": "ctrl+shift+z",
+        "when": "focusedView == secondaryExplorerView"
+      },
+      {
+        "command": "secondary-explorer.redoEntry",
+        "key": "ctrl+y",
         "when": "focusedView == secondaryExplorerView"
       }
     ]

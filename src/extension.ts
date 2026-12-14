@@ -5,7 +5,7 @@ import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { registerCommands } from './commands';
-import { UndoAction } from './commands/crud';
+import { UndoManager } from './UndoManager';
 import { TreeDataProvider, TreeDragAndDropController } from './providers';
 import { registerPathWatchers } from './registerPathWatchers';
 import { RecentFiles } from './RecentFiles';
@@ -39,16 +39,22 @@ export async function activate(context: vscode.ExtensionContext) {
   );
   const provider = new TreeDataProvider(smartService);
   context.subscriptions.push(provider);
-  const undoState: { action: UndoAction | null } = { action: null };
+  const undoManager = new UndoManager(() => Settings.undoHistoryDepth);
+  const syncUndoContext = () => {
+    void setContext('secondaryExplorer.canUndo', undoManager.canUndo);
+    void setContext('secondaryExplorer.canRedo', undoManager.canRedo);
+  };
+  context.subscriptions.push(undoManager.onDidChange(syncUndoContext));
+  syncUndoContext();
   const treeView = vscode.window.createTreeView('secondaryExplorerView', {
     treeDataProvider: provider,
     showCollapseAll: true,
     canSelectMany: true,
-    dragAndDropController: new TreeDragAndDropController(provider, undoState),
+    dragAndDropController: new TreeDragAndDropController(provider, undoManager),
   });
   context.subscriptions.push(treeView);
 
-  registerCommands(context, treeView, provider, undoState);
+  registerCommands(context, treeView, provider, undoManager);
 
   if (provider.allPaths.length || Tags.getAllTaggedPaths().length) {
     registerPathWatchers(context, provider, provider.allPaths);

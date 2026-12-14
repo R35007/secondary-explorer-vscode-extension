@@ -16,6 +16,7 @@ import { isItemDetails, isItemsSortBy, ItemDetails, ItemsSortBy, RootPathSortOrd
 import { parseSmart, smartKindLabel } from './smart/parse';
 import { assignSmartKeys } from './smart/smartKey';
 import type { ResolvedSmart, SmartConfig } from './smart/types';
+import { DEFAULT_UNDO_DEPTH, MAX_UNDO_DEPTH } from './UndoManager';
 
 export type UserPaths = {
   basePath?: string;
@@ -225,6 +226,10 @@ export class Settings {
   }
   static get bulkRenameRequireExtensionInPattern(): boolean {
     return Settings.getSettings('bulkRename.requireExtensionInPattern') === true;
+  }
+  static get undoHistoryDepth(): number {
+    const value = Settings.getSettings('undoHistoryDepth');
+    return typeof value === 'number' && Number.isFinite(value) ? Math.min(MAX_UNDO_DEPTH, Math.max(1, Math.floor(value))) : DEFAULT_UNDO_DEPTH;
   }
 
   static get confirmDelete() {

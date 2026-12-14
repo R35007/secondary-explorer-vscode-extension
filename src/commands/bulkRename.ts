@@ -20,7 +20,7 @@ import {
   validateName,
   validateRenamePlan,
 } from '../utils/bulkRename';
-import type { UndoAction } from './crud';
+import type { UndoManager } from '../UndoManager';
 
 const key = makeKey(isWindows || process.platform === 'darwin');
 const MAX_SHOWN_ERRORS = 5;
@@ -102,7 +102,7 @@ async function resolveKind(items: FSItem[]): Promise<SelectionKind | 'mixed' | '
   return kind === 'empty' ? 'missing' : kind;
 }
 
-export function getBulkRenameCommands(treeView: vscode.TreeView<FSItem>, undoState: { action: UndoAction | null }) {
+export function getBulkRenameCommands(treeView: vscode.TreeView<FSItem>, undoManager: UndoManager) {
   const bulkRenameEntry = async () => {
     try {
       log('Bulk rename');
@@ -187,7 +187,7 @@ export function getBulkRenameCommands(treeView: vscode.TreeView<FSItem>, undoSta
 
       const { succeeded, failed } = await applyRenames(changes);
       for (const rename of succeeded) await Tags.remapPath(rename.from, rename.to);
-      if (succeeded.length) undoState.action = { type: 'bulkRename', items: succeeded };
+      if (succeeded.length) undoManager.push({ type: 'bulkRename', items: succeeded });
 
       if (failed.length) {
         void vscode.window.showErrorMessage(`Renamed ${succeeded.length} of ${changes.length}. Failed: ${failed.join(', ')}.`);

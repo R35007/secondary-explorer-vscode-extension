@@ -9,16 +9,23 @@ import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { RecentFiles } from '../RecentFiles';
 import { Settings } from '../Settings';
 import { Tags } from '../Tags';
+import { UndoManager } from '../UndoManager';
 import { exists, getSelectedItems, getSeparators, getUniqueDestPath, isPathInside, log, normalizePath } from '../utils';
-import { applyRenames, getBulkRenameCommands } from './bulkRename';
+import { getBulkRenameCommands } from './bulkRename';
+import { getUndoCommands } from './undo';
 
 const trash = require('trash').default;
 
-export type UndoAction =
-  | { type: 'move'; items: Array<{ from: string; to: string }> }
-  | { type: 'copy'; items: Array<{ to: string }> }
-  | { type: 'rename'; oldPath: string; newPath: string }
-  | { type: 'bulkRename'; items: Array<{ from: string; to: string }> };
+/** The topmost path that does not exist yet, i.e. what creating `target` will add to the disk. */
+async function topmostMissing(target: string): Promise<string> {
+  let missing = target;
+  let parent = path.dirname(missing);
+  while (parent !== missing && !(await exists(parent))) {
+    missing = parent;
+    parent = path.dirname(missing);
+  }
+  return missing;
+}
 
 function getOpenCommands(treeView: vscode.TreeView<FSItem>) {
   let lastOpenedFile: string | null = null;
@@ -161,7 +168,7 @@ function getOpenCommands(treeView: vscode.TreeView<FSItem>) {
   };
 }
 
-function getCreateCommands(treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider) {
+function getCreateCommands(treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider, undoManager: UndoManager) {
   const createFile = async (item?: FSItem) => {
     try {
       log('Create file');
@@ -210,8 +217,10 @@ function getCreateCommands(treeView: vscode.TreeView<FSItem>, provider: TreeData
       const rel = normalizePath(value);
       const target = path.resolve(basePath, rel);
 
+      const createdRoot = await topmostMissing(target);
       await fsExtra.ensureDir(path.dirname(target)); // ensure parent folders
       await fsExtra.ensureFile(target); // always create file
+      undoManager.push({ type: 'create', kind: 'file', path: target, createdRoot });
       const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(target));
       await vscode.window.showTextDocument(doc);
       log(`Created new file: ${target}`);
@@ -268,7 +277,9 @@ function getCreateCommands(treeView: vscode.TreeView<FSItem>, provider: TreeData
       const rel = normalizePath(value);
       const target = path.resolve(basePath, rel);
 
+      const createdRoot = await topmostMissing(target);
       await fsExtra.ensureDir(target); // always create folder
+      undoManager.push({ type: 'create', kind: 'folder', path: target, createdRoot });
       log(`Created new folder: ${target}`);
     } catch (err) {
       log(`Failed to create folder: ${String(err)}`);
@@ -281,7 +292,7 @@ function getCreateCommands(treeView: vscode.TreeView<FSItem>, provider: TreeData
   };
 }
 
-function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider, undoState: { action: UndoAction | null }) {
+function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider, undoManager: UndoManager) {
   let clipboard: { type: 'cut' | 'copy'; items: FSItem[] } | null = null; // Clipboard state for cut/copy/paste
 
   const cutEntry = async (item?: FSItem) => {
@@ -399,6 +410,7 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
       } else {
         await fsExtra.copyFile(sourcePath, destPath);
       }
+      undoManager.push({ type: 'copy', items: [{ from: sourcePath, to: destPath }] });
       vscode.window.setStatusBarMessage(`Copied "${baseName}" to workspace root`, 2000);
       log(`Copied ${baseName} to workspace root`);
     } catch (err) {
@@ -480,9 +492,9 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
       }
       if (pastedItems.length > 0) {
         if (clipboardType === 'copy') {
-          undoState.action = { type: 'copy', items: pastedItems.map((p) => ({ to: p.to })) };
+          undoManager.push({ type: 'copy', items: pastedItems });
         } else {
-          undoState.action = { type: 'move', items: pastedItems };
+          undoManager.push({ type: 'move', items: pastedItems });
           for (const { from, to } of pastedItems) await Tags.remapPath(from, to);
         }
       }
@@ -515,57 +527,13 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
       const baseName = path.basename(sourcePath);
       const destPath = await getUniqueDestPath(rootPath, baseName);
 
-      if (treeViewItem.type === 'folder') {
-        await fsExtra.move(sourcePath, destPath, { overwrite: false });
-      } else {
-        await fsExtra.move(sourcePath, destPath, { overwrite: false });
-      }
+      await fsExtra.move(sourcePath, destPath, { overwrite: false });
+      undoManager.push({ type: 'move', items: [{ from: sourcePath, to: destPath }] });
       await Tags.remapPath(sourcePath, destPath);
       vscode.window.setStatusBarMessage(`Moved "${baseName}" to workspace root`, 2000);
       log(`Moved ${baseName} to workspace root`);
     } catch (err) {
       log(`Failed to move to workspace root: ${String(err)}`);
-    }
-  };
-
-  const undoEntry = async () => {
-    try {
-      if (!undoState.action) {
-        vscode.window.setStatusBarMessage('Nothing to undo', 1500);
-        return;
-      }
-
-      const action = undoState.action;
-      undoState.action = null;
-
-      if (action.type === 'move') {
-        for (const item of action.items) {
-          await fsExtra.move(item.to, item.from, { overwrite: false });
-          await Tags.remapPath(item.to, item.from);
-        }
-        vscode.window.setStatusBarMessage('Undo: move reverted', 1500);
-      } else if (action.type === 'copy') {
-        for (const item of action.items) {
-          await fsExtra.remove(item.to);
-        }
-        vscode.window.setStatusBarMessage('Undo: copied items removed', 1500);
-      } else if (action.type === 'rename') {
-        await fsExtra.move(action.newPath, action.oldPath, { overwrite: false });
-        await Tags.remapPath(action.newPath, action.oldPath);
-        vscode.window.setStatusBarMessage('Undo: rename reverted', 1500);
-      } else if (action.type === 'bulkRename') {
-        const { succeeded, failed } = await applyRenames(action.items.map((i) => ({ src: i.to, dest: i.from })));
-        for (const rename of succeeded) await Tags.remapPath(rename.from, rename.to);
-        if (failed.length) {
-          void vscode.window.showErrorMessage(`Undo failed for: ${failed.join(', ')}.`);
-        } else {
-          vscode.window.setStatusBarMessage('Undo: bulk rename reverted', 1500);
-        }
-      }
-
-      log('Undo completed');
-    } catch (err) {
-      log(`Undo failed: ${String(err)}`);
     }
   };
 
@@ -577,11 +545,10 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
     copyToWorkspaceRoot,
     pasteEntry,
     moveToWorkspaceRoot,
-    undoEntry,
   };
 }
 
-function getEditCommands(treeView: vscode.TreeView<FSItem>, undoState: { action: UndoAction | null }, bulkRenameEntry: () => Promise<void>) {
+function getEditCommands(treeView: vscode.TreeView<FSItem>, undoManager: UndoManager, bulkRenameEntry: () => Promise<void>) {
   const renameEntry = async (item?: FSItem) => {
     try {
       log('Rename');
@@ -660,7 +627,7 @@ function getEditCommands(treeView: vscode.TreeView<FSItem>, undoState: { action:
           await vscode.window.showTextDocument(doc);
         }
       }
-      undoState.action = { type: 'rename', oldPath, newPath };
+      undoManager.push({ type: 'rename', oldPath, newPath });
       await Tags.remapPath(oldPath, newPath);
       log(`Renamed ${oldPath} → ${newPath}`);
     } catch (err) {
@@ -775,12 +742,13 @@ function getEditCommands(treeView: vscode.TreeView<FSItem>, undoState: { action:
   return { renameEntry, deleteEntry };
 }
 
-export function getCrudCommands(treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider, undoState: { action: UndoAction | null }) {
+export function getCrudCommands(treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider, undoManager: UndoManager) {
   const openCommands = getOpenCommands(treeView);
-  const createCommands = getCreateCommands(treeView, provider);
-  const clipboardCommands = getClipboardCommands(treeView, provider, undoState);
-  const bulkRenameCommands = getBulkRenameCommands(treeView, undoState);
-  const editCommands = getEditCommands(treeView, undoState, bulkRenameCommands.bulkRenameEntry);
+  const createCommands = getCreateCommands(treeView, provider, undoManager);
+  const clipboardCommands = getClipboardCommands(treeView, provider, undoManager);
+  const bulkRenameCommands = getBulkRenameCommands(treeView, undoManager);
+  const editCommands = getEditCommands(treeView, undoManager, bulkRenameCommands.bulkRenameEntry);
+  const undoCommands = getUndoCommands(undoManager);
 
   const crudCommands = {
     ...openCommands,
@@ -788,6 +756,7 @@ export function getCrudCommands(treeView: vscode.TreeView<FSItem>, provider: Tre
     ...clipboardCommands,
     ...editCommands,
     ...bulkRenameCommands,
+    ...undoCommands,
   };
 
   return crudCommands;

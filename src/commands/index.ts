@@ -2,21 +2,22 @@ import * as vscode from 'vscode';
 import { FSItem } from '../FSItem';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { log } from '../utils';
-import { getCrudCommands, UndoAction } from './crud';
+import { getCrudCommands } from './crud';
 import { getGeneralCommands } from './general';
 import { getRevealCommands } from './reveal';
 import { getSearchCommands } from './search';
 import { getToggleCommands } from './toggle';
+import type { UndoManager } from '../UndoManager';
 
 export function registerCommands(
   context: vscode.ExtensionContext,
   treeView: vscode.TreeView<FSItem>,
   provider: TreeDataProvider,
-  undoState: { action: UndoAction | null },
+  undoManager: UndoManager,
 ) {
   const commands = {
     ...getGeneralCommands(context, treeView, provider),
-    ...getCrudCommands(treeView, provider, undoState),
+    ...getCrudCommands(treeView, provider, undoManager),
     ...getRevealCommands(treeView, provider),
     ...getToggleCommands(treeView),
     ...getSearchCommands(),

@@ -108,7 +108,12 @@ These shortcuts apply when the Secondary Explorer view is focused.
 | `F2`         | Rename the selected item               |
 | `Delete`     | Delete the selected item               |
 | `Ctrl+Z`     | Undo the last supported operation      |
+| `Ctrl+Shift+Z` / `Ctrl+Y` | Redo the last undone operation |
 | `Ctrl+P`     | Search files in the Secondary Explorer |
+
+### Undo, redo and history
+
+Create, rename, bulk rename, move, copy, drag and drop and Copy/Move to Workspace Root can be undone with `Ctrl+Z` and redone with `Ctrl+Shift+Z` or `Ctrl+Y`. Run **Show Operation History...** (view title overflow menu) to see recent operations such as "Moved 3 items to docs · 2 min ago"; picking one undoes (or redoes) up to that point. Undoing a create or copy follows `secondaryExplorer.deleteBehavior` (recycle bin unless set to `permanent`). Deletes go to the trash and are not part of the history. An operation that can no longer be reversed (for example a file was changed or removed meanwhile) is reported and left on the stack.
 
 ### Search files
 
@@ -170,6 +175,7 @@ Secondary Explorer uses the `secondaryExplorer.*` settings namespace.
 | `secondaryExplorer.itemsSortOrderPattern`                | Applies global pattern-based ordering to items.                                                                    |
 | `secondaryExplorer.itemDetails`                          | Template for item details, e.g. `${size} · ${modified}`. Empty shows nothing.                                      |
 | `secondaryExplorer.itemsSortBy`                          | Default item sort: `name`, `modified` (newest first), `size` (largest first), or `type`.                           |
+| `secondaryExplorer.undoHistoryDepth`                     | How many operations undo remembers (1-100, default 20).                                                            |
 | `secondaryExplorer.bulkRename.requireExtensionInPattern` | `false` (default) keeps each file's extension when the pattern has no `${ext}`; `true` lets the pattern decide it. |
 
 ### Path object properties
