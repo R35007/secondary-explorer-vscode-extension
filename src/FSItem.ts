@@ -70,6 +70,9 @@ export class FSItem extends vscode.TreeItem {
   smartKey?: string;
   smart?: ResolvedSmart;
   smartError?: string;
+  /** Tooltip held back so VS Code asks `resolveTreeItem` for it on hover; see `TreeDataProvider.getTreeItem`. */
+  baseTooltip?: string | vscode.MarkdownString;
+  hasPreviewedTooltip = false;
   isMessage = false;
 
   /** True for roots defined by a query instead of a folder. */

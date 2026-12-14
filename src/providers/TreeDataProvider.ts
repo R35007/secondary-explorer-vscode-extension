@@ -12,8 +12,37 @@ import { isSmartKey } from '../smart/smartKey';
 import type { SmartService } from '../smart/SmartService';
 import { Tags } from '../Tags';
 import { log, normalizePath, pathKey, safePromise, setContext } from '../utils';
-import { compareEntries, ItemDetails, ItemsSortBy, resolveGrouping, SortEntry, usesRelativeTime } from '../utils/details';
+import { compareEntries, formatSize, ItemDetails, ItemsSortBy, resolveGrouping, SortEntry, usesRelativeTime } from '../utils/details';
 import type { QuickFilter } from '../utils/quickFilter';
+import {
+  buildTextSnippet,
+  extensionOf,
+  fenceFor,
+  getImageDimensions,
+  getImageMimeType,
+  getTextLanguageId,
+  HoverPreviewMode,
+  MAX_EMBED_BYTES,
+  MAX_IMAGE_BYTES,
+  MAX_TEXT_BYTES,
+  PREVIEW_HEAD_BYTES,
+  summarizeFolder,
+} from '../utils/hoverPreview';
+
+const THUMBNAIL_WIDTH = 240;
+
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function readHead(fsPath: string, bytes: number): Promise<Buffer> {
+  const fd = await fs.open(fsPath, 'r');
+  try {
+    const buffer = Buffer.alloc(bytes);
+    const { bytesRead } = await fs.read(fd, buffer, 0, bytes, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await fs.close(fd);
+  }
+}
 
 export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   /** Physical roots only; they always have a real folder (or file) behind them. */
@@ -53,6 +82,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       if (
         e.affectsConfiguration('workbench.iconTheme') ||
         e.affectsConfiguration('workbench.tree.renderIcons') ||
+        e.affectsConfiguration('secondaryExplorer.hoverPreview') ||
         e.affectsConfiguration('explorer.fileNesting.enabled') ||
         e.affectsConfiguration('explorer.fileNesting.patterns')
       ) {
@@ -140,7 +170,91 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   }
 
   getTreeItem(element: FSItem): vscode.TreeItem {
+    // VS Code resolves only properties that are still undefined, so the tooltip is held back for items that can show a preview
+    if (!element.hasPreviewedTooltip) {
+      if (this.canPreview(element, Settings.hoverPreview)) {
+        element.baseTooltip ??= element.tooltip ?? element.basePath;
+        element.tooltip = undefined;
+      } else if (element.baseTooltip !== undefined) {
+        element.tooltip = element.baseTooltip;
+        element.baseTooltip = undefined;
+      }
+    }
     return element;
+  }
+
+  private canPreview(element: FSItem, mode: HoverPreviewMode) {
+    if (mode === 'off' || element.isTag || element.isMessage || element.isSmartRoot || !element.basePath) return false;
+    if (element.type === 'folder') return mode === 'all';
+    const name = path.basename(element.basePath);
+    return !!getImageMimeType(name) || (mode === 'all' && !!getTextLanguageId(name));
+  }
+
+  /** Called by VS Code only when an item is hovered, so previews cost nothing while the tree renders. */
+  async resolveTreeItem(item: vscode.TreeItem, element: FSItem, token: vscode.CancellationToken): Promise<vscode.TreeItem> {
+    const base = element.baseTooltip;
+    if (element.hasPreviewedTooltip || base === undefined) return item;
+
+    const [preview, error] = await safePromise(this.buildHoverPreview(element, Settings.hoverPreview, token));
+    if (token.isCancellationRequested) return item;
+    if (error) log(`Hover preview failed for ${element.basePath}: ${error.message}`);
+
+    let tooltip: string | vscode.MarkdownString = base;
+    if (preview) {
+      // Keep the existing tooltip text (path, custom root tooltip, modified date) above the preview
+      const md = new vscode.MarkdownString(undefined, true);
+      md.supportHtml = true;
+      if (typeof base === 'string') md.appendText(base);
+      else md.appendMarkdown(base.value);
+      md.appendMarkdown('\n\n---\n\n');
+      md.appendMarkdown(preview);
+      tooltip = md;
+    }
+    element.tooltip = tooltip;
+    element.hasPreviewedTooltip = true;
+    item.tooltip = tooltip;
+    return item;
+  }
+
+  private async buildHoverPreview(element: FSItem, mode: HoverPreviewMode, token: vscode.CancellationToken): Promise<string | undefined> {
+    const fsPath = element.basePath;
+    const stats = await fs.stat(fsPath);
+
+    if (stats.isDirectory()) {
+      if (mode !== 'all') return undefined;
+      const summary = await summarizeFolder(fsPath, { include: element.include, exclude: element.exclude, isCancelled: () => token.isCancellationRequested });
+      const files = `${summary.files.toLocaleString()}${summary.incomplete ? '+' : ''} ${summary.files === 1 && !summary.incomplete ? 'file' : 'files'}`;
+      const modified = new Date(summary.latestMtimeMs ?? stats.mtimeMs).toLocaleString();
+      return `**${files}** · ${formatSize(summary.totalSize)}${summary.incomplete ? '+' : ''}  \nLast modified: ${modified}`;
+    }
+
+    const fileName = path.basename(fsPath);
+    const extension = extensionOf(fileName);
+    const mime = getImageMimeType(fileName);
+    if (mime) return this.buildImagePreview(element, fsPath, stats.size, extension, mime);
+
+    const languageId = mode === 'all' ? getTextLanguageId(fileName) : undefined;
+    if (languageId && stats.size <= MAX_TEXT_BYTES) {
+      const head = await readHead(fsPath, PREVIEW_HEAD_BYTES);
+      const snippet = buildTextSnippet(head, stats.size > head.length);
+      if (!snippet) return undefined;
+      const fence = fenceFor(snippet.text);
+      return `${fence}${languageId}\n${snippet.text}\n${fence}${snippet.truncated ? '\n\n*…*' : ''}`;
+    }
+    return undefined;
+  }
+
+  private async buildImagePreview(element: FSItem, fsPath: string, size: number, extension: string, mime: string) {
+    const head = await readHead(fsPath, PREVIEW_HEAD_BYTES);
+    const dimensions = getImageDimensions(head, extension);
+    const info = [dimensions ? `${dimensions.width} × ${dimensions.height}` : undefined, formatSize(size)].filter(Boolean).join(' · ');
+    if (size > MAX_IMAGE_BYTES) return `${info}  \n*Too large for a preview.*`;
+
+    // A data URI is read by the extension host, so it renders the same for local, remote and virtual files
+    const src = size <= MAX_EMBED_BYTES && head.length === size ? `data:${mime};base64,${head.toString('base64')}` : element.resourceUri?.toString();
+    if (!src) return info;
+    const width = Math.min(dimensions?.width ?? THUMBNAIL_WIDTH, THUMBNAIL_WIDTH);
+    return `<img src="${src}" width="${width}" alt="Preview of ${escapeHtml(path.basename(fsPath))}">\n\n${info}`;
   }
 
   private getSortedItemsByPattern(items: FSItem[], sortOrderPattern?: string[] | null, sortBy: ItemsSortBy = Settings.itemsSortBy) {

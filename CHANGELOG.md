@@ -6,6 +6,10 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [19.0.0]
 
+### Hover previews
+
+- Added: `secondaryExplorer.hoverPreview` (`"off"`, `"images"` or `"all"`, default `"off"`). Hovering an image (png, jpg, gif, webp, svg) shows a thumbnail with its dimensions and size; text and Markdown files show their first 15 lines; folders show the file count, total size and last-modified date. Previews are built only on hover.
+
 ### Auto-reveal
 
 - Added: `secondaryExplorer.autoReveal` (`true`, `false` or `"focusNoScroll"`, default `false`) selects the active editor's file in the view while it is visible, without taking focus. Files outside every root and tagged path are ignored.

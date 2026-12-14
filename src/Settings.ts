@@ -12,6 +12,7 @@ import {
   pathKey,
 } from './utils';
 import { interpolate } from './utils/parsing';
+import { HoverPreviewMode, isHoverPreviewMode } from './utils/hoverPreview';
 import { isItemDetails, isItemsSortBy, ItemDetails, ItemsSortBy, RootPathSortOrder } from './utils/details';
 import { parseSmart, smartKindLabel } from './smart/parse';
 import { assignSmartKeys } from './smart/smartKey';
@@ -227,6 +228,10 @@ export class Settings {
   static get itemsSortBy(): ItemsSortBy {
     const value = Settings.getSettings('itemsSortBy');
     return isItemsSortBy(value) ? value : 'name';
+  }
+  static get hoverPreview(): HoverPreviewMode {
+    const value = Settings.getSettings('hoverPreview');
+    return isHoverPreviewMode(value) ? value : 'off';
   }
   static get bulkRenameRequireExtensionInPattern(): boolean {
     return Settings.getSettings('bulkRename.requireExtensionInPattern') === true;

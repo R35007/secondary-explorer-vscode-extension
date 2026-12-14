@@ -1280,6 +1280,22 @@
           "minimum": 1,
           "maximum": 100,
           "markdownDescription": "How many operations (create, rename, bulk rename, move, copy) can be undone with `Ctrl+Z`. Undone operations can be redone with `Ctrl+Shift+Z` or `Ctrl+Y`. The history is kept for the current window session only."
+        },
+        "secondaryExplorer.hoverPreview": {
+          "order": 15,
+          "type": "string",
+          "enum": [
+            "off",
+            "images",
+            "all"
+          ],
+          "enumDescriptions": [
+            "Plain tooltips only.",
+            "Show a thumbnail with its dimensions and size when hovering an image (png, jpg, gif, webp, svg).",
+            "Images, plus the first lines of text and Markdown files and a summary (file count, total size, last modified) of folders."
+          ],
+          "default": "off",
+          "markdownDescription": "Rich previews in the tooltip of files and folders. They are built only when you hover an item, so they do not slow down the tree."
         }
       }
     },

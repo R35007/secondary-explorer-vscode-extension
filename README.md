@@ -181,6 +181,7 @@ Secondary Explorer uses the `secondaryExplorer.*` settings namespace.
 | `secondaryExplorer.itemDetails`                          | Template for item details, e.g. `${size} · ${modified}`. Empty shows nothing.                                      |
 | `secondaryExplorer.itemsSortBy`                          | Default item sort: `name`, `modified` (newest first), `size` (largest first), or `type`.                           |
 | `secondaryExplorer.undoHistoryDepth`                     | How many operations undo remembers (1-100, default 20).                                                            |
+| `secondaryExplorer.hoverPreview`                         | Rich tooltips: `off`, `images` (thumbnail, size, dimensions) or `all` (adds text snippets and folder summaries). Default `off`. |
 | `secondaryExplorer.bulkRename.requireExtensionInPattern` | `false` (default) keeps each file's extension when the pattern has no `${ext}`; `true` lets the pattern decide it. |
 
 ### Path object properties
