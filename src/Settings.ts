@@ -245,7 +245,26 @@ export class Settings {
   }
 
   static get parsedPaths() {
-    return Settings.allParsedPaths.filter((p) => !p.smartKey);
+    return (Settings.#physicalCache ??= Settings.allParsedPaths.filter((p) => !p.smartKey));
+  }
+
+  static #allCache: NormalizedPaths[] | undefined;
+  static #physicalCache: NormalizedPaths[] | undefined;
+
+  /** Drops the cached roots. Call when something the roots depend on may have changed, such as the folders on disk. */
+  static invalidateParsedPaths() {
+    Settings.#allCache = undefined;
+    Settings.#physicalCache = undefined;
+  }
+
+  /** Keeps the cached roots in step with the settings and workspace folders they are resolved from. */
+  static register(context: vscode.ExtensionContext) {
+    context.subscriptions.push(
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration('secondaryExplorer') || e.affectsConfiguration('explorer')) Settings.invalidateParsedPaths();
+      }),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => Settings.invalidateParsedPaths()),
+    );
   }
 
   /** Keys of every configured smart folder (including hidden ones), without touching the file system. */
@@ -256,6 +275,10 @@ export class Settings {
 
   /** Physical roots followed by smart roots, in settings order. Prefer `parsedPaths` for anything that needs a real folder. */
   static get allParsedPaths() {
+    return (Settings.#allCache ??= Settings.computeParsedPaths());
+  }
+
+  private static computeParsedPaths() {
     const paths = [...Settings.paths];
     const smartKeys = new Map<number, string>();
     const smartIndexes = paths.flatMap((p, i) => (typeof p === 'object' && p && p.smart ? [i] : []));

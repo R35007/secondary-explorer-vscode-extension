@@ -19,6 +19,9 @@ import { log, setContext } from './utils';
 export async function activate(context: vscode.ExtensionContext) {
   log('Activating Secondary Explorer extension…');
 
+  // Register first so every later configuration listener sees fresh roots
+  Settings.register(context);
+
   // Register before migrating so migration writes invalidate the tag index
   Tags.register(context);
   await migrateLegacyTags();

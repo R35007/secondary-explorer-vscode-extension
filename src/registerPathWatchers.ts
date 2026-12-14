@@ -8,6 +8,18 @@ import { log, pathKey } from './utils';
 
 let activeWatchers: vscode.FileSystemWatcher[] = [];
 let cleanupRegistered = false;
+let refreshTimer: NodeJS.Timeout | undefined;
+
+// Builds and installs fire thousands of events; one refresh after the burst is enough
+const REFRESH_DEBOUNCE_MS = 150;
+
+function scheduleRefresh(provider: TreeDataProvider) {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    refreshTimer = undefined;
+    provider.refresh();
+  }, REFRESH_DEBOUNCE_MS);
+}
 
 export function registerPathWatchers(context: vscode.ExtensionContext, provider: TreeDataProvider, parsedPaths: NormalizedPaths[]) {
   // Dispose existing watchers before creating new ones
@@ -16,7 +28,12 @@ export function registerPathWatchers(context: vscode.ExtensionContext, provider:
 
   // Register a single cleanup disposable once for the lifetime of the extension
   if (!cleanupRegistered) {
-    context.subscriptions.push({ dispose: () => activeWatchers.forEach((w) => w.dispose()) });
+    context.subscriptions.push({
+      dispose: () => {
+        clearTimeout(refreshTimer);
+        activeWatchers.forEach((w) => w.dispose());
+      },
+    });
     cleanupRegistered = true;
   }
 
@@ -24,7 +41,7 @@ export function registerPathWatchers(context: vscode.ExtensionContext, provider:
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(base, glob));
     const onEvent = (uri: vscode.Uri) => {
       provider.smart.notifyFileEvent(uri);
-      provider.refresh();
+      scheduleRefresh(provider);
     };
 
     watcher.onDidCreate(onEvent);

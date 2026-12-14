@@ -129,6 +129,7 @@ export class FSItem extends vscode.TreeItem {
       this.contextValue = 'tag';
       this.tag = tag;
       this.iconPath = new vscode.ThemeIcon('tag');
+      this.id = `tag:${tag}`;
 
       if (tag === NO_TAGS) {
         this.label = '';
@@ -173,6 +174,8 @@ export class FSItem extends vscode.TreeItem {
     super(itemLabel, collapsibleState);
 
     this.resourceUri = vscode.Uri.file(normalizedBasePath);
+    // Chained through the parent so the same path under another root or tag group gets its own id
+    this.id = `${parent?.id ?? ''}/${isRoot ? `root:${rootIndex}:` : ''}${pathKey(normalizedBasePath)}`;
     this.description = isRoot ? description : undefined;
     this.tooltip = isRoot ? tooltip || `Root: ${itemLabel}` : normalizedBasePath;
     if (isRoot && (icon || !isFile)) {

@@ -107,6 +107,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   }
 
   loadPaths() {
+    Settings.invalidateParsedPaths();
     this.allPaths = Settings.allParsedPaths;
     this.explorerPaths = this.allPaths.filter((p) => !p.smartKey);
     this.smart.setRoots(this.allPaths);
@@ -119,6 +120,8 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   }
 
   refresh(element?: FSItem): void {
+    // A full refresh also picks up roots whose folders appeared or disappeared on disk
+    if (!element) Settings.invalidateParsedPaths();
     this.#onDidChangeTreeData.fire(element);
   }
 
@@ -451,7 +454,11 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     const pathObj = this.explorerPaths[0];
     const stat = await fs.stat(pathObj.basePath);
 
-    return stat.isFile() ? this.applyDetails([new FSItem({ ...pathObj, isRoot: true })]) : await this.getChildrenItems(new FSItem(pathObj));
+    if (stat.isFile()) return this.applyDetails([new FSItem({ ...pathObj, isRoot: true })]);
+    // The synthetic parent is not a tree row, so it must not add its path to its children's ids
+    const parent = new FSItem(pathObj);
+    parent.id = '';
+    return await this.getChildrenItems(parent);
   }
 
   private async renderMultipleRoot(explorerPaths = this.allPaths, parent?: FSItem) {
