@@ -64,6 +64,18 @@
         "icon": "$(search)"
       },
       {
+        "command": "secondary-explorer.quickFilter",
+        "category": "Secondary Explorer",
+        "title": "Quick Filter…",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "secondary-explorer.clearQuickFilter",
+        "category": "Secondary Explorer",
+        "title": "Clear Quick Filter",
+        "icon": "$(clear-all)"
+      },
+      {
         "command": "secondary-explorer.openFile",
         "category": "Secondary Explorer",
         "title": "Open File",
@@ -1287,6 +1299,10 @@
     "menus": {
       "commandPalette": [
         {
+          "command": "secondary-explorer.clearQuickFilter",
+          "when": "secondaryExplorer.isFiltered"
+        },
+        {
           "command": "secondary-explorer.addToSecondaryExplorer",
           "when": "false"
         },
@@ -1486,6 +1502,16 @@
           "command": "secondary-explorer.createFolder",
           "when": "view == secondaryExplorerView",
           "group": "navigation@2"
+        },
+        {
+          "command": "secondary-explorer.quickFilter",
+          "when": "view == secondaryExplorerView && !secondaryExplorer.isFiltered",
+          "group": "navigation@3"
+        },
+        {
+          "command": "secondary-explorer.clearQuickFilter",
+          "when": "view == secondaryExplorerView && secondaryExplorer.isFiltered",
+          "group": "navigation@3"
         },
         {
           "command": "secondary-explorer.refresh",
@@ -1727,6 +1753,11 @@
       ]
     },
     "keybindings": [
+      {
+        "command": "secondary-explorer.quickFilter",
+        "key": "ctrl+alt+f",
+        "when": "focusedView == secondaryExplorerView"
+      },
       {
         "command": "secondary-explorer.searchFiles",
         "key": "ctrl+p",

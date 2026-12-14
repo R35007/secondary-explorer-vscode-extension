@@ -110,6 +110,11 @@ These shortcuts apply when the Secondary Explorer view is focused.
 | `Ctrl+Z`     | Undo the last supported operation      |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | Redo the last undone operation |
 | `Ctrl+P`     | Search files in the Secondary Explorer |
+| `Ctrl+Alt+F` | Quick Filter the tree by a glob        |
+
+### Quick filter
+
+Run **Secondary Explorer: Quick Filter…** (view title filter icon or `Ctrl+Alt+F`) and type a glob such as `*.md` or `*{test,spec}*`. The whole tree, including collapsed folders and smart folder results, shows only matching files and the folders that contain them. A glob without `/` matches the file name; a glob with `/` matches the path. The filter is temporary: it is not saved to settings, it is combined with each path's `include`, and `exclude` still wins. The view shows `Filtered by "<glob>"` while it is active; use the title bar **Clear Quick Filter** button (or submit an empty filter) to remove it.
 
 ### Undo, redo and history
 

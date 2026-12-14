@@ -13,6 +13,8 @@ import type { SmartService } from '../smart/SmartService';
 import { Tags } from '../Tags';
 import { log, normalizePath, pathKey, safePromise, setContext } from '../utils';
 import { compareEntries, ItemDetails, ItemsSortBy, resolveGrouping, SortEntry, usesRelativeTime } from '../utils/details';
+import type { QuickFilter } from '../utils/quickFilter';
+
 export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   /** Physical roots only; they always have a real folder (or file) behind them. */
   public explorerPaths: NormalizedPaths[] = [];
@@ -26,8 +28,11 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   #tagsRefreshTimer: NodeJS.Timeout | undefined;
   /** Rendered smart roots by tree id, so a stale result refreshes only its own subtree. */
   #smartItems = new Map<string, FSItem>();
+  #sessionFilter: QuickFilter | undefined;
+  #onDidChangeFilter = new vscode.EventEmitter<QuickFilter | undefined>();
 
   readonly onDidChangeTreeData: vscode.Event<FSItem | undefined | void> = this.#onDidChangeTreeData.event;
+  readonly onDidChangeFilter = this.#onDidChangeFilter.event;
 
   constructor(public readonly smart: SmartService) {
     this.loadPaths();
@@ -62,6 +67,43 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     this.#smartListener.dispose();
     this.#configListener.dispose();
     this.#onDidChangeTreeData.dispose();
+    this.#onDidChangeFilter.dispose();
+  }
+
+  /** Temporary filter that lives only in memory; it narrows every root until it is cleared. */
+  get sessionFilter() {
+    return this.#sessionFilter;
+  }
+
+  set sessionFilter(filter: QuickFilter | undefined) {
+    this.#sessionFilter = filter;
+    void setContext('secondaryExplorer.isFiltered', !!filter);
+    this.#onDidChangeFilter.fire(filter);
+    this.refresh();
+  }
+
+  private noMatchNotice(parent?: FSItem) {
+    return FSItem.createMessage(`No files match "${this.#sessionFilter?.glob}"`, 'info', parent);
+  }
+
+  /** True when the folder holds at least one file that passes the include, exclude and session filters. */
+  private async hasMatchingFile(dir: string, element: FSItem) {
+    const filter = this.#sessionFilter;
+    const stream = fg.stream(element.include ?? ['**/*'], {
+      cwd: dir,
+      dot: true,
+      onlyFiles: true,
+      absolute: true,
+      ignore: element.exclude ?? [],
+    });
+    try {
+      for await (const file of stream) {
+        if (!filter || filter.matches(String(file))) return true;
+      }
+      return false;
+    } finally {
+      (stream as unknown as { destroy?: () => void }).destroy?.();
+    }
   }
 
   loadPaths() {
@@ -154,9 +196,15 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   };
 
   private async getChildrenItems(element: FSItem) {
+    const items = await this.listChildren(element);
+    return items.length || !this.#sessionFilter ? items : [this.noMatchNotice(element)];
+  }
+
+  private async listChildren(element: FSItem) {
     const stat = await fs.stat(element.basePath);
     if (stat.isFile()) return [];
 
+    const filter = this.#sessionFilter;
     const sortBy = element.itemsSortBy ?? Settings.itemsSortBy;
     const now = Date.now();
 
@@ -170,20 +218,22 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
         absolute: true,
         stats: true,
       });
-      const items = matchedFiles.map(
-        (child) =>
-          new FSItem(
-            {
-              ...element,
-              basePath: child.path,
-              name: path.basename(child.path),
-              isRoot: false,
-              rootIndex: -1,
-              stats: child.stats,
-            },
-            element,
-          ),
-      );
+      const items = matchedFiles
+        .filter((child) => !filter || filter.matches(child.path))
+        .map(
+          (child) =>
+            new FSItem(
+              {
+                ...element,
+                basePath: child.path,
+                name: path.basename(child.path),
+                isRoot: false,
+                rootIndex: -1,
+                stats: child.stats,
+              },
+              element,
+            ),
+        );
       return this.applyDetails(this.getSortedItemsByPattern(items, element.sortOrderPattern, sortBy), now);
     }
 
@@ -207,23 +257,16 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       // exclude priority (already applied, but double-check)
       if (element.exclude?.length && micromatch.isMatch(child, element.exclude, { dot: true })) continue;
       if (stats.isFile() && element.include?.length && !micromatch.isMatch(child, element.include, { dot: true })) continue;
+      if (stats.isFile() && filter && !filter.matches(child)) continue;
 
       const showEmptyDirectories = element.showEmptyDirectories ?? Settings.showEmptyDirectories;
 
-      const shouldCheckNested = !showEmptyDirectories && stats.isDirectory() && (element.include?.length || element.exclude?.length);
+      // While filtering, a folder stays only when it holds a matching file, whatever showEmptyDirectories says
+      const shouldCheckNested =
+        stats.isDirectory() && (filter || (!showEmptyDirectories && (element.include?.length || element.exclude?.length)));
 
-      if (shouldCheckNested) {
-        // keep dir only if it contains at least one matching file
-        const nestedMatches = await fg(element.include ?? ['**/*'], {
-          cwd: child,
-          dot: true,
-          onlyFiles: true,
-          absolute: true,
-          ignore: element.exclude ?? [],
-        });
-
-        if (nestedMatches.length === 0) continue;
-      }
+      // keep dir only if it contains at least one matching file
+      if (shouldCheckNested && !(await this.hasMatchingFile(child, element))) continue;
 
       items.push(
         new FSItem(
@@ -317,9 +360,12 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     if (outcome.status === 'aborted') return [];
     if (outcome.status === 'unavailable') return [message(outcome.reason, 'warning')];
 
+    const filter = this.#sessionFilter;
+    const results = filter ? outcome.results.filter((result) => filter.matches(result.filePath)) : outcome.results;
+
     const configured = typeof root.description === 'string';
     const base = configured ? (root.description as string) : describeSmart(root.smart);
-    const description = configured ? base : `${base} · ${outcome.results.length}${outcome.truncated ? '+' : ''}`;
+    const description = configured ? base : `${base} · ${results.length}${outcome.truncated ? '+' : ''}`;
     if (element.description !== description) {
       element.description = description;
       this.refresh(element);
@@ -327,10 +373,10 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
     const asList = root.viewAsList ?? Settings.viewAsList;
     const items = asList
-      ? outcome.results.map((result) => FSItem.createSmartChild(result, element))
-      : this.buildSmartTree(outcome.results, element, root);
+      ? results.map((result) => FSItem.createSmartChild(result, element))
+      : this.buildSmartTree(results, element, root);
     if (asList) this.applyDetails(items, Date.now(), root.itemDetails);
-    if (!outcome.results.length) items.push(message('No matching files', 'info'));
+    if (!results.length) items.push(message(filter ? `No files match "${filter.glob}"` : 'No matching files', 'info'));
     outcome.notes.forEach((note) => items.push(message(note, 'warning')));
     if (outcome.truncated) items.push(message(`Showing the first ${outcome.results.length} results`, 'info'));
     return items;

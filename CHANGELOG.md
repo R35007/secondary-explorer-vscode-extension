@@ -96,6 +96,11 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 }
 ```
 
+### Quick Filter
+
+- Added: **Quick Filter…** (view title `$(filter)` button or `Ctrl+Alt+F`) narrows the whole tree, including collapsed folders and smart folder results, to files matching a glob such as `*.md` or `*{test,spec}*`. A glob without `/` matches the file name; one with `/` matches the path.
+- Added: The filter lives in memory only, never edits `settings.json`, is combined with each path's `include`, and never overrides `exclude`. The view shows `Filtered by "<glob>"` until you run **Clear Quick Filter** (title button).
+
 ### Bulk rename
 
 - Added: Select several files or several folders and choose `Rename...` (or press `F2`) to rename them with one pattern. Placeholders: `${name}`, `${index}`, `${index+N}`, `${index-N}` and `${ext}`. A preview of the first new name shows while typing, and undo reverts the whole batch.

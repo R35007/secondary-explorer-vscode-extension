@@ -27,6 +27,7 @@ export async function activate(context: vscode.ExtensionContext) {
   await setContext('secondaryExplorer.hasSelection', false);
   await setContext('secondaryExplorer.hasConfiguredPaths', Settings.paths.length > 0);
   await setContext('secondaryExplorer.hasValidPaths', false);
+  await setContext('secondaryExplorer.isFiltered', false);
 
   RecentFiles.init(context);
   const gitService = new GitService();
@@ -53,6 +54,11 @@ export async function activate(context: vscode.ExtensionContext) {
     dragAndDropController: new TreeDragAndDropController(provider, undoManager),
   });
   context.subscriptions.push(treeView);
+  context.subscriptions.push(
+    provider.onDidChangeFilter((filter) => {
+      treeView.message = filter ? `Filtered by "${filter.glob}". Use Clear Quick Filter to show everything.` : undefined;
+    }),
+  );
 
   registerCommands(context, treeView, provider, undoManager);
 
