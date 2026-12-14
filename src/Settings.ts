@@ -1,8 +1,16 @@
 import fsx from 'fs-extra';
 import path from 'path';
 import * as vscode from 'vscode';
-import { defaultExclude, defaultInclude, NO_TAGS } from './constants';
-import { extractVariableAndValue, getFormattedPatternPaths, getInterpolateObject, getSettingSaveTarget, log, normalizePath } from './utils';
+import { defaultExclude, defaultInclude } from './constants';
+import {
+  extractVariableAndValue,
+  getFormattedPatternPaths,
+  getInterpolateObject,
+  getSettingSaveTarget,
+  log,
+  normalizePath,
+  pathKey,
+} from './utils';
 import { interpolate } from './utils/parsing';
 
 export type UserPaths = {
@@ -12,7 +20,6 @@ export type UserPaths = {
   tooltip?: string | vscode.MarkdownString | undefined;
   include?: string | string[];
   exclude?: string | string[];
-  tags?: string[];
   hidden?: boolean;
   showEmptyDirectories?: boolean;
   viewAsList?: boolean;
@@ -25,7 +32,6 @@ export type NormalizedPaths = {
   name: string;
   include: string[];
   exclude: string[];
-  tags: string[];
   rootIndex: number;
   description?: string | boolean | undefined;
   tooltip?: string | vscode.MarkdownString | undefined;
@@ -53,6 +59,30 @@ export class Settings {
 
   static get hasWorkspacePathSetting() {
     return Settings.hasWorkspaceSetting('paths');
+  }
+
+  /** Values of one setting at each scope, without VS Code's cross-scope merging. */
+  static inspectScoped<T>(key: string): { defaultValue?: T; globalValue?: T; workspaceValue?: T } {
+    const inspect = Settings.configuration.inspect<T>(key);
+    return { defaultValue: inspect?.defaultValue, globalValue: inspect?.globalValue, workspaceValue: inspect?.workspaceValue };
+  }
+
+  static async writeScoped(key: string, value: unknown, target: vscode.ConfigurationTarget): Promise<void> {
+    await Settings.configuration.update(key, value, target);
+  }
+
+  /** Returns the configured root that contains (or equals) the path, preferring the deepest match. */
+  static getContainingRoot(fsPath: string, roots: NormalizedPaths[] = Settings.parsedPaths): NormalizedPaths | undefined {
+    const key = pathKey(fsPath);
+    let best: { root: NormalizedPaths; length: number } | undefined;
+    for (const root of roots) {
+      const rootKey = pathKey(root.basePath);
+      const prefix = rootKey.endsWith('/') ? rootKey : `${rootKey}/`;
+      if ((key === rootKey || key.startsWith(prefix)) && (!best || rootKey.length > best.length)) {
+        best = { root, length: rootKey.length };
+      }
+    }
+    return best?.root;
   }
 
   static async setSettings(key: string, val: any): Promise<boolean> {
@@ -120,26 +150,6 @@ export class Settings {
 
     await Settings.configuration.update('paths', paths, target);
     return true;
-  }
-
-  static updateSettingsTags(selectedIndices: number[], tags: string[], updateAll: boolean = false) {
-    Settings.paths = Settings.paths.map((p, i) => {
-      const isSelected = selectedIndices.includes(i);
-      if (!isSelected && !updateAll) return p;
-
-      const isObj = typeof p !== 'string';
-      const current = (isObj ? p.tags : [])?.filter((t) => !!t && t !== NO_TAGS) || [];
-
-      const updated = isSelected ? [...new Set([...current, ...tags])] : current.filter((t) => !tags.includes(t));
-
-      // If it was a string and is unselected with no tags to change, keep it a string.
-      if (!isObj && !isSelected && updated.length === 0) return p;
-
-      if (isObj) return { ...p, tags: updated };
-
-      const [variable = p, folderName] = extractVariableAndValue(p) || [];
-      return { basePath: variable, name: folderName, tags: updated };
-    });
   }
 
   static get paths() {
@@ -222,16 +232,16 @@ export class Settings {
             name: folderName || path.basename(basePath),
             include: getFormattedPatternPaths(defaultInclude),
             exclude: getFormattedPatternPaths(defaultExclude),
-            tags: [NO_TAGS],
           };
         }
+        const { tags: _legacyTags, ...pathProps } = p as UserPaths & { tags?: unknown };
         const [variable, folderName] = extractVariableAndValue(p.basePath || '${workspaceFolder}') || [];
         const interpolatedPath = interpolate(variable?.replace(/\\/g, '/') || '${workspaceFolder}', interpolateObject);
         const resolvedBasePath = normalizePath(path.resolve(interpolateObject.workspaceFolder, interpolatedPath)); // resolve with workspace folder to support multiple folders
         const basePath =
           fsx.statSync(resolvedBasePath).isFile() && Settings.addFoldersOnly ? path.dirname(resolvedBasePath) : resolvedBasePath;
         return {
-          ...p,
+          ...pathProps,
           rootIndex: index,
           basePath,
           name: interpolate(p.name || folderName || path.basename(basePath), interpolateObject),
@@ -240,7 +250,6 @@ export class Settings {
           icon: p.icon ? interpolate(p.icon, interpolateObject) : undefined,
           include: getFormattedPatternPaths(([] as string[]).concat(p.include || defaultInclude)),
           exclude: getFormattedPatternPaths(([] as string[]).concat(p.exclude || defaultExclude)),
-          tags: p.tags && p.tags.length > 0 ? [...new Set(p.tags)] : [NO_TAGS],
         };
       } catch (err) {
         log(`Something went wrong!: ${String(err)}`);

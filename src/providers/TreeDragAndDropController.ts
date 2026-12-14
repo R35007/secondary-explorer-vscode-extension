@@ -5,7 +5,8 @@ import { UndoAction } from '../commands/crud';
 import { NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
 import { Settings } from '../Settings';
-import { extractVariableAndValue, getUniqueDestPath, log, normalizePath } from '../utils';
+import { Tags } from '../Tags';
+import { getUniqueDestPath, log, normalizePath } from '../utils';
 import { TreeDataProvider } from './TreeDataProvider';
 
 export class TreeDragAndDropController implements vscode.TreeDragAndDropController<FSItem> {
@@ -38,7 +39,7 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
 
       treeDataTransfer.set(
         'application/vnd.code.tree.secondaryExplorerView',
-        new vscode.DataTransferItem(isTagOrRoot ? draggedItems : draggedItems.map((d) => d.basePath)),
+        new vscode.DataTransferItem(Settings.groupByTags ? draggedItems : draggedItems.map((d) => d.basePath)),
       );
       // This is to track the files dragged from outside the secondary explorer, so we can handle them in the drop handler. The explorer itself will use the tree-specific format above.
       const uris = source.map((s) => vscode.Uri.file(s.basePath).toString()).join('\r\n');
@@ -156,9 +157,13 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
   private async handleTagToTagDrop(draggedItem: FSItem, target: FSItem) {
     const sourceTag = draggedItem.tag!;
     const targetTag = target.tag!;
+    if (sourceTag === targetTag) return;
 
-    // Identify paths currently assigned to the source tag
-    const affectedPaths = Settings.parsedPaths.filter((p) => p.tags.includes(sourceTag)).map((p) => p.basePath);
+    // Paths currently shown under the source group (untagged roots for the "no tags" group)
+    const affectedPaths =
+      sourceTag === NO_TAGS
+        ? Settings.parsedPaths.filter((p) => !Tags.isTagged(p.basePath)).map((p) => p.basePath)
+        : Tags.getPathsForTag(sourceTag, false);
 
     if (affectedPaths.length === 0) return;
 
@@ -170,47 +175,26 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
 
     if (selection !== 'Proceed') return;
 
-    // Execute the update logic
-    const selectedIndices = Settings.parsedPaths.filter((p) => p.tags.includes(sourceTag)).map((p) => p.rootIndex);
-
-    Settings.paths = Settings.paths.map((p, i) => {
-      if (!selectedIndices.includes(i)) return p;
-
-      const isObj = typeof p !== 'string';
-      const current = (isObj ? p.tags : [])?.filter((t) => !!t && t !== NO_TAGS && t !== sourceTag) || [];
-      const updated = [...new Set([...current, targetTag])].filter((t) => t !== NO_TAGS);
-
-      if (isObj) return { ...p, tags: updated };
-
-      // Handle extraction for string-based paths
-      const [variable = p, folderName] = extractVariableAndValue(p) || [];
-      return { basePath: variable, name: folderName, tags: updated };
+    await Tags.edit({
+      remove: sourceTag === NO_TAGS ? [] : affectedPaths.map((p): [string, string] => [sourceTag, p]),
+      add: targetTag === NO_TAGS ? [] : affectedPaths.map((p): [string, string] => [targetTag, p]),
     });
   }
 
-  private handleRootToTagDrop(draggedItems: FSItem[], target: FSItem) {
+  /** Dropping items on a tag group: items dragged out of another group move, everything else is added. */
+  private async handleItemsToTagDrop(draggedItems: FSItem[], target: FSItem) {
     const targetTag = target.tag!;
-    draggedItems
-      .filter((item) => item.parent?.tag || !item.tags || (item.tags?.length === 1 && item.tags[0] === NO_TAGS))
-      .forEach((item) => {
-        const sourceTag = item.parent?.tag || item.tags?.[0];
-        if (!sourceTag) return;
+    const add: Array<[string, string]> = [];
+    const remove: Array<[string, string]> = [];
 
-        Settings.paths = Settings.paths.map((p, i) => {
-          const isSelected = item.rootIndex === i;
-          if (!isSelected) return p;
+    for (const item of draggedItems) {
+      if (!item.basePath) continue;
+      const sourceTag = item.parent?.isTag ? item.parent.tag : undefined;
+      if (targetTag !== NO_TAGS) add.push([targetTag, item.basePath]);
+      if (sourceTag && sourceTag !== NO_TAGS && sourceTag !== targetTag) remove.push([sourceTag, item.basePath]);
+    }
 
-          const isObj = typeof p !== 'string';
-          const current = (isObj ? p.tags : [])?.filter((t) => !!t && t !== NO_TAGS && t !== sourceTag) || [];
-
-          const updated = [...new Set([...current, targetTag])].filter((t) => t !== NO_TAGS);
-
-          if (isObj) return { ...p, tags: updated };
-
-          const [variable = p, folderName] = extractVariableAndValue(p) || [];
-          return { basePath: variable, name: folderName, tags: updated };
-        });
-      });
+    await Tags.edit({ add, remove });
   }
 
   /**
@@ -229,10 +213,10 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
       if (!draggedItems.length || !target) return;
 
       const isTagToTagDrop = draggedItems.length === 1 && typeof draggedItems[0] === 'object' && draggedItems[0].isTag && target.isTag;
-      const isRootToTagDrop = draggedItems.every((p) => typeof p === 'object' && p.isRoot) && target.isTag;
+      const isItemsToTagDrop = draggedItems.every((p) => typeof p === 'object' && !p.isTag && !!p.basePath) && target.isTag;
 
       if (Settings.groupByTags && isTagToTagDrop) return this.handleTagToTagDrop(draggedItems[0] as FSItem, target);
-      if (Settings.groupByTags && isRootToTagDrop) return this.handleRootToTagDrop(draggedItems as FSItem[], target);
+      if (Settings.groupByTags && isItemsToTagDrop) return this.handleItemsToTagDrop(draggedItems as FSItem[], target);
 
       const hasRootOrTagDelete = draggedItems.some((d) => typeof d === 'object' && (d.isRoot || d.isTag));
       const draggedPaths = [
@@ -273,6 +257,7 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
       const movedItems = await this.runMove(draggedPaths, targetDir, showProgress);
       if (movedItems.length > 0) {
         this.undoState.action = { type: 'move', items: movedItems };
+        for (const { from, to } of movedItems) await Tags.remapPath(from, to);
       }
       log(`All items moved successfully into: ${targetDir}`);
     } catch (err) {

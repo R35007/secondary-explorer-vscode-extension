@@ -1,11 +1,15 @@
+import fsx from 'fs-extra';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { TreeDataProvider } from './providers/TreeDataProvider';
+import { NormalizedPaths, Settings } from './Settings';
+import { Tags } from './Tags';
 import { log } from './utils';
 
 let activeWatchers: vscode.FileSystemWatcher[] = [];
 let cleanupRegistered = false;
 
-export function registerPathWatchers(context: vscode.ExtensionContext, provider: TreeDataProvider, parsedPaths: { basePath: string }[]) {
+export function registerPathWatchers(context: vscode.ExtensionContext, provider: TreeDataProvider, parsedPaths: NormalizedPaths[]) {
   // Dispose existing watchers before creating new ones
   activeWatchers.forEach((w) => w.dispose());
   activeWatchers = [];
@@ -16,15 +20,26 @@ export function registerPathWatchers(context: vscode.ExtensionContext, provider:
     cleanupRegistered = true;
   }
 
-  parsedPaths.forEach((entry) => {
-    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(entry.basePath, '**/*'));
+  const watch = (base: string, glob: string) => {
+    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(base, glob));
 
     watcher.onDidCreate(() => provider.refresh());
     watcher.onDidDelete(() => provider.refresh());
     watcher.onDidChange(() => provider.refresh());
 
     activeWatchers.push(watcher);
+  };
+
+  parsedPaths.forEach((entry) => watch(entry.basePath, '**/*'));
+
+  // Tagged paths outside every root are not covered by the root watchers
+  const outsideRoots = Tags.getAllTaggedPaths().filter((p) => !Settings.getContainingRoot(p, parsedPaths));
+  outsideRoots.forEach((tagged) => {
+    if (fsx.pathExistsSync(tagged) && fsx.statSync(tagged).isDirectory()) watch(tagged, '**/*');
+    // Catches the tagged item itself being created, renamed or deleted
+    const parent = path.dirname(tagged);
+    if (fsx.pathExistsSync(parent)) watch(parent, path.basename(tagged));
   });
 
-  log(`Path watchers registered for ${parsedPaths.length} path(s)`);
+  log(`Path watchers registered for ${parsedPaths.length} path(s) and ${outsideRoots.length} tagged path(s)`);
 }

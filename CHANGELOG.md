@@ -4,6 +4,13 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [19.0.0]
+
+- Changed: Tags are now stored in the new `secondaryExplorer.tags` setting (tag name → array of paths) instead of `tags` on each `secondaryExplorer.paths` entry. Any file or folder can be tagged with `Manage Tags...`, and an item with several tags appears under each tag group. Empty tags stay available in the picker but are hidden in the tree.
+- Added: Automatic, idempotent migration of existing `tags` from `secondaryExplorer.paths` (user and workspace settings) into `secondaryExplorer.tags`. The legacy `tags` property is removed only after the merge succeeds.
+- Added: Tags follow files and folders when they are renamed, moved, or restored with undo.
+- Added: The tree refreshes as soon as `secondaryExplorer.tags` changes.
+
 ## [18.0.0] - 2026-12-13
 
 - Added: `Change icon` for visible root files and folders. Choose a product icon, search and select an emoji, browse for a local SVG, or restore the default icon. Icons can also be set with the `icon` property in `secondaryExplorer.paths`.

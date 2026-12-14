@@ -2,6 +2,36 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { normalizePath } from './path';
 
+// Safe (non-evaluating) resolver for paths stored in `secondaryExplorer.tags`.
+const TAG_PATH_VARIABLE = /\$\{\s*(workspaceFolders\[(\d+)\]|workspaceFolderBasename|workspaceFolderName|workspaceFolder|userHome)\s*(?::[^}]*)?\}/g;
+
+export function resolveTagPath(raw: string): string | undefined {
+  const input = typeof raw === 'string' ? raw.trim().replace(/\\/g, '/') : '';
+  if (!input) return undefined;
+
+  const ctx = getInterpolateObject();
+  let unresolved = false;
+  const substituted = input.replace(TAG_PATH_VARIABLE, (_match, key: string, index?: string) => {
+    let value: string | undefined;
+    if (index !== undefined) value = ctx.workspaceFolders[Number(index)];
+    else if (key === 'workspaceFolder') value = ctx.workspaceFolder;
+    else if (key === 'workspaceFolderBasename') value = ctx.workspaceFolderBasename;
+    else if (key === 'workspaceFolderName') value = ctx.workspaceFolderName;
+    else if (key === 'userHome') value = ctx.userHome;
+    if (!value) unresolved = true;
+    return value ?? '';
+  });
+  if (unresolved || substituted.includes('${')) return undefined;
+
+  let absolute = substituted;
+  if (!path.isAbsolute(absolute)) {
+    if (!ctx.workspaceFolder) return undefined;
+    absolute = path.resolve(ctx.workspaceFolder, absolute);
+  }
+  const normalized = normalizePath(absolute);
+  return normalized || undefined;
+}
+
 export function resolveVariables(input: string, hasWorkspaceSetting?: boolean, useAbsolutePath?: boolean): string {
   const normInput = normalizePath(input);
   const interpolateObject = getInterpolateObject();

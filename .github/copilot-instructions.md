@@ -102,5 +102,6 @@ src/
 - **Never import `vscode` in a module that runs outside the extension host** — it's an external that doesn't exist at test time.
 - **`Settings._sessionTarget`** is reset each VS Code window session; don't persist it to disk.
 - **Path watchers** are recreated from scratch on every config change. The `cleanupRegistered` guard in `registerPathWatchers.ts` ensures only a single disposal entry is added to `context.subscriptions`.
-- **`NO_TAGS` constant** (`'** no tags **'`) is a sentinel used to bucket untagged paths — don't use it as a real tag name.
+- **`NO_TAGS` constant** (`'** no tags **'`) is a sentinel used to bucket untagged roots in the tree — don't use it as a real tag name; it is never written to settings.
+- **Tags live in `secondaryExplorer.tags`** (tag name → array of paths) and are accessed only through the `Tags` service in `src/Tags.ts`. Reads union the default, user and workspace values; writes touch only the target scope's own value and keep empty arrays. Compare paths with `pathKey()`. Legacy `secondaryExplorer.paths[].tags` are moved by `src/migrations/migrateLegacyTags.ts`.
 - **Webpack bundles to a single `dist/extension.js`** — after editing source, run `npm run compile` or keep `npm run watch` running; the raw TS is never loaded directly.

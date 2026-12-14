@@ -126,7 +126,8 @@ Secondary Explorer uses the `secondaryExplorer.*` settings namespace.
 | `secondaryExplorer.paths`                 | Defines the roots shown in the view. Each item can be a simple string path or a richer object. |
 | `secondaryExplorer.useAbsolutePath`       | Adds paths as absolute values instead of workspace-relative variables when possible.           |
 | `secondaryExplorer.deleteBehavior`        | Controls deletion with `alwaysAsk`, `recycleBin`, or `permanent`.                              |
-| `secondaryExplorer.groupByTags`           | Groups configured roots into tag folders.                                                      |
+| `secondaryExplorer.groupByTags`           | Groups items into tag folders based on `secondaryExplorer.tags`.                               |
+| `secondaryExplorer.tags`                  | Maps each tag name to the paths (files or folders) it is assigned to.                          |
 | `secondaryExplorer.viewAsList`            | Shows items as a flat list instead of a tree.                                                  |
 | `secondaryExplorer.showEmptyDirectories`  | Shows or hides empty directories globally.                                                     |
 | `secondaryExplorer.showUntaggedAtRoot`    | Keeps untagged paths at the root instead of under a no-tags group.                             |
@@ -147,7 +148,6 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 | `icon`                 | ThemeIcon, emoji ID, or absolute SVG/PNG path    |
 | `include`              | File patterns to include                         |
 | `exclude`              | File or folder patterns to exclude               |
-| `tags`                 | Tags used for grouping                           |
 | `hidden`               | Hides the root from the view                     |
 | `showEmptyDirectories` | Per-root override for empty-directory visibility |
 | `viewAsList`           | Per-root override for list mode                  |
@@ -172,14 +172,12 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
     {
       "basePath": "${workspaceFolder}",
       "name": "All Workspace Files",
-      "tags": ["Workspace"],
     },
     {
       "basePath": "${workspaceFolder}",
       "name": "Tests",
       "showEmptyDirectories": false,
       "include": ["*.test.{js,jsx,ts,tsx}", "*.spec.{js,jsx,ts,tsx}"],
-      "tags": ["Tests"],
     },
     {
       "basePath": "${workspaceFolders[0]}",
@@ -188,7 +186,6 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
       "icon": "book",
       "include": ["**/*.{md,markdown,txt}"],
       "exclude": ["node_modules", "dist", "build", "out"],
-      "tags": ["Docs"],
     },
     {
       "basePath": "${workspaceFolders[1]}/images",
@@ -197,16 +194,19 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
       "viewAsList": true,
       "include": ["**/*.{png,jpg,jpeg,svg,webp,avif}"],
       "sortOrderPattern": ["*.svg", "*.png", "*.jpg"],
-      "tags": ["Assets"],
     },
     {
       "basePath": "${userHome}/notes",
       "name": "Personal Notes",
       "tooltip": "Quick access outside the workspace",
       "showEmptyDirectories": false,
-      "tags": ["Reference"],
     },
   ],
+  "secondaryExplorer.tags": {
+    "📚 Reference": ["${userHome}/notes", "${workspaceFolders[0]}/docs"],
+    "⭐ Favorite": ["${workspaceFolder}/package.json"],
+    "🟡 In Progress": [],
+  },
   "secondaryExplorer.groupByTags": true,
   "secondaryExplorer.viewAsList": false,
   "secondaryExplorer.showEmptyDirectories": false,

@@ -10,10 +10,16 @@ import { TreeDataProvider, TreeDragAndDropController } from './providers';
 import { registerPathWatchers } from './registerPathWatchers';
 import { RecentFiles } from './RecentFiles';
 import { Settings } from './Settings';
+import { Tags } from './Tags';
+import { hasLegacyPathTags, migrateLegacyTags } from './migrations/migrateLegacyTags';
 import { log, setContext } from './utils';
 
 export async function activate(context: vscode.ExtensionContext) {
   log('Activating Secondary Explorer extension…');
+
+  // Register before migrating so migration writes invalidate the tag index
+  Tags.register(context);
+  await migrateLegacyTags();
 
   // Restore context key logic for keybindings and view title icons
   await setContext('secondaryExplorer.hasSelection', false);
@@ -34,7 +40,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
   registerCommands(context, treeView, provider, undoState);
 
-  if (Settings.parsedPaths.length) {
+  if (Settings.parsedPaths.length || Tags.getAllTaggedPaths().length) {
     registerPathWatchers(context, provider, Settings.parsedPaths);
   }
 
@@ -68,6 +74,9 @@ export async function activate(context: vscode.ExtensionContext) {
         log('Configuration changed, refreshing view');
 
         if (e.affectsConfiguration('secondaryExplorer.paths')) {
+          if (hasLegacyPathTags()) {
+            void migrateLegacyTags();
+          }
           provider.loadPaths();
           registerPathWatchers(context, provider, Settings.parsedPaths);
           updateViewTitle();
@@ -76,6 +85,8 @@ export async function activate(context: vscode.ExtensionContext) {
         provider.refresh();
       }
     }),
+    // Tagged paths outside every root need their own watchers
+    Tags.onDidChange(() => registerPathWatchers(context, provider, Settings.parsedPaths)),
     // Paths using ${workspaceFolder} variables resolve differently when workspace folders change
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       log('Workspace folders changed, refreshing view');

@@ -2,6 +2,7 @@ import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { log } from '.';
+import { isWindows } from '../constants';
 
 export function normalizePath(input: string): string {
   const separator = getSeparators().copyPathSeparator;
@@ -27,6 +28,16 @@ export function normalizePath(input: string): string {
       return '';
     }
   }
+}
+
+const isCaseInsensitiveFs = isWindows || process.platform === 'darwin';
+
+/** Separator- and case-insensitive (where the FS is) key used to compare and dedupe paths. */
+export function pathKey(input: string): string {
+  const normalized = normalizePath(input).replace(/\\/g, '/');
+  const isRoot = normalized === '/' || /^[a-zA-Z]:\/?$/.test(normalized);
+  const trimmed = isRoot ? normalized : normalized.replace(/\/+$/, '');
+  return isCaseInsensitiveFs ? trimmed.toLowerCase() : trimmed;
 }
 
 export function isPathInside(basePath: string, targetPath: string): boolean {

@@ -114,13 +114,16 @@ export async function pickTags(existingTags: string[], preSelectedTags: string[]
   });
 }
 
-export async function pickPaths(parsedPaths: any[], tags: string | string[]) {
+export async function pickPaths(
+  parsedPaths: Array<{ name?: string; basePath: string; description?: unknown }>,
+  tags: string | string[],
+  getPathTags: (basePath: string) => string[],
+) {
   const tagList = Array.isArray(tags) ? tags : [tags];
   const displayTag = tagList.join(', ');
 
   const items = parsedPaths.map((p) => {
-    const isObj = typeof p !== 'string';
-    const pathTags = isObj ? p.tags || [] : [];
+    const pathTags = getPathTags(p.basePath);
 
     // Check if ALL provided tags are already present in this path
     const hasAllTags = tagList.every((t) => pathTags.includes(t));
@@ -128,9 +131,9 @@ export async function pickPaths(parsedPaths: any[], tags: string | string[]) {
     return {
       label: p.name || 'Unnamed Path',
       description: p.basePath,
-      detail: p.description || undefined,
+      detail: typeof p.description === 'string' ? p.description : undefined,
       picked: hasAllTags,
-      rootIndex: p.rootIndex,
+      basePath: p.basePath,
     };
   });
 
@@ -140,5 +143,5 @@ export async function pickPaths(parsedPaths: any[], tags: string | string[]) {
     placeHolder: `Select paths to include these tags`,
   });
 
-  return selections ? [...new Set(selections.map((s) => s.rootIndex))] : null;
+  return selections ? [...new Set(selections.map((s) => s.basePath))] : null;
 }

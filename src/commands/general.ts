@@ -5,7 +5,8 @@ import { NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { Settings } from '../Settings';
-import { getSelectedItems, getSettingSaveTarget, isPathInside, log, pickPaths, pickTags, resolveVariables } from '../utils';
+import { Tags } from '../Tags';
+import { getSelectedItems, getSettingSaveTarget, isPathInside, log, pathKey, pickPaths, pickTags, resolveVariables } from '../utils';
 import { pickRootIcon } from './iconPicker';
 
 export function getGeneralCommands(context: vscode.ExtensionContext, treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider) {
@@ -263,23 +264,27 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
   };
 
   const handleTagAssignment = async (tags: string[]) => {
-    const selectedIndices = await pickPaths(Settings.parsedPaths, tags);
-    if (!selectedIndices) return;
-    Settings.updateSettingsTags(selectedIndices, tags, true);
+    const roots = Settings.parsedPaths;
+    const selected = await pickPaths(roots, tags, (p) => Tags.getTagsForPath(p));
+    if (!selected) return;
+
+    const selectedKeys = new Set(selected.map(pathKey));
+    const unselected = roots.map((r) => r.basePath).filter((p) => !selectedKeys.has(pathKey(p)));
+    await Tags.edit({
+      remove: tags.flatMap((tag) => unselected.map((p): [string, string] => [tag, p])),
+      add: tags.flatMap((tag) => selected.map((p): [string, string] => [tag, p])),
+    });
   };
 
   const handleNoTagsAssignment = async () => {
-    const available = provider.tags.filter((t) => t !== NO_TAGS);
-    const tags = await pickTags(available);
+    const tags = await pickTags(Tags.getTagNames());
     if (!tags?.length) return;
 
-    const selectedIndices = await pickPaths(
-      Settings.parsedPaths.filter((p) => p.tags.includes(NO_TAGS)),
-      tags,
-    );
-    if (!selectedIndices) return;
+    const untagged = Settings.parsedPaths.filter((p) => !Tags.isTagged(p.basePath));
+    const selected = await pickPaths(untagged, tags, () => []);
+    if (!selected) return;
 
-    Settings.updateSettingsTags(selectedIndices, tags, false);
+    await Tags.addTag(selected, tags);
   };
 
   const assignTagToPaths = async (item: FSItem) => {
@@ -303,27 +308,45 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     }
   };
 
-  const editPathTags = async (item: FSItem) => {
+  const deleteTag = async (item?: FSItem) => {
     try {
-      log('Edit tags');
-      const treeViewItem = item || getSelectedItems(treeView).at(-1);
-      if (!treeViewItem || treeViewItem.rootIndex < 0) {
-        log('Not a valid root item');
+      const treeItem = item || getSelectedItems(treeView).at(-1);
+      if (!treeItem?.isTag || !treeItem.tag || treeItem.tag === NO_TAGS) {
+        log('Not a deletable tag item');
         return;
       }
 
-      const updatedTags = await pickTags(
-        provider.tags.filter((t) => t !== NO_TAGS),
-        item.tags,
-      );
+      if (await Tags.deleteTag(treeItem.tag)) {
+        log(`Tag deleted: ${treeItem.tag}`);
+        vscode.window.setStatusBarMessage(`Deleted tag "${treeItem.tag}"`, 2000);
+      }
+    } catch (err) {
+      log(`Failed to delete tag: ${String(err)}`);
+    }
+  };
+
+  const editPathTags = async (item?: FSItem) => {
+    try {
+      log('Edit tags');
+      const selected = getSelectedItems(treeView).filter((i) => !i.isTag && i.basePath);
+      const inSelection = !!item && selected.some((s) => pathKey(s.basePath) === pathKey(item.basePath));
+      const targets = item && !item.isTag && item.basePath && !inSelection ? [item] : selected;
+      if (!targets.length) {
+        log('No file or folder selected');
+        return;
+      }
+
+      const targetPaths = targets.map((t) => t.basePath);
+      const commonTags = Tags.getCommonTags(targetPaths);
+      const updatedTags = await pickTags(Tags.getTagNames(), commonTags);
       if (!updatedTags) {
         log('Cancelled');
         return;
       }
 
-      await Settings.updatePathConfig(treeViewItem.rootIndex, { tags: updatedTags });
-
-      log(`Tags updated: ${treeViewItem.basePath}`);
+      if (await Tags.setTagsForPaths(targetPaths, updatedTags, commonTags)) {
+        log(`Tags updated: ${targetPaths.join(', ')}`);
+      }
     } catch (err) {
       log(`Failed to edit tags in Secondary Explorer: ${String(err)}`);
     }
@@ -351,6 +374,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     hidePath,
     excludeSelected,
     assignTagToPaths,
+    deleteTag,
     editPathTags,
     changeRootIcon,
   };

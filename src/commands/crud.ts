@@ -8,6 +8,7 @@ import { isWindows, windowsInvalidName } from '../constants';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { RecentFiles } from '../RecentFiles';
 import { Settings } from '../Settings';
+import { Tags } from '../Tags';
 import { exists, getSelectedItems, getSeparators, getUniqueDestPath, isPathInside, log, normalizePath } from '../utils';
 
 const trash = require('trash').default;
@@ -465,6 +466,7 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
           undoState.action = { type: 'copy', items: pastedItems.map((p) => ({ to: p.to })) };
         } else {
           undoState.action = { type: 'move', items: pastedItems };
+          for (const { from, to } of pastedItems) await Tags.remapPath(from, to);
         }
       }
       log(`Pasted items into: ${destPath}`);
@@ -501,6 +503,7 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
       } else {
         await fsExtra.move(sourcePath, destPath, { overwrite: false });
       }
+      await Tags.remapPath(sourcePath, destPath);
       vscode.window.setStatusBarMessage(`Moved "${baseName}" to workspace root`, 2000);
       log(`Moved ${baseName} to workspace root`);
     } catch (err) {
@@ -521,6 +524,7 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
       if (action.type === 'move') {
         for (const item of action.items) {
           await fsExtra.move(item.to, item.from, { overwrite: false });
+          await Tags.remapPath(item.to, item.from);
         }
         vscode.window.setStatusBarMessage('Undo: move reverted', 1500);
       } else if (action.type === 'copy') {
@@ -530,6 +534,7 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
         vscode.window.setStatusBarMessage('Undo: copied items removed', 1500);
       } else if (action.type === 'rename') {
         await fsExtra.move(action.newPath, action.oldPath, { overwrite: false });
+        await Tags.remapPath(action.newPath, action.oldPath);
         vscode.window.setStatusBarMessage('Undo: rename reverted', 1500);
       }
 
@@ -627,6 +632,7 @@ function getEditCommands(treeView: vscode.TreeView<FSItem>, undoState: { action:
         }
       }
       undoState.action = { type: 'rename', oldPath, newPath };
+      await Tags.remapPath(oldPath, newPath);
       log(`Renamed ${oldPath} → ${newPath}`);
     } catch (err) {
       log(`Rename failed: ${String(err)}`);

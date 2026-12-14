@@ -6,18 +6,26 @@ import * as vscode from 'vscode';
 import { NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
 import { NormalizedPaths, Settings } from '../Settings';
-import { log, normalizePath, safePromise, setContext } from '../utils';
+import { Tags } from '../Tags';
+import { log, normalizePath, pathKey, safePromise, setContext } from '../utils';
 export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   public explorerPaths: NormalizedPaths[] = [];
-  public tags: string[] = [];
 
   #onDidChangeTreeData: vscode.EventEmitter<FSItem | undefined | void> = new vscode.EventEmitter<FSItem | undefined | void>();
   #configListener: vscode.Disposable;
+  #tagsListener: vscode.Disposable;
+  #tagsRefreshTimer: NodeJS.Timeout | undefined;
 
   readonly onDidChangeTreeData: vscode.Event<FSItem | undefined | void> = this.#onDidChangeTreeData.event;
 
   constructor() {
     this.loadPaths();
+
+    // Debounced so a multi-tag write (one event per scope) triggers a single refresh
+    this.#tagsListener = Tags.onDidChange(() => {
+      clearTimeout(this.#tagsRefreshTimer);
+      this.#tagsRefreshTimer = setTimeout(() => this.refresh(), 50);
+    });
 
     this.#configListener = vscode.workspace.onDidChangeConfiguration((e) => {
       if (
@@ -32,6 +40,8 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   }
 
   dispose() {
+    clearTimeout(this.#tagsRefreshTimer);
+    this.#tagsListener.dispose();
     this.#configListener.dispose();
     this.#onDidChangeTreeData.dispose();
   }
@@ -39,14 +49,6 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   loadPaths() {
     this.explorerPaths = Settings.parsedPaths;
     setContext('secondaryExplorer.hasConfiguredPaths', Settings.paths.length > 0);
-    // 1. Get unique tags and filter out the "NO_TAGS" value
-    const rawTags = [...new Set(this.explorerPaths.map((p) => p.tags).flat())];
-
-    // 2. Sort alphabetical tags and append NO_TAGS if it was present
-    this.tags = [
-      ...rawTags.filter((t) => t !== NO_TAGS).sort((a, b) => a.localeCompare(b)),
-      ...(rawTags.includes(NO_TAGS) ? [NO_TAGS] : []),
-    ];
   }
 
   refresh(element?: FSItem): void {
@@ -278,15 +280,32 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   }
 
   async renderRootItems() {
+    const populatedTags = Settings.groupByTags ? Tags.getPopulatedTags() : [];
+    if (populatedTags.length) {
+      const tagItems = populatedTags.map((tag) => new FSItem({ tag }));
+      const untagged = this.getUntaggedRoots();
+      if (Settings.showUntaggedAtRoot) return [...(await this.renderMultipleRoot(untagged)), ...tagItems];
+      return untagged.length ? [...tagItems, new FSItem({ tag: NO_TAGS })] : tagItems;
+    }
+
     if (!this.explorerPaths.length) return [];
     if (this.explorerPaths.length === 1) return await this.renderSingleRoot();
-    if (Settings.groupByTags && this.tags.length && Settings.showUntaggedAtRoot) {
-      const noTagItems = await this.renderMultipleRoot(this.explorerPaths.filter((p) => p.tags?.includes(NO_TAGS)));
-      const taggedItems = this.tags.filter((tag) => tag !== NO_TAGS).map((tag) => new FSItem({ tag }));
-      return [...noTagItems, ...taggedItems];
-    }
-    if (Settings.groupByTags && this.tags.length && !Settings.showUntaggedAtRoot) return this.tags.map((tag) => new FSItem({ tag }));
     return await this.renderMultipleRoot();
+  }
+
+  private getUntaggedRoots() {
+    return this.explorerPaths.filter((p) => !Tags.isTagged(p.basePath));
+  }
+
+  private async renderTaggedItems(tag: string, parent: FSItem) {
+    const items: FSItem[] = [];
+    for (const fsPath of Tags.getPathsForTag(tag)) {
+      const root = this.explorerPaths.find((p) => pathKey(p.basePath) === pathKey(fsPath));
+      const [, error] = await safePromise(fs.stat(fsPath));
+      if (error) continue;
+      items.push(root ? new FSItem({ ...root, isRoot: true }, parent) : FSItem.createForPath(fsPath, parent));
+    }
+    return Settings.rootPathSortOrder === 'default' ? items : this.getRootSortedItems(items);
   }
 
   async getChildren(element?: FSItem): Promise<FSItem[]> {
@@ -298,10 +317,8 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       }
       if (element.isTag) {
         const parentItem = new FSItem({ tag: element.tag });
-        return await this.renderMultipleRoot(
-          this.explorerPaths.filter((p) => p.tags?.includes(element.tag!)),
-          parentItem,
-        );
+        if (element.tag === NO_TAGS) return await this.renderMultipleRoot(this.getUntaggedRoots(), parentItem);
+        return await this.renderTaggedItems(element.tag!, parentItem);
       }
       // File nesting: return pre-computed nested children for a parent file
       if (element.nestedChildren?.length) return element.nestedChildren;

@@ -1,14 +1,14 @@
 import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { NO_TAGS } from './constants';
+import { defaultExclude, defaultInclude, NO_TAGS } from './constants';
 import { Settings } from './Settings';
-import { log, normalizePath } from './utils';
+import { Tags } from './Tags';
+import { getFormattedPatternPaths, log, normalizePath, pathKey } from './utils';
 import { getEmojiAssetUri } from './utils/emoji';
 
 export type FSItemProps = {
   tag?: string;
-  tags?: string[];
   basePath?: string;
   description?: string | boolean | undefined;
   tooltip?: string | vscode.MarkdownString | undefined;
@@ -30,7 +30,6 @@ export class FSItem extends vscode.TreeItem {
   rootIndex: number;
   type: 'file' | 'folder';
   tag?: string;
-  tags?: string[];
   include?: string[];
   exclude?: string[];
   sortOrderPattern?: string[];
@@ -42,7 +41,6 @@ export class FSItem extends vscode.TreeItem {
   constructor(
     {
       tag,
-      tags,
       basePath = '',
       name,
       description,
@@ -79,7 +77,7 @@ export class FSItem extends vscode.TreeItem {
         tooltip.supportThemeIcons = true;
 
         tooltip.appendMarkdown(`#### **Unorganized Paths**\n\n`);
-        tooltip.appendMarkdown(`This group contains all paths that currently have no tags assigned.\n\n`);
+        tooltip.appendMarkdown(`This group contains all root paths that currently have no tags assigned.\n\n`);
 
         const showWorkspaceSetting = Settings.hasWorkspacePathSetting || Settings._sessionTarget === vscode.ConfigurationTarget.Workspace;
 
@@ -138,7 +136,6 @@ export class FSItem extends vscode.TreeItem {
     this.rootIndex = rootIndex;
     this.isTag = false;
     this.tag = tag;
-    this.tags = tags;
     this.isRoot = isRoot;
     this.type = isFile ? 'file' : 'folder';
 
@@ -160,44 +157,57 @@ export class FSItem extends vscode.TreeItem {
     }
   }
 
+  /** Builds a non-root item for any path, inheriting include/exclude/view options from its containing root. */
+  static createForPath(fsPath: string, parent?: FSItem): FSItem {
+    const normalized = normalizePath(fsPath);
+    const container = Settings.getContainingRoot(normalized);
+    const options = container
+      ? { ...container }
+      : { include: getFormattedPatternPaths(defaultInclude), exclude: getFormattedPatternPaths(defaultExclude) };
+    return new FSItem({ ...options, basePath: normalized, name: path.basename(normalized), isRoot: false, rootIndex: -1 }, parent);
+  }
+
   static getItem(fsPath: string): FSItem | undefined {
     const normalizedFsPath = normalizePath(fsPath);
-    const parsedPaths = Settings.parsedPaths;
+    const roots = Settings.parsedPaths;
+    const grouped = Settings.groupByTags && Tags.getPopulatedTags().length > 0;
 
-    const withinParsedPathsIndex = parsedPaths.findIndex(({ basePath }) => {
-      return basePath === normalizedFsPath || normalizedFsPath.startsWith(normalizePath(basePath + path.sep));
-    });
+    const findRoot = (p: string) => {
+      const key = pathKey(p);
+      return roots.find((r) => pathKey(r.basePath) === key);
+    };
+    // Items rendered at the top level of a tag group (or the tree): roots and, when grouped, any tagged path
+    const isAnchor = (p: string) => !!findRoot(p) || (grouped && Tags.isTagged(p));
 
-    if (withinParsedPathsIndex < 0) return;
-
-    const getFSItem = (fsPath: string): FSItem | undefined => {
-      const rootIndex = parsedPaths.findIndex((pathObj) => pathObj.basePath === fsPath);
-      // If only one path is set then do not set that path as a parent
-      if (rootIndex >= 0 && parsedPaths.length === 1) return undefined;
-
-      if (rootIndex >= 0) {
-        // set the tag as a parent item if Settings.groupByTags is set to true
-        const parentItem = Settings.groupByTags ? new FSItem({ tag: parsedPaths[rootIndex].tags[0] }) : undefined;
-
-        // Do not set tag as a parent if the current root item has not tag and Settings.showUntaggedAtRoot is set to true
-        const shouldSetParent = Settings.showUntaggedAtRoot && parsedPaths[rootIndex].tags.includes(NO_TAGS);
-        return new FSItem(
-          {
-            ...parsedPaths[rootIndex],
-            isRoot: true,
-            rootIndex,
-          },
-          shouldSetParent ? undefined : parentItem,
-        );
+    let hasAnchor = false;
+    for (let current = normalizedFsPath; ; current = normalizePath(path.dirname(current))) {
+      if (isAnchor(current)) {
+        hasAnchor = true;
+        break;
       }
+      if (normalizePath(path.dirname(current)) === current) break;
+    }
+    if (!hasAnchor) return;
 
-      const parentItem = getFSItem(normalizePath(path.dirname(fsPath)));
-      return new FSItem(
-        { ...parsedPaths[withinParsedPathsIndex], basePath: fsPath, name: path.basename(fsPath), isRoot: false, rootIndex: -1 },
-        parentItem,
-      );
+    const getTagParent = (p: string, isRoot: boolean): FSItem | undefined => {
+      if (!grouped) return undefined;
+      const [firstTag] = Tags.getTagsForPath(p);
+      if (firstTag) return new FSItem({ tag: firstTag });
+      // Untagged roots sit in the "no tags" group unless they are shown at the root level
+      return isRoot && !Settings.showUntaggedAtRoot ? new FSItem({ tag: NO_TAGS }) : undefined;
     };
 
-    return getFSItem(normalizedFsPath);
+    const build = (p: string): FSItem | undefined => {
+      const root = findRoot(p);
+      if (root) {
+        // With a single root and no tag groups, the root's children are the top level
+        if (!grouped && roots.length === 1) return undefined;
+        return new FSItem({ ...root, isRoot: true }, getTagParent(p, true));
+      }
+      if (isAnchor(p)) return FSItem.createForPath(p, getTagParent(p, false));
+      return FSItem.createForPath(p, build(normalizePath(path.dirname(p))));
+    };
+
+    return build(normalizedFsPath);
   }
 }
