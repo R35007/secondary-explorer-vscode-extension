@@ -10,13 +10,15 @@ import { RecentFiles } from '../RecentFiles';
 import { Settings } from '../Settings';
 import { Tags } from '../Tags';
 import { exists, getSelectedItems, getSeparators, getUniqueDestPath, isPathInside, log, normalizePath } from '../utils';
+import { applyRenames, getBulkRenameCommands } from './bulkRename';
 
 const trash = require('trash').default;
 
 export type UndoAction =
   | { type: 'move'; items: Array<{ from: string; to: string }> }
   | { type: 'copy'; items: Array<{ to: string }> }
-  | { type: 'rename'; oldPath: string; newPath: string };
+  | { type: 'rename'; oldPath: string; newPath: string }
+  | { type: 'bulkRename'; items: Array<{ from: string; to: string }> };
 
 function getOpenCommands(treeView: vscode.TreeView<FSItem>) {
   let lastOpenedFile: string | null = null;
@@ -551,6 +553,14 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
         await fsExtra.move(action.newPath, action.oldPath, { overwrite: false });
         await Tags.remapPath(action.newPath, action.oldPath);
         vscode.window.setStatusBarMessage('Undo: rename reverted', 1500);
+      } else if (action.type === 'bulkRename') {
+        const { succeeded, failed } = await applyRenames(action.items.map((i) => ({ src: i.to, dest: i.from })));
+        for (const rename of succeeded) await Tags.remapPath(rename.from, rename.to);
+        if (failed.length) {
+          void vscode.window.showErrorMessage(`Undo failed for: ${failed.join(', ')}.`);
+        } else {
+          vscode.window.setStatusBarMessage('Undo: bulk rename reverted', 1500);
+        }
       }
 
       log('Undo completed');
@@ -571,10 +581,14 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
   };
 }
 
-function getEditCommands(treeView: vscode.TreeView<FSItem>, undoState: { action: UndoAction | null }) {
+function getEditCommands(treeView: vscode.TreeView<FSItem>, undoState: { action: UndoAction | null }, bulkRenameEntry: () => Promise<void>) {
   const renameEntry = async (item?: FSItem) => {
     try {
       log('Rename');
+      if (getSelectedItems(treeView).length > 1) {
+        await bulkRenameEntry();
+        return;
+      }
       const treeViewItem = item || getSelectedItems(treeView).at(-1);
       if (!treeViewItem) {
         log('Cannot rename: no valid item selected');
@@ -765,13 +779,15 @@ export function getCrudCommands(treeView: vscode.TreeView<FSItem>, provider: Tre
   const openCommands = getOpenCommands(treeView);
   const createCommands = getCreateCommands(treeView, provider);
   const clipboardCommands = getClipboardCommands(treeView, provider, undoState);
-  const editCommands = getEditCommands(treeView, undoState);
+  const bulkRenameCommands = getBulkRenameCommands(treeView, undoState);
+  const editCommands = getEditCommands(treeView, undoState, bulkRenameCommands.bulkRenameEntry);
 
   const crudCommands = {
     ...openCommands,
     ...createCommands,
     ...clipboardCommands,
     ...editCommands,
+    ...bulkRenameCommands,
   };
 
   return crudCommands;

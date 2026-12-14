@@ -26,7 +26,7 @@ Secondary Explorer adds a dedicated file browser to VS Code for folders and file
 | Grouping        | Organize roots with tags and optional untagged behavior                      |
 | Filtering       | Include only target file patterns and exclude noisy folders                  |
 | Display         | Switch between list and tree views, apply custom labels and icons            |
-| File operations | Create, rename, delete, cut, copy, paste, drag and drop, undo                |
+| File operations | Create, rename, bulk rename, delete, cut, copy, paste, drag and drop, undo   |
 | Navigation      | Open files, open to the side, reveal in Explorer views, open in terminal     |
 | Workspace flow  | Add folders to the workspace, copy to workspace root, move to workspace root |
 | Utilities       | Copy absolute path, copy relative path, inspect actions through output logs  |
@@ -42,6 +42,38 @@ Secondary Explorer supports the file tasks you need most without leaving the edi
 - Copy absolute or relative paths, add folders to the workspace, and copy or move content to the workspace root.
 - Right-click one or more nested files or folders and choose **Exclude Selected File(s) / Folder(s)** to save
   them in that root's `exclude` patterns. Folder exclusions include all descendants; root items are not eligible.
+
+### Bulk rename
+
+Select several files, or several folders, then press `F2` or right-click and choose **Rename...**. Enter one pattern
+(the box shows the new name of the first item as you type) and press `Enter` to apply. Undo reverts the whole batch.
+
+- Selections must contain only files or only folders. Roots, tags, and a folder together with one of its own
+  subfolders are not supported.
+- Items are numbered in selection order, starting at `0`.
+
+| Placeholder                 | Meaning                                                 |
+| --------------------------- | ------------------------------------------------------- |
+| `${name}`                   | Original name without the extension.                    |
+| `${index}`                  | Position in the selection, starting at `0`.             |
+| `${index+N}` / `${index-N}` | The position shifted by a whole number `N`.             |
+| `${ext}`                    | Original extension without the dot (empty for folders). |
+
+The default pattern is `${name}_${index}.${ext}`. If a pattern has neither `${index}` nor `${name}`, `_${index}` is added
+so names stay unique. Examples for `car.jpg`, `bike.png`, `truck.jpg`:
+
+| Pattern               | Result                                      |
+| --------------------- | ------------------------------------------- |
+| `img`                 | `img_0.jpg`, `img_1.png`, `img_2.jpg`       |
+| `${name}_${index}`    | `car_0.jpg`, `bike_1.png`, `truck_2.jpg`    |
+| `${index}.${ext}`     | `0.jpg`, `1.png`, `2.jpg`                   |
+| `${name}-${index+10}` | `car-10.jpg`, `bike-11.png`, `truck-12.jpg` |
+| `${name}`             | No change                                   |
+
+By default the original extension is kept even when the pattern has no `${ext}`. Set
+`secondaryExplorer.bulkRename.requireExtensionInPattern` to `true` to control extensions yourself: a pattern without
+`${ext}` then removes them (`${name}` gives `car`, `bike`, `truck`). Names that are invalid, repeated, or already exist
+are reported before anything is renamed.
 
 ## Getting Started
 
@@ -66,16 +98,16 @@ If no paths are configured yet, the view shows a welcome action so you can add o
 
 These shortcuts apply when the Secondary Explorer view is focused.
 
-| Shortcut     | Action                            |
-| ------------ | --------------------------------- |
-| `Ctrl+N`     | Create a new file                 |
-| `Ctrl+X`     | Cut selected item(s)              |
-| `Ctrl+C`     | Copy selected item(s)             |
-| `Ctrl+Alt+C` | Copy the absolute path            |
-| `Ctrl+V`     | Paste into the selected target    |
-| `F2`         | Rename the selected item          |
-| `Delete`     | Delete the selected item          |
-| `Ctrl+Z`     | Undo the last supported operation |
+| Shortcut     | Action                                 |
+| ------------ | -------------------------------------- |
+| `Ctrl+N`     | Create a new file                      |
+| `Ctrl+X`     | Cut selected item(s)                   |
+| `Ctrl+C`     | Copy selected item(s)                  |
+| `Ctrl+Alt+C` | Copy the absolute path                 |
+| `Ctrl+V`     | Paste into the selected target         |
+| `F2`         | Rename the selected item               |
+| `Delete`     | Delete the selected item               |
+| `Ctrl+Z`     | Undo the last supported operation      |
 | `Ctrl+P`     | Search files in the Secondary Explorer |
 
 ### Search files
@@ -123,21 +155,22 @@ Secondary Explorer uses the `secondaryExplorer.*` settings namespace.
 
 ### Main settings
 
-| Setting                                   | Description                                                                                    |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `secondaryExplorer.paths`                 | Defines the roots shown in the view. Each item can be a simple string path or a richer object. |
-| `secondaryExplorer.useAbsolutePath`       | Adds paths as absolute values instead of workspace-relative variables when possible.           |
-| `secondaryExplorer.deleteBehavior`        | Controls deletion with `alwaysAsk`, `recycleBin`, or `permanent`.                              |
-| `secondaryExplorer.groupByTags`           | Groups items into tag folders based on `secondaryExplorer.tags`.                               |
-| `secondaryExplorer.tags`                  | Maps each tag name to the paths (files or folders) it is assigned to.                          |
-| `secondaryExplorer.viewAsList`            | Shows items as a flat list instead of a tree.                                                  |
-| `secondaryExplorer.showEmptyDirectories`  | Shows or hides empty directories globally.                                                     |
-| `secondaryExplorer.showUntaggedAtRoot`    | Keeps untagged paths at the root instead of under a no-tags group.                             |
-| `secondaryExplorer.addFoldersOnly`        | When adding a file, stores its parent folder instead.                                          |
-| `secondaryExplorer.rootPathSortOrder`     | Sorts roots with `default`, `filesFirst`, `foldersFirst`, or `mixed`.                          |
-| `secondaryExplorer.itemsSortOrderPattern` | Applies global pattern-based ordering to items.                                                |
-| `secondaryExplorer.itemDetails`           | Template for item details, e.g. `${size} · ${modified}`. Empty shows nothing.                  |
-| `secondaryExplorer.itemsSortBy`           | Default item sort: `name`, `modified` (newest first), `size` (largest first), or `type`.       |
+| Setting                                                  | Description                                                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `secondaryExplorer.paths`                                | Defines the roots shown in the view. Each item can be a simple string path or a richer object.                     |
+| `secondaryExplorer.useAbsolutePath`                      | Adds paths as absolute values instead of workspace-relative variables when possible.                               |
+| `secondaryExplorer.deleteBehavior`                       | Controls deletion with `alwaysAsk`, `recycleBin`, or `permanent`.                                                  |
+| `secondaryExplorer.groupByTags`                          | Groups items into tag folders based on `secondaryExplorer.tags`.                                                   |
+| `secondaryExplorer.tags`                                 | Maps each tag name to the paths (files or folders) it is assigned to.                                              |
+| `secondaryExplorer.viewAsList`                           | Shows items as a flat list instead of a tree.                                                                      |
+| `secondaryExplorer.showEmptyDirectories`                 | Shows or hides empty directories globally.                                                                         |
+| `secondaryExplorer.showUntaggedAtRoot`                   | Keeps untagged paths at the root instead of under a no-tags group.                                                 |
+| `secondaryExplorer.addFoldersOnly`                       | When adding a file, stores its parent folder instead.                                                              |
+| `secondaryExplorer.rootPathSortOrder`                    | Sorts roots with `default`, `filesFirst`, `foldersFirst`, or `mixed`.                                              |
+| `secondaryExplorer.itemsSortOrderPattern`                | Applies global pattern-based ordering to items.                                                                    |
+| `secondaryExplorer.itemDetails`                          | Template for item details, e.g. `${size} · ${modified}`. Empty shows nothing.                                      |
+| `secondaryExplorer.itemsSortBy`                          | Default item sort: `name`, `modified` (newest first), `size` (largest first), or `type`.                           |
+| `secondaryExplorer.bulkRename.requireExtensionInPattern` | `false` (default) keeps each file's extension when the pattern has no `${ext}`; `true` lets the pattern decide it. |
 
 ### Path object properties
 
@@ -243,31 +276,31 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 `secondaryExplorer.itemDetails` setting, which wins over the default (an empty string, which shows nothing). `null`
 inherits from the next level, and `""` shows nothing for that root.
 
-| Variable             | Example                 | Result                                                                     |
-| -------------------- | ----------------------- | -------------------------------------------------------------------------- |
-| `${size}`            | `12.4 KB`               | File size. Empty for folders.                                              |
-| `${bytes}`           | `12,698`                | Exact file size in bytes. Empty for folders.                               |
-| `${modified}`        | `2h ago`                | Relative modified time.                                                    |
-| `${modifiedDate}`    | `Jan 15, 2025`          | Modified date.                                                             |
-| `${modifiedTime}`    | `2:30 PM`               | Modified time of day.                                                      |
-| `${modifiedDateTime}`| `Jan 15, 2025, 2:30 PM` | Modified date and time.                                                    |
-| `${created}`         | `3d ago`                | Relative creation time.                                                    |
-| `${createdDate}`     | `Jan 12, 2025`          | Creation date.                                                             |
-| `${createdTime}`     | `9:05 AM`               | Creation time of day.                                                      |
-| `${createdDateTime}` | `Jan 12, 2025, 9:05 AM` | Creation date and time.                                                    |
-| `${type}`            | `file`                  | `file` or `folder`.                                                        |
-| `${ext}`             | `ts`                    | File extension without the dot, in lower case. Empty for folders and files without one. |
+| Variable              | Example                 | Result                                                                                  |
+| --------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| `${size}`             | `12.4 KB`               | File size. Empty for folders.                                                           |
+| `${bytes}`            | `12,698`                | Exact file size in bytes. Empty for folders.                                            |
+| `${modified}`         | `2h ago`                | Relative modified time.                                                                 |
+| `${modifiedDate}`     | `Jan 15, 2025`          | Modified date.                                                                          |
+| `${modifiedTime}`     | `2:30 PM`               | Modified time of day.                                                                   |
+| `${modifiedDateTime}` | `Jan 15, 2025, 2:30 PM` | Modified date and time.                                                                 |
+| `${created}`          | `3d ago`                | Relative creation time.                                                                 |
+| `${createdDate}`      | `Jan 12, 2025`          | Creation date.                                                                          |
+| `${createdTime}`      | `9:05 AM`               | Creation time of day.                                                                   |
+| `${createdDateTime}`  | `Jan 12, 2025, 9:05 AM` | Creation date and time.                                                                 |
+| `${type}`             | `file`                  | `file` or `folder`.                                                                     |
+| `${ext}`              | `ts`                    | File extension without the dot, in lower case. Empty for folders and files without one. |
 
 Dates and times use your VS Code display language and your local time zone. On file systems that do not record a
 creation time, `${created}` falls back to the oldest known timestamp of the item.
 
-| Template                          | Result for a file             |
-| --------------------------------- | ----------------------------- |
-| `${size} · ${modified}`           | `12.4 KB · 2h ago`            |
-| `${modified} - ${size}`           | `2h ago - 12.4 KB`            |
-| `${size}`                         | `12.4 KB`                     |
-| `Updated ${modified}`             | `Updated 2h ago`              |
-| `${ext} · ${size} · ${modifiedDate}` | `ts · 12.4 KB · Jan 15, 2025` |
+| Template                                   | Result for a file                 |
+| ------------------------------------------ | --------------------------------- |
+| `${size} · ${modified}`                    | `12.4 KB · 2h ago`                |
+| `${modified} - ${size}`                    | `2h ago - 12.4 KB`                |
+| `${size}`                                  | `12.4 KB`                         |
+| `Updated ${modified}`                      | `Updated 2h ago`                  |
+| `${ext} · ${size} · ${modifiedDate}`       | `ts · 12.4 KB · Jan 15, 2025`     |
 | `created ${created}, modified ${modified}` | `created 3d ago, modified 2h ago` |
 
 - Arrange the variables in any order and add any text around them. Unknown variables are kept as typed.
@@ -290,18 +323,18 @@ first), or `type` (by extension, then name). Ties and missing values fall back t
 
 Add a `smart` property to a `secondaryExplorer.paths` entry to show the files that match a query instead of the contents of a folder. `basePath` is the folder that is searched, and `include` and `exclude` filter the results. A smart folder uses its own icon, shows the matches as a tree of folders (or a flat list with the relative folder as the description when list mode is on, globally or via `Toggle View Mode` on the folder), and shows the match count next to its name. `showEmptyDirectories` is ignored. Use `Add Smart Folder...` in the view's `...` menu to pick a kind, answer a few prompts and add it to your settings. Smart folders can be tagged, hidden, removed and given another icon like any root. Use `Edit Smart Folder Options` (the pencil next to the refresh icon, or the context menu) to change the options of a kind through the same prompts; the name, folder and options the prompts do not cover (such as `caseSensitive` or `respectGitignore`) are kept. Use `Refresh Smart Folder` (inline or context menu) or `Refresh` to re-run a query.
 
-| `kind`               | Parameters                                                                 | Shows                                                                          |
-| -------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `recentlyModified`   | `since` (`"24h"`, `"7d"`; default `24h`), `limit` (default 50)             | Files modified in the time window, newest first                                |
-| `recentlyOpened`     | `limit` (default 50)                                                       | Files opened through Secondary Explorer inside `basePath`, most recent first   |
-| `gitUnStagedChanges` | none                                                                       | Working-tree and untracked files from the built-in Git extension (merge conflicts are listed under `gitConflicts`) |
-| `gitStagedChanges`   | none                                                                       | Files staged in the Git index                                                  |
-| `gitConflicts`       | none                                                                       | Files with unresolved merge conflicts, kept apart from ordinary changes        |
-| `contains`           | `pattern`, `isRegex` (default `true`), `caseSensitive` (default `false`), `limit` (default 200) | Text files whose content matches; binary files and files over 1 MB are skipped |
-| `largerThan`         | `size` (`"500KB"`, `"10MB"`, `"1GB"`), `limit` (default 200)               | Files above the size, largest first                                            |
-| `recentlyCreated`    | `since` (default `24h`), `limit` (default 50), `respectGitignore`, `useGitHistory` | Files created in the time window, newest first                         |
-| `olderThan`          | `days` (number above 0), `limit` (default 200), `respectGitignore`         | Files not modified for `days` days, oldest first                               |
-| `missingCompanion`   | `source` (glob), `companion` (name template with `{name}` and `{ext}`), `limit` (default 200), `respectGitignore` | Source files without a companion file in the same folder |
+| `kind`               | Parameters                                                                                                        | Shows                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `recentlyModified`   | `since` (`"24h"`, `"7d"`; default `24h`), `limit` (default 50)                                                    | Files modified in the time window, newest first                                                                    |
+| `recentlyOpened`     | `limit` (default 50)                                                                                              | Files opened through Secondary Explorer inside `basePath`, most recent first                                       |
+| `gitUnStagedChanges` | none                                                                                                              | Working-tree and untracked files from the built-in Git extension (merge conflicts are listed under `gitConflicts`) |
+| `gitStagedChanges`   | none                                                                                                              | Files staged in the Git index                                                                                      |
+| `gitConflicts`       | none                                                                                                              | Files with unresolved merge conflicts, kept apart from ordinary changes                                            |
+| `contains`           | `pattern`, `isRegex` (default `true`), `caseSensitive` (default `false`), `limit` (default 200)                   | Text files whose content matches; binary files and files over 1 MB are skipped                                     |
+| `largerThan`         | `size` (`"500KB"`, `"10MB"`, `"1GB"`), `limit` (default 200)                                                      | Files above the size, largest first                                                                                |
+| `recentlyCreated`    | `since` (default `24h`), `limit` (default 50), `respectGitignore`, `useGitHistory`                                | Files created in the time window, newest first                                                                     |
+| `olderThan`          | `days` (number above 0), `limit` (default 200), `respectGitignore`                                                | Files not modified for `days` days, oldest first                                                                   |
+| `missingCompanion`   | `source` (glob), `companion` (name template with `{name}` and `{ext}`), `limit` (default 200), `respectGitignore` | Source files without a companion file in the same folder                                                           |
 
 ```jsonc
 {

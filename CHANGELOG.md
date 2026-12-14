@@ -89,6 +89,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 }
 ```
 
+### Bulk rename
+
+- Added: Select several files or several folders and choose `Rename...` (or press `F2`) to rename them with one pattern. Placeholders: `${name}`, `${index}`, `${index+N}`, `${index-N}` and `${ext}`. A preview of the first new name shows while typing, and undo reverts the whole batch.
+- Added: `secondaryExplorer.bulkRename.requireExtensionInPattern` (default `false`). When `true`, a pattern without `${ext}` removes the extension.
+- Changed: `Rename...` with more than one item selected opens bulk rename instead of renaming only the last selected item.
+
 ## [18.0.0] - 2026-12-13
 
 - Added: `Change icon` for visible root files and folders. Choose a product icon, search and select an emoji, browse for a local SVG, or restore the default icon. Icons can also be set with the `icon` property in `secondaryExplorer.paths`.

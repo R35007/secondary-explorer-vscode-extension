@@ -172,6 +172,12 @@
         "icon": "$(edit)"
       },
       {
+        "command": "secondary-explorer.bulkRenameEntry",
+        "category": "Secondary Explorer",
+        "title": "Rename...",
+        "icon": "$(edit)"
+      },
+      {
         "command": "secondary-explorer.deleteEntry",
         "category": "Secondary Explorer",
         "title": "Delete",
@@ -1217,6 +1223,12 @@
           ],
           "default": "name",
           "markdownDescription": "How to order items. Applied after `#secondaryExplorer.itemsSortOrderPattern#`. For `modified`, `size` and `type`, folders and files are grouped according to `#secondaryExplorer.rootPathSortOrder#`. A root's own `itemsSortBy` takes precedence over this setting."
+        },
+        "secondaryExplorer.bulkRename.requireExtensionInPattern": {
+          "order": 13,
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Controls extensions when renaming several files at once. `false`: a file keeps its original extension when the pattern has no `${ext}`. `true`: the pattern decides the extension, so a pattern without `${ext}` (e.g. `${name}`) produces names without an extension. Folders never have an extension."
         }
       }
     },
@@ -1272,6 +1284,10 @@
         },
         {
           "command": "secondary-explorer.renameEntry",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.bulkRenameEntry",
           "when": "false"
         },
         {
@@ -1627,7 +1643,12 @@
         },
         {
           "command": "secondary-explorer.renameEntry",
-          "when": "view == secondaryExplorerView && (viewItem == file || viewItem == folder)",
+          "when": "view == secondaryExplorerView && !listMultiSelection && (viewItem == file || viewItem == folder)",
+          "group": "5_editing@1"
+        },
+        {
+          "command": "secondary-explorer.bulkRenameEntry",
+          "when": "view == secondaryExplorerView && listMultiSelection && (viewItem == file || viewItem == folder)",
           "group": "5_editing@1"
         },
         {

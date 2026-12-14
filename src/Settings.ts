@@ -223,6 +223,9 @@ export class Settings {
     const value = Settings.getSettings('itemsSortBy');
     return isItemsSortBy(value) ? value : 'name';
   }
+  static get bulkRenameRequireExtensionInPattern(): boolean {
+    return Settings.getSettings('bulkRename.requireExtensionInPattern') === true;
+  }
 
   static get confirmDelete() {
     return vscode.workspace.getConfiguration('explorer').get('confirmDelete') as boolean;
