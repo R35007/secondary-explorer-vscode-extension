@@ -12,10 +12,16 @@ import {
   pathKey,
 } from './utils';
 import { interpolate } from './utils/parsing';
+import { parseSmart, smartKindLabel } from './smart/parse';
+import { assignSmartKeys } from './smart/smartKey';
+import type { ResolvedSmart, SmartConfig } from './smart/types';
 
 export type UserPaths = {
   basePath?: string;
   name?: string;
+  /** Stable identifier of a smart folder; keeps its tags when the name changes. */
+  id?: string;
+  smart?: SmartConfig;
   description?: string | boolean | undefined;
   tooltip?: string | vscode.MarkdownString | undefined;
   include?: string | string[];
@@ -33,6 +39,12 @@ export type NormalizedPaths = {
   include: string[];
   exclude: string[];
   rootIndex: number;
+  id?: string;
+  /** Present only for smart roots, e.g. `smart:today`. */
+  smartKey?: string;
+  smart?: ResolvedSmart;
+  /** Set when the `smart` setting could not be parsed; the root renders an error message instead of results. */
+  smartError?: string;
   description?: string | boolean | undefined;
   tooltip?: string | vscode.MarkdownString | undefined;
   hidden?: boolean;
@@ -209,7 +221,23 @@ export class Settings {
   }
 
   static get parsedPaths() {
+    return Settings.allParsedPaths.filter((p) => !p.smartKey);
+  }
+
+  /** Keys of every configured smart folder (including hidden ones), without touching the file system. */
+  static get configuredSmartKeys(): Set<string> {
+    const entries = Settings.paths.filter((p): p is UserPaths => typeof p === 'object' && !!p && !!p.smart);
+    return new Set(assignSmartKeys(entries.map((p) => ({ id: p.id, name: p.name }))));
+  }
+
+  /** Physical roots followed by smart roots, in settings order. Prefer `parsedPaths` for anything that needs a real folder. */
+  static get allParsedPaths() {
     const paths = [...Settings.paths];
+    const smartKeys = new Map<number, string>();
+    const smartIndexes = paths.flatMap((p, i) => (typeof p === 'object' && p && p.smart ? [i] : []));
+    assignSmartKeys(smartIndexes.map((i) => ({ id: (paths[i] as UserPaths).id, name: (paths[i] as UserPaths).name }))).forEach((key, n) =>
+      smartKeys.set(smartIndexes[n], key),
+    );
 
     // get Normalized paths
     const normalized: NormalizedPaths[] = paths.map((p, index) => {
@@ -234,17 +262,38 @@ export class Settings {
             exclude: getFormattedPatternPaths(defaultExclude),
           };
         }
-        const { tags: _legacyTags, ...pathProps } = p as UserPaths & { tags?: unknown };
+        const { tags: _legacyTags, smart: rawSmart, id: rawId, ...pathProps } = p as UserPaths & { tags?: unknown };
+        const smartKey = smartKeys.get(index);
         const [variable, folderName] = extractVariableAndValue(p.basePath || '${workspaceFolder}') || [];
         const interpolatedPath = interpolate(variable?.replace(/\\/g, '/') || '${workspaceFolder}', interpolateObject);
         const resolvedBasePath = normalizePath(path.resolve(interpolateObject.workspaceFolder, interpolatedPath)); // resolve with workspace folder to support multiple folders
+        // a smart root scans a folder, so a file base path falls back to its parent folder
         const basePath =
-          fsx.statSync(resolvedBasePath).isFile() && Settings.addFoldersOnly ? path.dirname(resolvedBasePath) : resolvedBasePath;
+          fsx.statSync(resolvedBasePath).isFile() && (smartKey || Settings.addFoldersOnly) ? path.dirname(resolvedBasePath) : resolvedBasePath;
+
+        const smartFields: Partial<NormalizedPaths> = {};
+        if (smartKey) {
+          smartFields.smartKey = smartKey;
+          smartFields.id = typeof rawId === 'string' ? rawId : undefined;
+          const parsed = parseSmart(rawSmart);
+          if (parsed.ok) {
+            smartFields.smart = parsed.value;
+            parsed.warnings.forEach((w) => logOnce(`Smart folder "${smartKey}": ${w}`));
+          } else {
+            smartFields.smartError = parsed.error;
+            logOnce(`Smart folder "${smartKey}": ${parsed.error}`);
+          }
+        }
+
         return {
           ...pathProps,
+          ...smartFields,
           rootIndex: index,
           basePath,
-          name: interpolate(p.name || folderName || path.basename(basePath), interpolateObject),
+          name: interpolate(
+            p.name || folderName || (smartKey ? smartKindLabel(rawSmart) : path.basename(basePath)),
+            interpolateObject,
+          ),
           description: typeof p.description === 'string' ? interpolate(p.description, interpolateObject) : undefined,
           tooltip: p.tooltip,
           icon: p.icon ? interpolate(p.icon, interpolateObject) : undefined,
@@ -261,4 +310,12 @@ export class Settings {
     const filtered = normalized.filter((p) => !!p && p.basePath && path.isAbsolute(p.basePath) && fsx.existsSync(p.basePath) && !p.hidden);
     return filtered;
   }
+}
+
+const loggedOnce = new Set<string>();
+/** `allParsedPaths` is read very often; configuration problems should be logged once, not on every read. */
+function logOnce(message: string) {
+  if (loggedOnce.has(message)) return;
+  loggedOnce.add(message);
+  log(message);
 }

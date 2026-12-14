@@ -4,10 +4,25 @@ import * as vscode from 'vscode';
 import { NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
-import { Settings } from '../Settings';
+import { Settings, UserPaths } from '../Settings';
+import { buildRegex, parseCompanion, parseSince, parseSize, parseSource, smartKindIcon, smartKindLabel } from '../smart/parse';
+import { DEFAULT_LIMIT, DEFAULT_LIMIT_RECENT, MAX_LIMIT, SMART_KINDS, SmartConfig, SmartKind } from '../smart/types';
 import { Tags } from '../Tags';
 import { getSelectedItems, getSettingSaveTarget, isPathInside, log, pathKey, pickPaths, pickTags, resolveVariables } from '../utils';
 import { pickRootIcon } from './iconPicker';
+
+const SMART_KIND_DESCRIPTIONS: Record<SmartKind, string> = {
+  recentlyModified: 'Files changed in the last N hours or days',
+  recentlyOpened: 'Files recently opened from Secondary Explorer',
+  gitUnStagedChanges: 'Working-tree changes from Git',
+  gitStagedChanges: 'Staged changes from Git',
+  gitConflicts: 'Files with unresolved merge conflicts',
+  contains: 'Files whose content matches a text or regex',
+  largerThan: 'Files above a size threshold',
+  recentlyCreated: 'Files created in the last N hours or days',
+  olderThan: 'Files not modified for a number of days',
+  missingCompanion: 'Source files without a companion such as a test file',
+};
 
 export function getGeneralCommands(context: vscode.ExtensionContext, treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider) {
   const changeRootIcon = async (item?: FSItem) => {
@@ -19,7 +34,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
 
     try {
       const paths = JSON.stringify(Settings.paths);
-      const currentRoot = Settings.parsedPaths.find((root) => root.rootIndex === target.rootIndex);
+      const currentRoot = Settings.allParsedPaths.find((root) => root.rootIndex === target.rootIndex);
       if (!currentRoot || currentRoot.basePath !== target.basePath) {
         throw new Error('The selected root has changed. Please try again.');
       }
@@ -93,8 +108,12 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         log('No item selected');
         return;
       }
+      if (treeViewItem && (treeViewItem.isMessage || treeViewItem.isSmartRoot)) {
+        log('Cannot add a smart folder or message to Secondary Explorer');
+        return;
+      }
 
-      let uris: vscode.Uri[] = isVsCodeUri ? ([arg] as vscode.Uri[]) : treeViewItem ? [vscode.Uri.file(treeViewItem.basePath)] : [];
+      const uris: vscode.Uri[] = isVsCodeUri ? ([arg] as vscode.Uri[]) : treeViewItem ? [vscode.Uri.file(treeViewItem.basePath)] : [];
 
       // 2. If we haven't asked the user in THIS session yet, prompt them
       if (!Settings.hasWorkspacePathSetting && Settings._sessionTarget === undefined) {
@@ -136,8 +155,8 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       // If multiple items are selected, pick the last one
       const targetItem = selectedItems.length <= 1 && item ? item : selectedItems.at(-1);
 
-      if (!targetItem) {
-        log('No item selected');
+      if (!targetItem || targetItem.isMessage || targetItem.isSmartRoot) {
+        log('No folder or file selected');
         return;
       }
 
@@ -217,7 +236,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     try {
       const selectedItems = getSelectedItems(treeView);
       const candidates = selectedItems.length <= 1 && item ? [item] : selectedItems;
-      const targets = candidates.filter((target) => !target.isRoot && target.rootIndex < 0 && !target.isTag);
+      const targets = candidates.filter((target) => !target.isRoot && target.rootIndex < 0 && !target.isTag && !target.isMessage);
       if (targets.length === 0) {
         log('Cannot exclude: no non-root file or folder selected');
         return;
@@ -230,7 +249,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         while (rootItem && rootItem.rootIndex < 0) rootItem = rootItem.parent;
         if (!rootItem) throw new Error('Could not find the configured root for this item.');
 
-        const root = Settings.parsedPaths.find((pathObj) => pathObj.rootIndex === rootItem.rootIndex);
+        const root = Settings.allParsedPaths.find((pathObj) => pathObj.rootIndex === rootItem.rootIndex);
         if (!root || !isPathInside(root.basePath, target.basePath)) {
           throw new Error('The selected item is no longer inside a configured root.');
         }
@@ -243,7 +262,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       }
 
       for (const [rootIndex, patterns] of patternsByRoot) {
-        const root = Settings.parsedPaths.find((pathObj) => pathObj.rootIndex === rootIndex);
+        const root = Settings.allParsedPaths.find((pathObj) => pathObj.rootIndex === rootIndex);
         if (!root) throw new Error('The configured root is no longer available.');
         const updated = await Settings.updatePathConfig(rootIndex, {
           exclude: [...new Set([...root.exclude, ...patterns])],
@@ -264,7 +283,12 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
   };
 
   const handleTagAssignment = async (tags: string[]) => {
-    const roots = Settings.parsedPaths;
+    const roots = Settings.allParsedPaths.map((r) => ({
+      name: r.name,
+      description: r.description,
+      basePath: r.smartKey ?? r.basePath,
+      displayPath: r.basePath,
+    }));
     const selected = await pickPaths(roots, tags, (p) => Tags.getTagsForPath(p));
     if (!selected) return;
 
@@ -280,7 +304,9 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     const tags = await pickTags(Tags.getTagNames());
     if (!tags?.length) return;
 
-    const untagged = Settings.parsedPaths.filter((p) => !Tags.isTagged(p.basePath));
+    const untagged = Settings.allParsedPaths
+      .map((r) => ({ name: r.name, description: r.description, basePath: r.smartKey ?? r.basePath, displayPath: r.basePath }))
+      .filter((p) => !Tags.isTagged(p.basePath));
     const selected = await pickPaths(untagged, tags, () => []);
     if (!selected) return;
 
@@ -328,15 +354,15 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
   const editPathTags = async (item?: FSItem) => {
     try {
       log('Edit tags');
-      const selected = getSelectedItems(treeView).filter((i) => !i.isTag && i.basePath);
-      const inSelection = !!item && selected.some((s) => pathKey(s.basePath) === pathKey(item.basePath));
-      const targets = item && !item.isTag && item.basePath && !inSelection ? [item] : selected;
+      const selected = getSelectedItems(treeView).filter((i) => !i.isTag && !i.isMessage && i.tagKey);
+      const inSelection = !!item && selected.some((s) => pathKey(s.tagKey) === pathKey(item.tagKey));
+      const targets = item && !item.isTag && !item.isMessage && item.tagKey && !inSelection ? [item] : selected;
       if (!targets.length) {
         log('No file or folder selected');
         return;
       }
 
-      const targetPaths = targets.map((t) => t.basePath);
+      const targetPaths = targets.map((t) => t.tagKey);
       const commonTags = Tags.getCommonTags(targetPaths);
       const updatedTags = await pickTags(Tags.getTagNames(), commonTags);
       if (!updatedTags) {
@@ -360,14 +386,233 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     );
   };
 
+  const refreshSmartRoot = (item?: FSItem) => {
+    const target = item ?? getSelectedItems(treeView).at(-1);
+    if (target?.smartKey) provider.smart.forceRoot(target.smartKey);
+  };
+
+  const smartFolderFlow = async (editing?: { rootIndex: number; current: SmartConfig }) => {
+    const title = editing ? 'Edit Smart Folder' : 'Add Smart Folder';
+    const cur = (editing?.current ?? {}) as Record<string, any>;
+    try {
+      log(editing ? 'Edit smart folder' : 'Add smart folder');
+      let kind: SmartKind;
+      if (editing) {
+        kind = editing.current.kind;
+      } else {
+        const kindItems = SMART_KINDS.map((k) => ({
+          label: `$(${smartKindIcon(k)}) ${smartKindLabel({ kind: k })}`,
+          description: SMART_KIND_DESCRIPTIONS[k],
+          smartKind: k,
+        }));
+        const pickedKind = await vscode.window.showQuickPick(kindItems, { title, placeHolder: 'Select the kind of smart folder' });
+        if (!pickedKind) return;
+        kind = pickedKind.smartKind;
+      }
+
+      const ask = (prompt: string, value: string | undefined, validate: (v: string) => string | undefined, placeHolder?: string) =>
+        vscode.window.showInputBox({ title, prompt, value, placeHolder, validateInput: validate, ignoreFocusOut: true });
+      const validateLimit = (v: string) => {
+        if (!v.trim()) return undefined;
+        const n = Number(v);
+        return Number.isInteger(n) && n >= 1 && n <= MAX_LIMIT ? undefined : `Enter a whole number from 1 to ${MAX_LIMIT}, or leave empty.`;
+      };
+      const askLimit = async (fallback: number) => {
+        const raw = await ask(
+          `Maximum number of results (leave empty for ${fallback})`,
+          typeof cur.limit === 'number' ? String(cur.limit) : undefined,
+          validateLimit,
+        );
+        return raw === undefined ? undefined : { limit: raw.trim() ? Number(raw) : undefined };
+      };
+      const askText = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v : fallback);
+
+      let smart: SmartConfig;
+      switch (kind) {
+        case 'recentlyModified': {
+          const since = await ask('Show files modified within (e.g. 24h, 7d)', askText(cur.since, '24h'), (v) =>
+            parseSince(v) ? undefined : 'Use a positive number followed by h or d, e.g. 24h or 7d.',
+          );
+          if (since === undefined) return;
+          const limit = await askLimit(DEFAULT_LIMIT_RECENT);
+          if (!limit) return;
+          smart = { kind, since: since.trim(), ...limit };
+          break;
+        }
+        case 'recentlyOpened': {
+          const limit = await askLimit(DEFAULT_LIMIT);
+          if (!limit) return;
+          smart = { kind, ...limit };
+          break;
+        }
+        case 'contains': {
+          const modes = [
+            { label: 'Regular expression', description: 'e.g. TODO|FIXME', isRegex: true },
+            { label: 'Plain text', description: 'Match the text literally', isRegex: false },
+          ];
+          // the current mode comes first so Enter keeps it
+          if (cur.isRegex === false) modes.reverse();
+          const mode = await vscode.window.showQuickPick(modes, { title, placeHolder: 'How should the pattern be matched?' });
+          if (!mode) return;
+          const pattern = await ask('Text or pattern to search for', askText(cur.pattern, ''), (v) => {
+            if (!v) return 'Enter a pattern.';
+            try {
+              buildRegex(v, mode.isRegex, false);
+              return undefined;
+            } catch (err) {
+              return `Invalid regular expression: ${(err as Error).message}`;
+            }
+          });
+          if (!pattern) return;
+          const limit = await askLimit(DEFAULT_LIMIT);
+          if (!limit) return;
+          smart = { kind, pattern, ...(mode.isRegex ? {} : { isRegex: false }), ...limit };
+          break;
+        }
+        case 'largerThan': {
+          const size = await ask('Minimum file size (e.g. 500KB, 10MB, 1GB)', askText(cur.size, '10MB'), (v) =>
+            parseSize(v) ? undefined : 'Use a positive number followed by KB, MB or GB, e.g. 10MB.',
+          );
+          if (size === undefined) return;
+          const limit = await askLimit(DEFAULT_LIMIT);
+          if (!limit) return;
+          smart = { kind, size: size.trim(), ...limit };
+          break;
+        }
+        case 'recentlyCreated': {
+          const since = await ask('Show files created within (e.g. 24h, 7d)', askText(cur.since, '24h'), (v) =>
+            parseSince(v) ? undefined : 'Use a positive number followed by h or d, e.g. 24h or 7d.',
+          );
+          if (since === undefined) return;
+          const limit = await askLimit(DEFAULT_LIMIT_RECENT);
+          if (!limit) return;
+          smart = { kind, since: since.trim(), ...limit };
+          break;
+        }
+        case 'olderThan': {
+          const days = await ask('Show files not modified for at least this many days', typeof cur.days === 'number' ? String(cur.days) : '90', (v) =>
+            v.trim() && Number(v) > 0 && Number.isFinite(Number(v)) ? undefined : 'Enter a number greater than 0, e.g. 90.',
+          );
+          if (days === undefined) return;
+          const limit = await askLimit(DEFAULT_LIMIT);
+          if (!limit) return;
+          smart = { kind, days: Number(days), ...limit };
+          break;
+        }
+        case 'missingCompanion': {
+          const source = await ask('Glob matching the source files', askText(cur.source, '**/*.{ts,tsx}'), (v) => {
+            const parsed = parseSource(v);
+            return parsed.ok ? undefined : parsed.error;
+          });
+          if (source === undefined) return;
+          const companion = await ask(
+            'Companion file name. {name} is the source name without its extension, {ext} is its extension',
+            askText(cur.companion, '{name}.test.{ext}'),
+            (v) => {
+              const parsed = parseCompanion(v);
+              return parsed.ok ? undefined : parsed.error;
+            },
+          );
+          if (companion === undefined) return;
+          const limit = await askLimit(DEFAULT_LIMIT);
+          if (!limit) return;
+          smart = { kind, source: source.trim(), companion: companion.trim(), ...limit };
+          break;
+        }
+        default:
+          if (editing) {
+            void vscode.window.showInformationMessage('This kind of smart folder has no options to edit.');
+            return;
+          }
+          smart = { kind } as SmartConfig;
+      }
+
+      if (editing) {
+        // options the prompts do not cover (e.g. caseSensitive, respectGitignore) are kept as they are
+        const prompted = new Set(['limit', 'since', 'pattern', 'isRegex', 'size', 'days', 'source', 'companion']);
+        const kept = Object.fromEntries(Object.entries(cur).filter(([key]) => !prompted.has(key)));
+        const updated = { ...kept, ...smart } as SmartConfig;
+        if (JSON.stringify(updated) === JSON.stringify(editing.current)) return;
+        if (await Settings.updatePathConfig(editing.rootIndex, { smart: updated })) {
+          log(`Updated smart folder options (${kind})`);
+        }
+        return;
+      }
+
+      const hasWorkspaceTarget = () => Settings.hasWorkspacePathSetting || Settings._sessionTarget === vscode.ConfigurationTarget.Workspace;
+      if (!Settings.hasWorkspacePathSetting && Settings._sessionTarget === undefined) {
+        const choice = await getSettingSaveTarget();
+        if (!choice) {
+          log('Cancelled');
+          return;
+        }
+        Settings._sessionTarget = choice;
+      }
+
+      const folders = vscode.workspace.workspaceFolders ?? [];
+      const folderItems: { label: string; description?: string; basePath?: string }[] = folders.map((folder, i) => ({
+        label: `$(root-folder) ${folder.name}`,
+        description: folder.uri.fsPath,
+        basePath: i === 0 ? '${workspaceFolder}' : `\${workspaceFolders[${i}]}`,
+      }));
+      folderItems.push({ label: '$(folder-opened) Browse...', description: 'Choose another folder' });
+      const pickedFolder = await vscode.window.showQuickPick(folderItems, {
+        title: 'Add Smart Folder',
+        placeHolder: 'Select the folder to search in',
+      });
+      if (!pickedFolder) return;
+
+      let basePath = pickedFolder.basePath;
+      if (!basePath) {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectFolders: true,
+          canSelectFiles: false,
+          canSelectMany: false,
+          defaultUri: folders[0]?.uri,
+        });
+        if (!picked?.[0]) return;
+        basePath = resolveVariables(picked[0].fsPath, hasWorkspaceTarget(), Settings.useAbsolutePath);
+      }
+
+      const defaultName = smartKindLabel(smart);
+      const name = await ask('Name of the smart folder', defaultName, () => undefined);
+      if (name === undefined) return;
+
+      const entry: UserPaths = { basePath, name: name.trim() || defaultName, smart };
+      if (!(await Settings.setSettings('paths', [...Settings.paths, entry]))) return;
+      log(`Added smart folder "${entry.name}" (${kind})`);
+    } catch (err) {
+      log(`Failed to add smart folder: ${String(err)}`);
+      void vscode.window.showErrorMessage(`Could not add smart folder: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const addSmartFolder = () => smartFolderFlow();
+
+  const editSmartFolder = async (item?: FSItem) => {
+    const target = item ?? getSelectedItems(treeView).at(-1);
+    if (!target?.smartKey || target.rootIndex < 0) return;
+    const entry = Settings.paths[target.rootIndex];
+    const current = typeof entry === 'object' && entry ? entry.smart : undefined;
+    if (!current || !SMART_KINDS.includes(current.kind)) {
+      void vscode.window.showWarningMessage('This smart folder has an unknown kind. Fix it in settings.');
+      return;
+    }
+    await smartFolderFlow({ rootIndex: target.rootIndex, current });
+  };
+
   const generalCommands = {
     refresh: () => {
       provider.loadPaths();
+      provider.smart.forceAll();
       provider.refresh();
       vscode.window.showInformationMessage('Secondary Explorer refreshed.');
     },
+    refreshSmartRoot,
+    editSmartFolder,
     openSettings,
     pickAndAddToSecondaryExplorer,
+    addSmartFolder,
     addToSecondaryExplorer,
     addSelectedToWorkspace,
     removePath,

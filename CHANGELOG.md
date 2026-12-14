@@ -6,10 +6,58 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [19.0.0]
 
-- Changed: Tags are now stored in the new `secondaryExplorer.tags` setting (tag name → array of paths) instead of `tags` on each `secondaryExplorer.paths` entry. Any file or folder can be tagged with `Manage Tags...`, and an item with several tags appears under each tag group. Empty tags stay available in the picker but are hidden in the tree.
-- Added: Automatic, idempotent migration of existing `tags` from `secondaryExplorer.paths` (user and workspace settings) into `secondaryExplorer.tags`. The legacy `tags` property is removed only after the merge succeeds.
-- Added: Tags follow files and folders when they are renamed, moved, or restored with undo.
-- Added: The tree refreshes as soon as `secondaryExplorer.tags` changes.
+### Tags
+
+- Changed: Tags are now stored in the new `secondaryExplorer.tags` setting (tag name → paths) instead of `tags` on each `secondaryExplorer.paths` entry. Any file or folder can be tagged with `Manage Tags...`, and an item with several tags appears under each tag group.
+- Added: Existing `tags` are migrated automatically into `secondaryExplorer.tags`.
+- Added: Tags follow files and folders when they are renamed, moved, or restored with undo, and the tree refreshes when `secondaryExplorer.tags` changes.
+
+```jsonc
+{
+  "secondaryExplorer.tags": {
+    "📚 Reference": ["${userHome}/notes", "${workspaceFolders[0]}/docs"],
+    "⭐ Favorite": ["${workspaceFolder}/package.json"],
+  },
+  "secondaryExplorer.groupByTags": true,
+}
+```
+
+### Smart folders
+
+- Added: **Smart folders**. Add `smart` to a `secondaryExplorer.paths` entry to show the files that match a query instead of the contents of a folder. They follow tree or list view mode, and refresh automatically when files, Git or recent files change.
+- Added: `Add Smart Folder...` (view `...` menu) to create one, `Edit Smart Folder Options` (pencil icon) to change its options, `Refresh Smart Folder` and `Toggle View Mode` on each smart folder.
+- Added: Optional `id` on a path entry so a smart folder keeps its tags when renamed or reordered, and the optional `respectGitignore` and `useGitHistory` (`recentlyCreated`) options.
+
+| `kind`               | Shows                                                    |
+| -------------------- | -------------------------------------------------------- |
+| `recentlyModified`   | Files modified in the last N hours or days               |
+| `recentlyOpened`     | Files recently opened through Secondary Explorer         |
+| `gitUnStagedChanges` | Working-tree and untracked files from Git                |
+| `gitStagedChanges`   | Files staged in Git                                      |
+| `gitConflicts`       | Files with unresolved merge conflicts                    |
+| `contains`           | Files whose content matches a text or regex pattern      |
+| `largerThan`         | Files above a size                                       |
+| `recentlyCreated`    | Files created in the last N hours or days                |
+| `olderThan`          | Files not modified for N days                            |
+| `missingCompanion`   | Source files without a companion file (test, stories...) |
+
+```jsonc
+{
+  "secondaryExplorer.paths": [
+    { "basePath": "${workspaceFolder}", "name": "Today's Work", "icon": "history", "smart": { "kind": "recentlyModified", "since": "24h", "limit": 50 } },
+    { "basePath": "${workspaceFolder}", "name": "TODOs", "icon": "checklist", "smart": { "kind": "contains", "pattern": "TODO|FIXME" } },
+    { "basePath": "${workspaceFolder}", "name": "Large Files", "smart": { "kind": "largerThan", "size": "10MB" } },
+    { "basePath": "${workspaceFolder}", "name": "Git Changed", "smart": { "kind": "gitUnStagedChanges" } },
+    { "basePath": "${workspaceFolder}", "name": "Git Staged", "smart": { "kind": "gitStagedChanges" } },
+    { "basePath": "${workspaceFolder}", "name": "Conflicts", "smart": { "kind": "gitConflicts" } },
+    { "basePath": "${workspaceFolder}", "name": "New Files", "smart": { "kind": "recentlyCreated", "since": "7d" } },
+    { "basePath": "${workspaceFolder}", "name": "Stale Files", "smart": { "kind": "olderThan", "days": 90 } },
+    { "basePath": "${workspaceFolder}/src", "name": "Source Without Tests", "smart": { "kind": "missingCompanion", "source": "**/*.{ts,tsx}", "companion": "{name}.test.{ext}" } },
+  ],
+}
+```
+
+- Changed: Merge-conflict files are listed by `gitConflicts` only, not by `gitUnStagedChanges`.
 
 ## [18.0.0] - 2026-12-13
 

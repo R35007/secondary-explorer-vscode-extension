@@ -6,20 +6,36 @@ import * as vscode from 'vscode';
 import { NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
 import { NormalizedPaths, Settings } from '../Settings';
+import { describeSmart } from '../smart/parse';
+import { isInside, relativeTo } from '../smart/pathUtil';
+import { isSmartKey } from '../smart/smartKey';
+import type { SmartService } from '../smart/SmartService';
 import { Tags } from '../Tags';
 import { log, normalizePath, pathKey, safePromise, setContext } from '../utils';
 export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
+  /** Physical roots only; they always have a real folder (or file) behind them. */
   public explorerPaths: NormalizedPaths[] = [];
+  /** Physical and smart roots in settings order. */
+  public allPaths: NormalizedPaths[] = [];
 
   #onDidChangeTreeData: vscode.EventEmitter<FSItem | undefined | void> = new vscode.EventEmitter<FSItem | undefined | void>();
   #configListener: vscode.Disposable;
   #tagsListener: vscode.Disposable;
+  #smartListener: vscode.Disposable;
   #tagsRefreshTimer: NodeJS.Timeout | undefined;
+  /** Rendered smart roots by tree id, so a stale result refreshes only its own subtree. */
+  #smartItems = new Map<string, FSItem>();
 
   readonly onDidChangeTreeData: vscode.Event<FSItem | undefined | void> = this.#onDidChangeTreeData.event;
 
-  constructor() {
+  constructor(public readonly smart: SmartService) {
     this.loadPaths();
+
+    this.#smartListener = smart.onDidInvalidate((keys) => {
+      for (const item of this.#smartItems.values()) {
+        if (item.smartKey && keys.includes(item.smartKey)) this.refresh(item);
+      }
+    });
 
     // Debounced so a multi-tag write (one event per scope) triggers a single refresh
     this.#tagsListener = Tags.onDidChange(() => {
@@ -42,13 +58,21 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   dispose() {
     clearTimeout(this.#tagsRefreshTimer);
     this.#tagsListener.dispose();
+    this.#smartListener.dispose();
     this.#configListener.dispose();
     this.#onDidChangeTreeData.dispose();
   }
 
   loadPaths() {
-    this.explorerPaths = Settings.parsedPaths;
+    this.allPaths = Settings.allParsedPaths;
+    this.explorerPaths = this.allPaths.filter((p) => !p.smartKey);
+    this.smart.setRoots(this.allPaths);
     setContext('secondaryExplorer.hasConfiguredPaths', Settings.paths.length > 0);
+  }
+
+  /** True when the tree shows the children of one physical root directly, without a root row. */
+  get hasSingleRoot() {
+    return this.allPaths.length === 1 && !this.allPaths[0].smartKey;
   }
 
   refresh(element?: FSItem): void {
@@ -262,6 +286,95 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     return result;
   }
 
+  private async getSmartChildren(element: FSItem): Promise<FSItem[]> {
+    const message = (text: string, level: 'info' | 'warning' | 'error', tooltip?: string) => FSItem.createMessage(text, level, element, tooltip);
+    const root = this.allPaths.find((p) => p.smartKey === element.smartKey);
+    if (!root?.smart) return [message(element.smartError ?? 'This smart folder has an invalid configuration.', 'error', 'See the Secondary Explorer output channel.')];
+
+    const outcome = await this.smart.get(root);
+    if (outcome.status === 'aborted') return [];
+    if (outcome.status === 'unavailable') return [message(outcome.reason, 'warning')];
+
+    const configured = typeof root.description === 'string';
+    const base = configured ? (root.description as string) : describeSmart(root.smart);
+    const description = configured ? base : `${base} · ${outcome.results.length}${outcome.truncated ? '+' : ''}`;
+    if (element.description !== description) {
+      element.description = description;
+      this.refresh(element);
+    }
+
+    const asList = root.viewAsList ?? Settings.viewAsList;
+    const items = asList
+      ? outcome.results.map((result) => FSItem.createSmartChild(result, element))
+      : this.buildSmartTree(outcome.results, element, root);
+    if (!outcome.results.length) items.push(message('No matching files', 'info'));
+    outcome.notes.forEach((note) => items.push(message(note, 'warning')));
+    if (outcome.truncated) items.push(message(`Showing the first ${outcome.results.length} results`, 'info'));
+    return items;
+  }
+
+  /**
+   * Groups matched files into folders relative to the root's base path. Folder rows carry only their matched
+   * descendants (`nestedChildren`), so the tree never lists files that did not match the query.
+   * Files outside the base path (e.g. recently opened or Git results) stay at the top level.
+   */
+  private buildSmartTree(results: { filePath: string; detail?: string }[], rootItem: FSItem, root: NormalizedPaths): FSItem[] {
+    const top: FSItem[] = [];
+    const folders = new Map<string, FSItem>();
+
+    const getFolder = (relDirParts: string[]): FSItem => {
+      const key = relDirParts.join('/');
+      const existing = folders.get(key);
+      if (existing) return existing;
+
+      const parent = relDirParts.length > 1 ? getFolder(relDirParts.slice(0, -1)) : rootItem;
+      const folder = new FSItem(
+        {
+          basePath: path.join(root.basePath, ...relDirParts),
+          name: relDirParts[relDirParts.length - 1],
+          include: root.include,
+          exclude: root.exclude,
+        },
+        parent,
+      );
+      folder.nestedChildren = [];
+      folders.set(key, folder);
+      (parent === rootItem ? top : parent.nestedChildren!).push(folder);
+      return folder;
+    };
+
+    for (const result of results) {
+      const file = FSItem.createSmartChild(result, rootItem);
+      const rel = relativeTo(root.basePath, result.filePath);
+      if (!isInside(root.basePath, result.filePath)) {
+        top.push(file);
+        continue;
+      }
+      const dirParts = rel.split('/').slice(0, -1);
+      file.description = undefined;
+      if (!dirParts.length) {
+        top.push(file);
+        continue;
+      }
+      const folder = getFolder(dirParts);
+      file.parent = folder;
+      folder.nestedChildren!.push(file);
+    }
+
+    const sort = (items: FSItem[]) => {
+      this.getSortedItemsByPattern(items, root.sortOrderPattern);
+      items.forEach((item) => item.nestedChildren && sort(item.nestedChildren));
+    };
+    sort(top);
+    return top;
+  }
+
+  private createSmartRoot(root: NormalizedPaths, parent?: FSItem) {
+    const item = FSItem.createSmartRoot(root, parent, parent?.tag ?? '');
+    if (item.id) this.#smartItems.set(item.id, item);
+    return item;
+  }
+
   private async renderSingleRoot() {
     const pathObj = this.explorerPaths[0];
     const stat = await fs.stat(pathObj.basePath);
@@ -269,9 +382,13 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     return stat.isFile() ? [new FSItem({ ...pathObj, isRoot: true })] : await this.getChildrenItems(new FSItem(pathObj));
   }
 
-  private async renderMultipleRoot(explorerPaths = this.explorerPaths, parent?: FSItem) {
+  private async renderMultipleRoot(explorerPaths = this.allPaths, parent?: FSItem) {
     const items: FSItem[] = [];
-    for (const [_, pathObj] of explorerPaths.entries()) {
+    for (const pathObj of explorerPaths) {
+      if (pathObj.smartKey) {
+        items.push(this.createSmartRoot(pathObj, parent));
+        continue;
+      }
       const [_, error] = await safePromise(fs.stat(pathObj.basePath));
       if (error) continue;
       items.push(new FSItem({ ...pathObj, isRoot: true }, parent));
@@ -288,18 +405,23 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       return untagged.length ? [...tagItems, new FSItem({ tag: NO_TAGS })] : tagItems;
     }
 
-    if (!this.explorerPaths.length) return [];
-    if (this.explorerPaths.length === 1) return await this.renderSingleRoot();
+    if (!this.allPaths.length) return [];
+    if (this.hasSingleRoot) return await this.renderSingleRoot();
     return await this.renderMultipleRoot();
   }
 
   private getUntaggedRoots() {
-    return this.explorerPaths.filter((p) => !Tags.isTagged(p.basePath));
+    return this.allPaths.filter((p) => !Tags.isTagged(p.smartKey ?? p.basePath));
   }
 
   private async renderTaggedItems(tag: string, parent: FSItem) {
     const items: FSItem[] = [];
     for (const fsPath of Tags.getPathsForTag(tag)) {
+      if (isSmartKey(fsPath)) {
+        const smartRoot = this.allPaths.find((p) => p.smartKey === fsPath);
+        if (smartRoot) items.push(this.createSmartRoot(smartRoot, parent));
+        continue;
+      }
       const root = this.explorerPaths.find((p) => pathKey(p.basePath) === pathKey(fsPath));
       const [, error] = await safePromise(fs.stat(fsPath));
       if (error) continue;
@@ -315,11 +437,13 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
         setContext('secondaryExplorer.hasValidPaths', items.length > 0);
         return items;
       }
+      if (element.isMessage) return [];
       if (element.isTag) {
         const parentItem = new FSItem({ tag: element.tag });
         if (element.tag === NO_TAGS) return await this.renderMultipleRoot(this.getUntaggedRoots(), parentItem);
         return await this.renderTaggedItems(element.tag!, parentItem);
       }
+      if (element.isSmartRoot) return await this.getSmartChildren(element);
       // File nesting: return pre-computed nested children for a parent file
       if (element.nestedChildren?.length) return element.nestedChildren;
       return await this.getChildrenItems(element as FSItem);

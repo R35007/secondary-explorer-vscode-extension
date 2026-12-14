@@ -2,13 +2,20 @@ import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { defaultExclude, defaultInclude, NO_TAGS } from './constants';
-import { Settings } from './Settings';
+import { Settings, NormalizedPaths } from './Settings';
+import { describeSmart, smartKindIcon } from './smart/parse';
+import { relativeTo } from './smart/pathUtil';
+import type { ResolvedSmart } from './smart/types';
 import { Tags } from './Tags';
-import { getFormattedPatternPaths, log, normalizePath, pathKey } from './utils';
+import { getFormattedPatternPaths, getSeparators, log, normalizePath, pathKey } from './utils';
 import { getEmojiAssetUri } from './utils/emoji';
+
+export type SmartMessageLevel = 'info' | 'warning' | 'error';
 
 export type FSItemProps = {
   tag?: string;
+  /** Builds a non-selectable informational row (used by smart roots for errors and notices). */
+  message?: { text: string; level: SmartMessageLevel; tooltip?: string };
   basePath?: string;
   description?: string | boolean | undefined;
   tooltip?: string | vscode.MarkdownString | undefined;
@@ -37,10 +44,26 @@ export class FSItem extends vscode.TreeItem {
   viewAsList?: boolean;
   parent?: FSItem;
   nestedChildren?: FSItem[];
+  /** Set only on smart roots, e.g. `smart:today`. */
+  smartKey?: string;
+  smart?: ResolvedSmart;
+  smartError?: string;
+  isMessage = false;
+
+  /** True for roots defined by a query instead of a folder. */
+  get isSmartRoot() {
+    return !!this.smartKey;
+  }
+
+  /** Key used to tag this item: the smart key for smart roots, otherwise its path. */
+  get tagKey() {
+    return this.smartKey ?? this.basePath;
+  }
 
   constructor(
     {
       tag,
+      message,
       basePath = '',
       name,
       description,
@@ -56,6 +79,21 @@ export class FSItem extends vscode.TreeItem {
     }: FSItemProps,
     parent?: FSItem,
   ) {
+    if (message) {
+      super(message.text, vscode.TreeItemCollapsibleState.None);
+      this.basePath = '';
+      this.rootIndex = -1;
+      this.isRoot = false;
+      this.isTag = false;
+      this.type = 'file';
+      this.parent = parent;
+      this.isMessage = true;
+      this.contextValue = 'smartMessage';
+      this.tooltip = message.tooltip ?? message.text;
+      this.iconPath = new vscode.ThemeIcon(message.level === 'info' ? 'info' : message.level === 'warning' ? 'warning' : 'error');
+      return;
+    }
+
     if (tag) {
       super(tag, vscode.TreeItemCollapsibleState.Collapsed);
       this.basePath = '';
@@ -167,6 +205,50 @@ export class FSItem extends vscode.TreeItem {
     return new FSItem({ ...options, basePath: normalized, name: path.basename(normalized), isRoot: false, rootIndex: -1 }, parent);
   }
 
+  /** Builds a smart root. `idScope` keeps ids unique when the same root is rendered under several tag groups. */
+  static createSmartRoot(root: NormalizedPaths, parent?: FSItem, idScope = ''): FSItem {
+    const summary = root.smart ? describeSmart(root.smart) : root.smartError;
+    const item = new FSItem(
+      {
+        basePath: root.basePath,
+        name: root.name,
+        isRoot: true,
+        rootIndex: root.rootIndex,
+        include: root.include,
+        exclude: root.exclude,
+        viewAsList: root.viewAsList,
+        icon: root.icon || (root.smart ? smartKindIcon(root.smart.kind) : 'warning'),
+        description: typeof root.description === 'string' ? root.description : summary,
+      },
+      parent,
+    );
+    item.smartKey = root.smartKey;
+    item.smart = root.smart;
+    item.smartError = root.smartError;
+    item.contextValue = 'smartRoot';
+    // A folder URI would add folder decorations and make the root look like a physical folder
+    item.resourceUri = undefined;
+    item.tooltip = root.tooltip || `${root.name}${summary ? `\n${summary}` : ''}`;
+    item.id = `smartRoot:${idScope}|${root.smartKey}`;
+    return item;
+  }
+
+  /** Builds a result row of a smart root: a file with its relative folder as the description. */
+  static createSmartChild(result: { filePath: string; detail?: string }, root: FSItem): FSItem {
+    const child = new FSItem(
+      { basePath: result.filePath, name: path.basename(result.filePath), include: root.include, exclude: root.exclude },
+      root,
+    );
+    const relDir = path.dirname(relativeTo(root.basePath, result.filePath));
+    child.description = relDir && relDir !== '.' ? relDir.split('/').join(getSeparators().copyRelativePathSeparator) : undefined;
+    child.tooltip = result.detail ? `${child.basePath}\n${result.detail}` : child.basePath;
+    return child;
+  }
+
+  static createMessage(text: string, level: SmartMessageLevel, parent?: FSItem, tooltip?: string): FSItem {
+    return new FSItem({ message: { text, level, tooltip } }, parent);
+  }
+
   static getItem(fsPath: string): FSItem | undefined {
     const normalizedFsPath = normalizePath(fsPath);
     const roots = Settings.parsedPaths;
@@ -197,11 +279,14 @@ export class FSItem extends vscode.TreeItem {
       return isRoot && !Settings.showUntaggedAtRoot ? new FSItem({ tag: NO_TAGS }) : undefined;
     };
 
+    // Smart roots are also top-level rows, so a lone physical root is not the whole tree when smart roots exist
+    const hasSingleRoot = Settings.allParsedPaths.length === 1;
+
     const build = (p: string): FSItem | undefined => {
       const root = findRoot(p);
       if (root) {
         // With a single root and no tag groups, the root's children are the top level
-        if (!grouped && roots.length === 1) return undefined;
+        if (!grouped && hasSingleRoot) return undefined;
         return new FSItem({ ...root, isRoot: true }, getTagParent(p, true));
       }
       if (isAnchor(p)) return FSItem.createForPath(p, getTagParent(p, false));

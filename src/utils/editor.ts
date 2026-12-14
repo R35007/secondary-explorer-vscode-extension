@@ -7,14 +7,17 @@ export function getSelectedItems(treeView: vscode.TreeView<FSItem>) {
   function uniqueByFullPath(items: readonly FSItem[]): FSItem[] {
     const seen = new Set<string>();
     return items.filter((item) => {
-      if (seen.has(normalizePath(item.basePath).toLowerCase())) return false;
-      seen.add(normalizePath(item.basePath).toLowerCase());
+      const key = item.smartKey ?? normalizePath(item.basePath).toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
       return true;
     });
   }
 
   // If nothing passed, use selection
-  if (treeView.selection && treeView.selection.length > 0) return uniqueByFullPath(treeView.selection).filter((s) => !!s);
+  if (treeView.selection && treeView.selection.length > 0) {
+    return uniqueByFullPath(treeView.selection.filter((s) => !!s && !s.isMessage));
+  }
   return [];
 }
 export function setContext(key: string, value: any) {
@@ -115,7 +118,7 @@ export async function pickTags(existingTags: string[], preSelectedTags: string[]
 }
 
 export async function pickPaths(
-  parsedPaths: Array<{ name?: string; basePath: string; description?: unknown }>,
+  parsedPaths: Array<{ name?: string; basePath: string; description?: unknown; displayPath?: string }>,
   tags: string | string[],
   getPathTags: (basePath: string) => string[],
 ) {
@@ -130,7 +133,7 @@ export async function pickPaths(
 
     return {
       label: p.name || 'Unnamed Path',
-      description: p.basePath,
+      description: p.displayPath ?? p.basePath,
       detail: typeof p.description === 'string' ? p.description : undefined,
       picked: hasAllTags,
       basePath: p.basePath,

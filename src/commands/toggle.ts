@@ -14,13 +14,14 @@ export function getToggleCommands(treeView: vscode.TreeView<FSItem>) {
       }
 
       if (treeViewItem.rootIndex < 0) {
-        log('Not a root item');
+        log('Not a folder root');
         return;
       }
 
-      await Settings.updatePathConfig(treeViewItem.rootIndex, { viewAsList: !treeViewItem.viewAsList });
-      vscode.window.setStatusBarMessage(`View mode set to ${!treeViewItem.viewAsList ? 'List' : 'Tree'}`, 1500);
-      log(`View mode changed to ${!treeViewItem.viewAsList ? 'List' : 'Tree'} for: ${treeViewItem.basePath}`);
+      const asList = !(treeViewItem.viewAsList ?? Settings.viewAsList);
+      await Settings.updatePathConfig(treeViewItem.rootIndex, { viewAsList: asList });
+      vscode.window.setStatusBarMessage(`View mode set to ${asList ? 'List' : 'Tree'}`, 1500);
+      log(`View mode changed to ${asList ? 'List' : 'Tree'} for: ${treeViewItem.basePath}`);
     } catch (err) {
       log(`Failed to toggle view mode: ${String(err)}`);
     }
@@ -35,8 +36,8 @@ export function getToggleCommands(treeView: vscode.TreeView<FSItem>) {
         return;
       }
 
-      if (treeViewItem.rootIndex < 0) {
-        log('Not a root item');
+      if (treeViewItem.rootIndex < 0 || treeViewItem.isSmartRoot) {
+        log('Not a folder root');
         return;
       }
 

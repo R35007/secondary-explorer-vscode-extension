@@ -2,6 +2,7 @@ import fsx from 'fs-extra';
 import * as vscode from 'vscode';
 import { NO_TAGS } from './constants';
 import { Settings } from './Settings';
+import { isSmartKey } from './smart/smartKey';
 import { getSettingSaveTarget, log, pathKey, resolveTagPath, resolveVariables } from './utils';
 
 type TagRecord = Record<string, unknown>;
@@ -62,7 +63,9 @@ export class Tags {
 
   static getPathsForTag(tag: string, existingOnly = true): string[] {
     const paths = [...(Tags.getIndex().byTag.get(tag)?.values() ?? [])];
-    return existingOnly ? paths.filter((p) => fsx.pathExistsSync(p)) : paths;
+    if (!existingOnly) return paths;
+    const smartKeys = paths.some(isSmartKey) ? Settings.configuredSmartKeys : undefined;
+    return paths.filter((p) => (isSmartKey(p) ? !!smartKeys?.has(p) : fsx.pathExistsSync(p)));
   }
 
   static getTagsForPath(fsPath: string): string[] {
@@ -83,10 +86,10 @@ export class Tags {
     return fsPaths.map((p) => Tags.getTagsForPath(p)).reduce((acc, tags) => acc.filter((t) => tags.includes(t)));
   }
 
-  /** Every existing tagged path, used for watchers. */
+  /** Every existing tagged path, used for watchers. Smart folder keys are not paths and are skipped. */
   static getAllTaggedPaths(): string[] {
     const all = new Map<string, string>();
-    Tags.getIndex().byTag.forEach((paths) => paths.forEach((p, key) => all.set(key, p)));
+    Tags.getIndex().byTag.forEach((paths) => paths.forEach((p, key) => !isSmartKey(p) && all.set(key, p)));
     return [...all.values()];
   }
 
@@ -274,6 +277,7 @@ export class Tags {
 
   /** Stored form: path variables where possible, matching how `paths` are stored. */
   static toStoredPath(fsPath: string, forWorkspace: boolean): string {
+    if (isSmartKey(fsPath)) return fsPath;
     return resolveVariables(fsPath, forWorkspace, Settings.useAbsolutePath);
   }
 

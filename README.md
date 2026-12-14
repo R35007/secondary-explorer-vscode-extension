@@ -12,6 +12,7 @@ Secondary Explorer adds a dedicated file browser to VS Code for folders and file
 
 - 📁 **Secondary Explorer View**: Manage folders and files in a dedicated sidebar outside the default Explorer.
 - 🏷️ **Tagging, Grouping, and Custom Display**: Organize roots with tags, custom names, descriptions, tooltips, and icons.
+- 🔮 **Smart Folders**: Roots defined by a query: recently modified or opened files, Git changes, files containing text, or large files.
 - 🔀 **Flexible Views and Filtering**: Switch between tree and list modes, apply include and exclude patterns, and control empty-directory visibility.
 - 🗄️ **File and Folder Operations**: Create, open, rename, delete, cut, copy, paste, drag and drop, and undo supported actions.
 - 🗂️ **Workspace and Path Utilities**: Copy absolute or relative paths, reveal items, add folders to the workspace, and move or copy content to the workspace root.
@@ -152,6 +153,8 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 | `showEmptyDirectories` | Per-root override for empty-directory visibility |
 | `viewAsList`           | Per-root override for list mode                  |
 | `sortOrderPattern`     | Per-root custom item order                       |
+| `smart`                | Query that makes the root a smart folder         |
+| `id`                   | Stable id of a smart folder (used for its tags)  |
 
 ### Example configuration
 
@@ -222,6 +225,60 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 - By default, exclude rules cover `node_modules`, `dist`, `build`, and `out`.
 - `include` applies to file patterns.
 - If a file matches `include` but also matches `exclude`, it stays excluded.
+
+### Smart folders
+
+Add a `smart` property to a `secondaryExplorer.paths` entry to show the files that match a query instead of the contents of a folder. `basePath` is the folder that is searched, and `include` and `exclude` filter the results. A smart folder uses its own icon, shows the matches as a tree of folders (or a flat list with the relative folder as the description when list mode is on, globally or via `Toggle View Mode` on the folder), and shows the match count next to its name. `showEmptyDirectories` is ignored. Use `Add Smart Folder...` in the view's `...` menu to pick a kind, answer a few prompts and add it to your settings. Smart folders can be tagged, hidden, removed and given another icon like any root. Use `Edit Smart Folder Options` (the pencil next to the refresh icon, or the context menu) to change the options of a kind through the same prompts; the name, folder and options the prompts do not cover (such as `caseSensitive` or `respectGitignore`) are kept. Use `Refresh Smart Folder` (inline or context menu) or `Refresh` to re-run a query.
+
+| `kind`               | Parameters                                                                 | Shows                                                                          |
+| -------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `recentlyModified`   | `since` (`"24h"`, `"7d"`; default `24h`), `limit` (default 50)             | Files modified in the time window, newest first                                |
+| `recentlyOpened`     | `limit` (default 50)                                                       | Files opened through Secondary Explorer inside `basePath`, most recent first   |
+| `gitUnStagedChanges` | none                                                                       | Working-tree and untracked files from the built-in Git extension (merge conflicts are listed under `gitConflicts`) |
+| `gitStagedChanges`   | none                                                                       | Files staged in the Git index                                                  |
+| `gitConflicts`       | none                                                                       | Files with unresolved merge conflicts, kept apart from ordinary changes        |
+| `contains`           | `pattern`, `isRegex` (default `true`), `caseSensitive` (default `false`), `limit` (default 200) | Text files whose content matches; binary files and files over 1 MB are skipped |
+| `largerThan`         | `size` (`"500KB"`, `"10MB"`, `"1GB"`), `limit` (default 200)               | Files above the size, largest first                                            |
+| `recentlyCreated`    | `since` (default `24h`), `limit` (default 50), `respectGitignore`, `useGitHistory` | Files created in the time window, newest first                         |
+| `olderThan`          | `days` (number above 0), `limit` (default 200), `respectGitignore`         | Files not modified for `days` days, oldest first                               |
+| `missingCompanion`   | `source` (glob), `companion` (name template with `{name}` and `{ext}`), `limit` (default 200), `respectGitignore` | Source files without a companion file in the same folder |
+
+```jsonc
+{
+  "secondaryExplorer.paths": [
+    {
+      "basePath": "${workspaceFolder}",
+      "name": "Today's Work",
+      "icon": "history",
+      "smart": { "kind": "recentlyModified", "since": "24h", "limit": 50 },
+      "exclude": ["node_modules", "dist"],
+    },
+    { "basePath": "${workspaceFolder}", "name": "TODOs", "icon": "checklist", "smart": { "kind": "contains", "pattern": "TODO|FIXME" } },
+    { "basePath": "${workspaceFolder}", "name": "Large Files", "smart": { "kind": "largerThan", "size": "10MB" } },
+    { "basePath": "${workspaceFolder}", "name": "Git Changed", "smart": { "kind": "gitUnStagedChanges" } },
+    { "basePath": "${workspaceFolder}", "name": "Git Staged", "smart": { "kind": "gitStagedChanges" } },
+    { "basePath": "${workspaceFolder}", "name": "Conflicts", "icon": "git-merge", "smart": { "kind": "gitConflicts" } },
+    { "basePath": "${workspaceFolder}", "name": "Stale Exports", "icon": "watch", "smart": { "kind": "olderThan", "days": 90 } },
+    { "basePath": "${workspaceFolder}", "name": "Recently Created Files", "icon": "clock", "smart": { "kind": "recentlyCreated", "since": "24h" } },
+    {
+      "basePath": "${workspaceFolder}/src",
+      "name": "Source Without Tests",
+      "icon": "beaker",
+      "smart": { "kind": "missingCompanion", "source": "**/*.{ts,tsx}", "companion": "{name}.test.{ext}" },
+      "exclude": ["node_modules", "dist", "**/*.stories.*", "**/*.d.ts"],
+    },
+  ],
+}
+```
+
+- Invalid `since`, `size`, `days`, `source`, `companion` or `pattern` values are reported in the output channel, and the smart folder shows the problem as its only child.
+- Git folders need the built-in Git extension and an open repository; otherwise they explain why they are empty. Deleted and ignored files are not listed.
+- `missingCompanion` looks for the companion in the same folder as the source file. `{name}` is the file name without its last extension and `{ext}` is that extension (files without one are skipped when the template uses `{ext}`). Files that match the template, and `.d.ts` files, are not reported. Other companion types, such as `*.stories.tsx` for a `{name}.test.{ext}` template, are still reported as sources, so use `exclude` to hide them.
+- `recentlyCreated` uses the file creation time, falling back to the earlier of the change and modification times when the platform does not provide one (marked "approximate"). Set `useGitHistory` to verify the 300 newest candidates against the date each file was first committed to Git, which is useful after a clone or checkout.
+- `respectGitignore` skips files ignored by `.gitignore` files in `basePath`, its parent folders up to the repository root, and nested folders. Global ignore files and `.git/info/exclude` are not read, and ignored folders are still walked unless they are in `exclude`.
+- `recentlyModified`, `recentlyCreated` and `olderThan` depend on the current time, so use `Refresh Smart Folder` to re-evaluate them when no file has changed.
+- Smart folders refresh automatically (debounced) when files, Git state, or the recently opened list change.
+- Add an optional `id` to keep the tags of a smart folder when you rename or reorder it.
 
 ## Notes and Limitations
 

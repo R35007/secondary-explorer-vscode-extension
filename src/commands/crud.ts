@@ -165,8 +165,13 @@ function getCreateCommands(treeView: vscode.TreeView<FSItem>, provider: TreeData
       log('Create file');
       const selectedItem = item || getSelectedItems(treeView).at(-1);
 
-      const isSingleRoot = provider.explorerPaths.length === 1;
       const pathObj = provider.explorerPaths[0];
+      const isSingleRoot = provider.hasSingleRoot && !!pathObj;
+
+      if (selectedItem?.isSmartRoot || selectedItem?.isMessage) {
+        log('Cannot create a file in a smart folder');
+        return;
+      }
 
       if (!selectedItem && !isSingleRoot) {
         log('No item selected');
@@ -218,8 +223,13 @@ function getCreateCommands(treeView: vscode.TreeView<FSItem>, provider: TreeData
       log('Create folder');
       const selectedItem = item || getSelectedItems(treeView).at(-1);
 
-      const isSingleRoot = provider.explorerPaths.length === 1;
       const pathObj = provider.explorerPaths[0];
+      const isSingleRoot = provider.hasSingleRoot && !!pathObj;
+
+      if (selectedItem?.isSmartRoot || selectedItem?.isMessage) {
+        log('Cannot create a folder in a smart folder');
+        return;
+      }
 
       if (!selectedItem && !isSingleRoot) {
         log('No item selected');
@@ -302,7 +312,12 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
     try {
       log('Copy');
       const selectedItems = getSelectedItems(treeView);
-      clipboard = { type: 'copy', items: selectedItems.length <= 1 && item ? [item] : selectedItems };
+      const copied = (selectedItems.length <= 1 && item ? [item] : selectedItems).filter((i) => !i.isSmartRoot && !i.isMessage);
+      if (!copied.length) {
+        log('No items to copy');
+        return;
+      }
+      clipboard = { type: 'copy', items: copied };
       vscode.window.setStatusBarMessage(`Copied!`, 1500);
       log(`Copied items: ${clipboard.items.map((i) => i.basePath).join(', ')}`);
     } catch (err) {
@@ -399,8 +414,8 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
       }
 
       const treeViewItem = item || getSelectedItems(treeView).at(0);
-      if (!treeViewItem) {
-        log('No destination selected');
+      if (!treeViewItem || treeViewItem.isMessage || treeViewItem.isSmartRoot) {
+        log('No valid destination selected');
         return;
       }
       const destPath = treeViewItem.type === 'file' ? path.dirname(treeViewItem.basePath) : treeViewItem.basePath;

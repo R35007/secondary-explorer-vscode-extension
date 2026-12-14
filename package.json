@@ -46,6 +46,18 @@
   "contributes": {
     "commands": [
       {
+        "command": "secondary-explorer.editSmartFolder",
+        "category": "Secondary Explorer",
+        "title": "Edit Smart Folder Options",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "secondary-explorer.refreshSmartRoot",
+        "category": "Secondary Explorer",
+        "title": "Refresh Smart Folder",
+        "icon": "$(refresh)"
+      },
+      {
         "command": "secondary-explorer.searchFiles",
         "category": "Secondary Explorer",
         "title": "Search Files",
@@ -236,6 +248,12 @@
         "icon": "$(add)"
       },
       {
+        "command": "secondary-explorer.addSmartFolder",
+        "category": "Secondary Explorer",
+        "title": "Add Smart Folder...",
+        "icon": "$(wand)"
+      },
+      {
         "command": "secondary-explorer.addToSecondaryExplorer",
         "category": "Secondary Explorer",
         "title": "Add to Secondary Explorer",
@@ -291,7 +309,7 @@
         "secondaryExplorer.paths": {
           "order": 1,
           "type": "array",
-          "description": "List of groups to show in Secondary Explorer. Each item can be a string path or an object with basePath, name, description, tooltip, include, and exclude. Tags are managed separately in `secondaryExplorer.tags`.",
+          "description": "List of groups to show in Secondary Explorer. Each item can be a string path or an object with basePath, name, description, tooltip, include, and exclude. Add `smart` to show the files that match a query (recently modified, Git changes, text search, large files) instead of a folder. Tags are managed separately in `secondaryExplorer.tags`.",
           "items": {
             "oneOf": [
               {
@@ -457,6 +475,368 @@
                     ],
                     "description": "Set to true to show items in this group as a flat list instead of a tree. Can be set to null to use global `#secondaryExplorer.viewAsList#` setting."
                   },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "markdownDescription": "Optional stable identifier of a smart folder. Tags and settings of a smart folder follow this id, so it keeps its tags when you rename or reorder it. Only used together with `smart`."
+                  },
+                  "smart": {
+                    "markdownDescription": "Turns this entry into a **smart folder**: its children are the files that match a query instead of the contents of `basePath`. `basePath` is the folder that is searched. `include` and `exclude` are applied to the results; `viewAsList` (per entry or global) switches between a tree of the matched files and a flat list with relative-path descriptions, and `sortOrderPattern` orders the tree. `showEmptyDirectories` is ignored. Only `recentlyCreated`, `olderThan` and `missingCompanion` accept `respectGitignore`.",
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "title": "Recently modified",
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "recentlyModified",
+                            "description": "Files modified within a time window, newest first."
+                          },
+                          "since": {
+                            "type": "string",
+                            "default": "24h",
+                            "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[hHdD]\\s*$",
+                            "examples": [
+                              "1h",
+                              "24h",
+                              "7d"
+                            ],
+                            "markdownDescription": "How far back to look: a number followed by `h` (hours) or `d` (days). Defaults to `24h`."
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 50,
+                            "description": "Maximum number of files to show. Defaults to 50."
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "title": "Recently opened",
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "recentlyOpened",
+                            "description": "Files recently opened through Secondary Explorer that are inside `basePath`, most recent first."
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 50,
+                            "description": "Maximum number of files to show. Defaults to 50."
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "title": "Git: unstaged changes",
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "gitUnStagedChanges",
+                            "description": "Working-tree changes, untracked and merge-conflict files, read from the built-in Git extension."
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "title": "Git: staged changes",
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "gitStagedChanges",
+                            "description": "Changes staged in the Git index, read from the built-in Git extension."
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "title": "Contains text",
+                        "required": [
+                          "kind",
+                          "pattern"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "contains",
+                            "description": "Text files whose content matches a pattern. Binary and very large files are skipped."
+                          },
+                          "pattern": {
+                            "type": "string",
+                            "minLength": 1,
+                            "examples": [
+                              "TODO|FIXME"
+                            ],
+                            "markdownDescription": "The text or regular expression to look for."
+                          },
+                          "isRegex": {
+                            "type": "boolean",
+                            "default": true,
+                            "description": "Treat `pattern` as a regular expression. When false, it is matched as plain text."
+                          },
+                          "caseSensitive": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Match upper and lower case differently."
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 200,
+                            "description": "Maximum number of files to show. Defaults to 200."
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "title": "Larger than",
+                        "required": [
+                          "kind",
+                          "size"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "largerThan",
+                            "description": "Files above a size threshold, largest first."
+                          },
+                          "size": {
+                            "type": "string",
+                            "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kK][bB]|[mM][bB]|[gG][bB])\\s*$",
+                            "examples": [
+                              "500KB",
+                              "10MB",
+                              "1GB"
+                            ],
+                            "markdownDescription": "The minimum size: a number followed by `KB`, `MB` or `GB`."
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 200,
+                            "description": "Maximum number of files to show. Defaults to 200."
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "title": "Git: merge conflicts",
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "gitConflicts",
+                            "description": "Files with unresolved merge conflicts, read from the built-in Git extension. They are not listed under unstaged changes."
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "title": "Recently created",
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "recentlyCreated",
+                            "description": "Files created within a recent time window, newest first."
+                          },
+                          "since": {
+                            "type": "string",
+                            "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[hHdD]\\s*$",
+                            "default": "24h",
+                            "markdownDescription": "How far back to look: a number followed by `h` (hours) or `d` (days), e.g. `24h` or `7d`."
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 50,
+                            "description": "Maximum number of files to show. Defaults to 50."
+                          },
+                          "respectGitignore": {
+                            "type": "boolean",
+                            "default": false,
+                            "markdownDescription": "Skip files ignored by `.gitignore`."
+                          },
+                          "useGitHistory": {
+                            "type": "boolean",
+                            "default": false,
+                            "markdownDescription": "Confirm creation dates against the date the file was first committed to Git. Useful where file creation time is unreliable (e.g. after a clone or checkout)."
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "title": "Older than",
+                        "required": [
+                          "kind",
+                          "days"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "olderThan",
+                            "description": "Files not modified for a number of days, oldest first."
+                          },
+                          "days": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Minimum number of days since the file was last modified."
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 200,
+                            "description": "Maximum number of files to show. Defaults to 200."
+                          },
+                          "respectGitignore": {
+                            "type": "boolean",
+                            "default": false,
+                            "markdownDescription": "Skip files ignored by `.gitignore`."
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "title": "Missing companion file",
+                        "required": [
+                          "kind",
+                          "source",
+                          "companion"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "missingCompanion",
+                            "description": "Source files that have no companion file (such as a test or stories file) in the same folder."
+                          },
+                          "source": {
+                            "type": "string",
+                            "minLength": 1,
+                            "examples": [
+                              "**/*.{ts,tsx}"
+                            ],
+                            "markdownDescription": "Glob matching the source files to check."
+                          },
+                          "companion": {
+                            "type": "string",
+                            "pattern": "^[^/\\\\]*\\{name\\}[^/\\\\]*$",
+                            "examples": [
+                              "{name}.test.{ext}",
+                              "{name}.stories.{ext}"
+                            ],
+                            "markdownDescription": "Companion file name template, looked up in the same folder as the source file. Must contain `{name}` (file name without its last extension); `{ext}` is the last extension without the dot."
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 200,
+                            "description": "Maximum number of files to show. Defaults to 200."
+                          },
+                          "respectGitignore": {
+                            "type": "boolean",
+                            "default": false,
+                            "markdownDescription": "Skip files ignored by `.gitignore`."
+                          }
+                        }
+                      }
+                    ],
+                    "defaultSnippets": [
+                      {
+                        "label": "Recently modified",
+                        "body": {
+                          "kind": "recentlyModified",
+                          "since": "24h",
+                          "limit": 50
+                        }
+                      },
+                      {
+                        "label": "Recently opened",
+                        "body": {
+                          "kind": "recentlyOpened",
+                          "limit": 50
+                        }
+                      },
+                      {
+                        "label": "Git: unstaged changes",
+                        "body": {
+                          "kind": "gitUnStagedChanges"
+                        }
+                      },
+                      {
+                        "label": "Git: staged changes",
+                        "body": {
+                          "kind": "gitStagedChanges"
+                        }
+                      },
+                      {
+                        "label": "Contains text",
+                        "body": {
+                          "kind": "contains",
+                          "pattern": "${1:TODO|FIXME}"
+                        }
+                      },
+                      {
+                        "label": "Larger than",
+                        "body": {
+                          "kind": "largerThan",
+                          "size": "${1:10MB}"
+                        }
+                      },
+                      {
+                        "label": "Git: merge conflicts",
+                        "body": {
+                          "kind": "gitConflicts"
+                        }
+                      },
+                      {
+                        "label": "Recently created",
+                        "body": {
+                          "kind": "recentlyCreated",
+                          "since": "24h"
+                        }
+                      },
+                      {
+                        "label": "Older than (days)",
+                        "body": {
+                          "kind": "olderThan",
+                          "days": 90
+                        }
+                      },
+                      {
+                        "label": "Missing companion file",
+                        "body": {
+                          "kind": "missingCompanion",
+                          "source": "**/*.{ts,tsx}",
+                          "companion": "{name}.test.{ext}"
+                        }
+                      }
+                    ]
+                  },
                   "icon": {
                     "type": "string",
                     "default": "",
@@ -538,6 +918,29 @@
                       "*.test.{js,ts,tsx,jsx}",
                       "*.spec.{js,ts,tsx,jsx}"
                     ]
+                  },
+                  {
+                    "basePath": "${workspaceFolder}",
+                    "name": "Today's Work",
+                    "icon": "history",
+                    "smart": {
+                      "kind": "recentlyModified",
+                      "since": "24h",
+                      "limit": 50
+                    },
+                    "exclude": [
+                      "node_modules",
+                      "dist"
+                    ]
+                  },
+                  {
+                    "basePath": "${workspaceFolder}",
+                    "name": "TODOs",
+                    "icon": "checklist",
+                    "smart": {
+                      "kind": "contains",
+                      "pattern": "TODO|FIXME"
+                    }
                   }
                 ],
                 "additionalProperties": false
@@ -961,6 +1364,11 @@
           "group": "secondaryExplorer@1"
         },
         {
+          "command": "secondary-explorer.addSmartFolder",
+          "when": "view == secondaryExplorerView",
+          "group": "secondaryExplorer@1"
+        },
+        {
           "command": "secondary-explorer.groupByTags",
           "when": "view == secondaryExplorerView && !config.secondaryExplorer.groupByTags",
           "group": "secondaryExplorer@2"
@@ -998,6 +1406,26 @@
       ],
       "view/item/context": [
         {
+          "command": "secondary-explorer.editSmartFolder",
+          "when": "view == secondaryExplorerView && viewItem == smartRoot",
+          "group": "inline@1"
+        },
+        {
+          "command": "secondary-explorer.refreshSmartRoot",
+          "when": "view == secondaryExplorerView && viewItem == smartRoot",
+          "group": "inline@2"
+        },
+        {
+          "command": "secondary-explorer.editSmartFolder",
+          "when": "view == secondaryExplorerView && viewItem == smartRoot",
+          "group": "navigation@1"
+        },
+        {
+          "command": "secondary-explorer.refreshSmartRoot",
+          "when": "view == secondaryExplorerView && viewItem == smartRoot",
+          "group": "navigation@2"
+        },
+        {
           "command": "secondary-explorer.openFile",
           "when": "view == secondaryExplorerView && viewItem == file",
           "group": "navigation@7"
@@ -1009,22 +1437,22 @@
         },
         {
           "command": "secondary-explorer.revealInFileExplorer",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "navigation@9"
         },
         {
           "command": "secondary-explorer.revealInExplorerView",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "navigation@10"
         },
         {
           "command": "secondary-explorer.openInTerminal",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "navigation@11"
         },
         {
           "command": "secondary-explorer.openFolderInNewWindow",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "navigation@10"
         },
         {
@@ -1034,7 +1462,7 @@
         },
         {
           "command": "secondary-explorer.addSelectedToWorkspace",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "navigation@11"
         },
         {
@@ -1044,12 +1472,12 @@
         },
         {
           "command": "secondary-explorer.createFile",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "1_creation@1"
         },
         {
           "command": "secondary-explorer.createFolder",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "1_creation@2"
         },
         {
@@ -1059,37 +1487,37 @@
         },
         {
           "command": "secondary-explorer.copyEntry",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "2_clipboard@2"
         },
         {
           "command": "secondary-explorer.pasteEntry",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "2_clipboard@3"
         },
         {
           "command": "secondary-explorer.copyPath",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "3_copy@1"
         },
         {
           "command": "secondary-explorer.copyRelativePath",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "3_copy@2"
         },
         {
           "command": "secondary-explorer.copyToWorkspaceRoot",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "3_copy@3"
         },
         {
           "command": "secondary-explorer.moveToWorkspaceRoot",
-          "when": "view == secondaryExplorerView && viewItem != tag",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|file|folder)$/",
           "group": "3_copy@4"
         },
         {
           "command": "secondary-explorer.toggleViewMode",
-          "when": "view == secondaryExplorerView && viewItem == root",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|smartRoot)$/",
           "group": "4_editing@1"
         },
         {
@@ -1124,22 +1552,22 @@
         },
         {
           "command": "secondary-explorer.editPathTags",
-          "when": "view == secondaryExplorerView && (viewItem == root || viewItem == file || viewItem == folder)",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|smartRoot|file|folder)$/",
           "group": "5_editing@4"
         },
         {
           "command": "secondary-explorer.changeRootIcon",
-          "when": "view == secondaryExplorerView && viewItem == root",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|smartRoot)$/",
           "group": "5_editing@5"
         },
         {
           "command": "secondary-explorer.hidePath",
-          "when": "view == secondaryExplorerView && viewItem == root",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|smartRoot)$/",
           "group": "5_editing@6"
         },
         {
           "command": "secondary-explorer.removePath",
-          "when": "view == secondaryExplorerView && viewItem == root",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|smartRoot)$/",
           "group": "5_editing@7"
         }
       ]

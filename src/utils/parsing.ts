@@ -1,5 +1,6 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { isSmartKey } from '../smart/smartKey';
 import { normalizePath } from './path';
 
 // Safe (non-evaluating) resolver for paths stored in `secondaryExplorer.tags`.
@@ -8,6 +9,8 @@ const TAG_PATH_VARIABLE = /\$\{\s*(workspaceFolders\[(\d+)\]|workspaceFolderBase
 export function resolveTagPath(raw: string): string | undefined {
   const input = typeof raw === 'string' ? raw.trim().replace(/\\/g, '/') : '';
   if (!input) return undefined;
+  // smart folders are tagged by their synthetic key, not by a path
+  if (isSmartKey(input)) return input;
 
   const ctx = getInterpolateObject();
   let unresolved = false;

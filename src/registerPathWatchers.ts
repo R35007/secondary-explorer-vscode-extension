@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 import { TreeDataProvider } from './providers/TreeDataProvider';
 import { NormalizedPaths, Settings } from './Settings';
 import { Tags } from './Tags';
-import { log } from './utils';
+import { log, pathKey } from './utils';
 
 let activeWatchers: vscode.FileSystemWatcher[] = [];
 let cleanupRegistered = false;
@@ -22,15 +22,26 @@ export function registerPathWatchers(context: vscode.ExtensionContext, provider:
 
   const watch = (base: string, glob: string) => {
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(base, glob));
+    const onEvent = (uri: vscode.Uri) => {
+      provider.smart.notifyFileEvent(uri);
+      provider.refresh();
+    };
 
-    watcher.onDidCreate(() => provider.refresh());
-    watcher.onDidDelete(() => provider.refresh());
-    watcher.onDidChange(() => provider.refresh());
+    watcher.onDidCreate(onEvent);
+    watcher.onDidDelete(onEvent);
+    watcher.onDidChange(onEvent);
 
     activeWatchers.push(watcher);
   };
 
-  parsedPaths.forEach((entry) => watch(entry.basePath, '**/*'));
+  // Smart roots that scan the same folder as another root share its watcher
+  const watched = new Set<string>();
+  parsedPaths.forEach((entry) => {
+    const key = pathKey(entry.basePath);
+    if (watched.has(key)) return;
+    watched.add(key);
+    watch(entry.basePath, '**/*');
+  });
 
   // Tagged paths outside every root are not covered by the root watchers
   const outsideRoots = Tags.getAllTaggedPaths().filter((p) => !Settings.getContainingRoot(p, parsedPaths));

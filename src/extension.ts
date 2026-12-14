@@ -10,6 +10,8 @@ import { TreeDataProvider, TreeDragAndDropController } from './providers';
 import { registerPathWatchers } from './registerPathWatchers';
 import { RecentFiles } from './RecentFiles';
 import { Settings } from './Settings';
+import { GitService } from './smart/GitService';
+import { SmartService } from './smart/SmartService';
 import { Tags } from './Tags';
 import { hasLegacyPathTags, migrateLegacyTags } from './migrations/migrateLegacyTags';
 import { log, setContext } from './utils';
@@ -26,9 +28,17 @@ export async function activate(context: vscode.ExtensionContext) {
   await setContext('secondaryExplorer.hasConfiguredPaths', Settings.paths.length > 0);
   await setContext('secondaryExplorer.hasValidPaths', false);
 
-  const provider = new TreeDataProvider();
-  context.subscriptions.push(provider);
   RecentFiles.init(context);
+  const gitService = new GitService();
+  const smartService = new SmartService(() => RecentFiles.list, gitService);
+  context.subscriptions.push(
+    gitService,
+    smartService,
+    RecentFiles.onDidChange(() => smartService.invalidateKinds('recentlyOpened')),
+    gitService.onDidChange(() => smartService.invalidateKinds('git')),
+  );
+  const provider = new TreeDataProvider(smartService);
+  context.subscriptions.push(provider);
   const undoState: { action: UndoAction | null } = { action: null };
   const treeView = vscode.window.createTreeView('secondaryExplorerView', {
     treeDataProvider: provider,
@@ -40,17 +50,18 @@ export async function activate(context: vscode.ExtensionContext) {
 
   registerCommands(context, treeView, provider, undoState);
 
-  if (Settings.parsedPaths.length || Tags.getAllTaggedPaths().length) {
-    registerPathWatchers(context, provider, Settings.parsedPaths);
+  if (provider.allPaths.length || Tags.getAllTaggedPaths().length) {
+    registerPathWatchers(context, provider, provider.allPaths);
   }
 
   // Dynamically set view title if only one folder
   function updateViewTitle() {
-    if (Settings.parsedPaths.length === 1) {
-      const stat = fsx.statSync(Settings.parsedPaths[0].basePath);
+    const [only] = provider.allPaths;
+    if (provider.hasSingleRoot) {
+      const stat = fsx.statSync(only.basePath);
       if (stat.isDirectory()) {
-        treeView.description = Settings.parsedPaths[0].basePath;
-        treeView.title = Settings.parsedPaths[0].name || path.basename(Settings.parsedPaths[0].basePath);
+        treeView.description = only.basePath;
+        treeView.title = only.name || path.basename(only.basePath);
         return;
       }
     }
@@ -78,7 +89,7 @@ export async function activate(context: vscode.ExtensionContext) {
             void migrateLegacyTags();
           }
           provider.loadPaths();
-          registerPathWatchers(context, provider, Settings.parsedPaths);
+          registerPathWatchers(context, provider, provider.allPaths);
           updateViewTitle();
         }
 
@@ -86,12 +97,12 @@ export async function activate(context: vscode.ExtensionContext) {
       }
     }),
     // Tagged paths outside every root need their own watchers
-    Tags.onDidChange(() => registerPathWatchers(context, provider, Settings.parsedPaths)),
+    Tags.onDidChange(() => registerPathWatchers(context, provider, provider.allPaths)),
     // Paths using ${workspaceFolder} variables resolve differently when workspace folders change
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       log('Workspace folders changed, refreshing view');
       provider.loadPaths();
-      registerPathWatchers(context, provider, Settings.parsedPaths);
+      registerPathWatchers(context, provider, provider.allPaths);
       updateViewTitle();
       provider.refresh();
     }),

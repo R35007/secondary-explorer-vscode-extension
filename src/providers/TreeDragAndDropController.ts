@@ -26,9 +26,11 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
    */
   async handleDrag(source: readonly FSItem[], treeDataTransfer: vscode.DataTransfer, _token: vscode.CancellationToken) {
     try {
-      const draggedItems = Settings.groupByTags
-        ? source.filter((d) => !!d)
-        : source.filter((d) => !!d && !(typeof d === 'object' && (d.isRoot || d.isTag)));
+      const draggedItems = (
+        Settings.groupByTags
+          ? source.filter((d) => !!d)
+          : source.filter((d) => !!d && !(typeof d === 'object' && (d.isRoot || d.isTag)))
+      ).filter((d) => !d.isMessage);
       const isTagOrRoot = draggedItems.every((d) => typeof d === 'object' && (d.isRoot || d.isTag));
 
       if (!Settings.groupByTags && isTagOrRoot && !draggedItems.length) {
@@ -42,7 +44,10 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
         new vscode.DataTransferItem(Settings.groupByTags ? draggedItems : draggedItems.map((d) => d.basePath)),
       );
       // This is to track the files dragged from outside the secondary explorer, so we can handle them in the drop handler. The explorer itself will use the tree-specific format above.
-      const uris = source.map((s) => vscode.Uri.file(s.basePath).toString()).join('\r\n');
+      const uris = source
+        .filter((s) => !s.isMessage && !s.isSmartRoot)
+        .map((s) => vscode.Uri.file(s.basePath).toString())
+        .join('\r\n');
       treeDataTransfer.set('text/uri-list', new vscode.DataTransferItem(uris));
       log(`Dragged items prepared for transfer: ${draggedItems.map((d) => d.basePath).join(', ')}`);
     } catch (err) {
@@ -57,7 +62,7 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
    */
   private async resolveTargetDir(target: FSItem): Promise<string | undefined> {
     try {
-      if (target.isTag) return;
+      if (target.isTag || target.isSmartRoot || target.isMessage) return;
       const stat = await fs.stat(target.basePath);
       const targetDir = stat.isDirectory() ? normalizePath(target.basePath) : normalizePath(path.dirname(target.basePath));
       log(`Resolved target directory: ${target.basePath} → ${targetDir}`);
@@ -162,7 +167,7 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
     // Paths currently shown under the source group (untagged roots for the "no tags" group)
     const affectedPaths =
       sourceTag === NO_TAGS
-        ? Settings.parsedPaths.filter((p) => !Tags.isTagged(p.basePath)).map((p) => p.basePath)
+        ? Settings.allParsedPaths.map((p) => p.smartKey ?? p.basePath).filter((p) => !Tags.isTagged(p))
         : Tags.getPathsForTag(sourceTag, false);
 
     if (affectedPaths.length === 0) return;
@@ -188,10 +193,10 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
     const remove: Array<[string, string]> = [];
 
     for (const item of draggedItems) {
-      if (!item.basePath) continue;
+      if (item.isMessage || !item.tagKey) continue;
       const sourceTag = item.parent?.isTag ? item.parent.tag : undefined;
-      if (targetTag !== NO_TAGS) add.push([targetTag, item.basePath]);
-      if (sourceTag && sourceTag !== NO_TAGS && sourceTag !== targetTag) remove.push([sourceTag, item.basePath]);
+      if (targetTag !== NO_TAGS) add.push([targetTag, item.tagKey]);
+      if (sourceTag && sourceTag !== NO_TAGS && sourceTag !== targetTag) remove.push([sourceTag, item.tagKey]);
     }
 
     await Tags.edit({ add, remove });
@@ -222,7 +227,7 @@ export class TreeDragAndDropController implements vscode.TreeDragAndDropControll
       const draggedPaths = [
         ...new Set(
           draggedItems
-            .filter((d) => (typeof d === 'object' && !(d.isRoot || d.isTag)) || typeof d === 'string')
+            .filter((d) => (typeof d === 'object' && !(d.isRoot || d.isTag || d.isMessage)) || typeof d === 'string')
             .map((d) => (typeof d === 'object' ? d.basePath : d))
             .filter(Boolean),
         ),
