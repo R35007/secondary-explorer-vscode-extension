@@ -12,6 +12,7 @@ import {
   pathKey,
 } from './utils';
 import { interpolate } from './utils/parsing';
+import { isItemDetails, isItemsSortBy, ItemDetails, ItemsSortBy, RootPathSortOrder } from './utils/details';
 import { parseSmart, smartKindLabel } from './smart/parse';
 import { assignSmartKeys } from './smart/smartKey';
 import type { ResolvedSmart, SmartConfig } from './smart/types';
@@ -30,6 +31,8 @@ export type UserPaths = {
   showEmptyDirectories?: boolean;
   viewAsList?: boolean;
   sortOrderPattern?: string[];
+  itemDetails?: ItemDetails | null;
+  itemsSortBy?: ItemsSortBy | null;
   icon?: string;
 };
 
@@ -51,6 +54,8 @@ export type NormalizedPaths = {
   showEmptyDirectories?: boolean;
   viewAsList?: boolean;
   sortOrderPattern?: string[];
+  itemDetails?: ItemDetails;
+  itemsSortBy?: ItemsSortBy;
   icon?: string;
 };
 
@@ -202,10 +207,21 @@ export class Settings {
     return (Settings.getSettings('deleteBehavior') as 'alwaysAsk' | 'recycleBin' | 'permanent') || 'recycleBin';
   }
   static get rootPathSortOrder() {
-    return (Settings.getSettings('rootPathSortOrder') as 'default' | 'filesFirst' | 'foldersFirst') || 'default';
+    return (Settings.getSettings('rootPathSortOrder') as RootPathSortOrder) || 'default';
   }
   static get itemsSortOrderPattern() {
     return (Settings.getSettings('itemsSortOrderPattern') as string[]) || [];
+  }
+  static get itemDetails(): ItemDetails {
+    const value = Settings.getSettings('itemDetails');
+    return isItemDetails(value) ? value : '';
+  }
+  static set itemDetails(value: ItemDetails) {
+    Settings.setSettings('itemDetails', value);
+  }
+  static get itemsSortBy(): ItemsSortBy {
+    const value = Settings.getSettings('itemsSortBy');
+    return isItemsSortBy(value) ? value : 'name';
   }
 
   static get confirmDelete() {
@@ -297,6 +313,8 @@ export class Settings {
           description: typeof p.description === 'string' ? interpolate(p.description, interpolateObject) : undefined,
           tooltip: p.tooltip,
           icon: p.icon ? interpolate(p.icon, interpolateObject) : undefined,
+          itemDetails: parseOverride(p.itemDetails, isItemDetails, 'itemDetails', basePath),
+          itemsSortBy: parseOverride(p.itemsSortBy, isItemsSortBy, 'itemsSortBy', basePath),
           include: getFormattedPatternPaths(([] as string[]).concat(p.include || defaultInclude)),
           exclude: getFormattedPatternPaths(([] as string[]).concat(p.exclude || defaultExclude)),
         };
@@ -310,6 +328,14 @@ export class Settings {
     const filtered = normalized.filter((p) => !!p && p.basePath && path.isAbsolute(p.basePath) && fsx.existsSync(p.basePath) && !p.hidden);
     return filtered;
   }
+}
+
+/** A per-root value that is unset (null) or invalid inherits the global setting. */
+function parseOverride<T>(value: unknown, isValid: (v: unknown) => v is T, key: string, basePath: string): T | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (isValid(value)) return value;
+  logOnce(`Invalid "${key}" value ${JSON.stringify(value)} for "${basePath}"; using the global setting.`);
+  return undefined;
 }
 
 const loggedOnce = new Set<string>();

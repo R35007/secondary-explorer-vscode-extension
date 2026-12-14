@@ -93,6 +93,7 @@ The view title also provides quick access to:
 - group by tags
 - switch between list and tree mode
 - show or hide empty directories
+- show or hide item details (size and modified time)
 - open settings
 
 ### Root icons
@@ -135,6 +136,8 @@ Secondary Explorer uses the `secondaryExplorer.*` settings namespace.
 | `secondaryExplorer.addFoldersOnly`        | When adding a file, stores its parent folder instead.                                          |
 | `secondaryExplorer.rootPathSortOrder`     | Sorts roots with `default`, `filesFirst`, `foldersFirst`, or `mixed`.                          |
 | `secondaryExplorer.itemsSortOrderPattern` | Applies global pattern-based ordering to items.                                                |
+| `secondaryExplorer.itemDetails`           | Template for item details, e.g. `${size} · ${modified}`. Empty shows nothing.                  |
+| `secondaryExplorer.itemsSortBy`           | Default item sort: `name`, `modified` (newest first), `size` (largest first), or `type`.       |
 
 ### Path object properties
 
@@ -153,6 +156,8 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 | `showEmptyDirectories` | Per-root override for empty-directory visibility |
 | `viewAsList`           | Per-root override for list mode                  |
 | `sortOrderPattern`     | Per-root custom item order                       |
+| `itemDetails`          | Per-root override for item details               |
+| `itemsSortBy`          | Per-root override for how items are sorted       |
 | `smart`                | Query that makes the root a smart folder         |
 | `id`                   | Stable id of a smart folder (used for its tags)  |
 
@@ -199,6 +204,12 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
       "sortOrderPattern": ["*.svg", "*.png", "*.jpg"],
     },
     {
+      "basePath": "${userHome}/Downloads",
+      "name": "Downloads",
+      "itemDetails": "${size} · ${modified}",
+      "itemsSortBy": "modified",
+    },
+    {
       "basePath": "${userHome}/notes",
       "name": "Personal Notes",
       "tooltip": "Quick access outside the workspace",
@@ -225,6 +236,55 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 - By default, exclude rules cover `node_modules`, `dist`, `build`, and `out`.
 - `include` applies to file patterns.
 - If a file matches `include` but also matches `exclude`, it stays excluded.
+
+### Item details and sorting
+
+`itemDetails` is a template for the details shown after each file and folder name. A root's own value wins over the
+`secondaryExplorer.itemDetails` setting, which wins over the default (an empty string, which shows nothing). `null`
+inherits from the next level, and `""` shows nothing for that root.
+
+| Variable             | Example                 | Result                                                                     |
+| -------------------- | ----------------------- | -------------------------------------------------------------------------- |
+| `${size}`            | `12.4 KB`               | File size. Empty for folders.                                              |
+| `${bytes}`           | `12,698`                | Exact file size in bytes. Empty for folders.                               |
+| `${modified}`        | `2h ago`                | Relative modified time.                                                    |
+| `${modifiedDate}`    | `Jan 15, 2025`          | Modified date.                                                             |
+| `${modifiedTime}`    | `2:30 PM`               | Modified time of day.                                                      |
+| `${modifiedDateTime}`| `Jan 15, 2025, 2:30 PM` | Modified date and time.                                                    |
+| `${created}`         | `3d ago`                | Relative creation time.                                                    |
+| `${createdDate}`     | `Jan 12, 2025`          | Creation date.                                                             |
+| `${createdTime}`     | `9:05 AM`               | Creation time of day.                                                      |
+| `${createdDateTime}` | `Jan 12, 2025, 9:05 AM` | Creation date and time.                                                    |
+| `${type}`            | `file`                  | `file` or `folder`.                                                        |
+| `${ext}`             | `ts`                    | File extension without the dot, in lower case. Empty for folders and files without one. |
+
+Dates and times use your VS Code display language and your local time zone. On file systems that do not record a
+creation time, `${created}` falls back to the oldest known timestamp of the item.
+
+| Template                          | Result for a file             |
+| --------------------------------- | ----------------------------- |
+| `${size} · ${modified}`           | `12.4 KB · 2h ago`            |
+| `${modified} - ${size}`           | `2h ago - 12.4 KB`            |
+| `${size}`                         | `12.4 KB`                     |
+| `Updated ${modified}`             | `Updated 2h ago`              |
+| `${ext} · ${size} · ${modifiedDate}` | `ts · 12.4 KB · Jan 15, 2025` |
+| `created ${created}, modified ${modified}` | `created 3d ago, modified 2h ago` |
+
+- Arrange the variables in any order and add any text around them. Unknown variables are kept as typed.
+- When a variable has no value (for example `${size}` on a folder), it is left out and separators left at the start or end are trimmed, so `${size} - ${modified}` shows only `2h ago` for a folder. If every variable is empty, nothing is shown.
+- A root always shows its configured `description`; `itemDetails` only affects the items inside it.
+- The tooltip of an item also lists its modified and created dates and its size.
+- The **Show Item Details** and **Hide Item Details** commands in the view title menu set the
+  `secondaryExplorer.itemDetails` setting to `${size} · ${modified}` or to an empty string. A root with
+  its own `itemDetails` is not affected.
+- Relative times (`${modified}`, `${created}`) are refreshed when the view becomes visible again or the window regains focus.
+
+`itemsSortBy` controls item order: `name` (default), `modified` (newest first), `size` (largest
+first), or `type` (by extension, then name). Ties and missing values fall back to the name.
+
+- With `name`, folders are listed first. With the other sorts, folders and files are grouped by
+  `secondaryExplorer.rootPathSortOrder`.
+- A matching `sortOrderPattern` keeps its group in front, and `itemsSortBy` orders the items inside each group.
 
 ### Smart folders
 

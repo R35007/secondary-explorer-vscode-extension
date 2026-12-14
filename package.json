@@ -296,6 +296,18 @@
         "icon": "$(eye-closed)"
       },
       {
+        "command": "secondary-explorer.showItemDetails",
+        "category": "Secondary Explorer",
+        "title": "Show Size and Modified",
+        "icon": "$(info)"
+      },
+      {
+        "command": "secondary-explorer.hideItemDetails",
+        "category": "Secondary Explorer",
+        "title": "✔ Show Size and Modified",
+        "icon": "$(note)"
+      },
+      {
         "command": "secondary-explorer.openSettings",
         "category": "Secondary Explorer",
         "title": "Settings",
@@ -461,6 +473,44 @@
                     ],
                     "default": null,
                     "description": "Optional pattern to control sorting order of items in this group. Can be set to null to use global `#secondaryExplorer.itemsSortOrderPattern#` sorting order."
+                  },
+                  "itemDetails": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null,
+                    "examples": [
+                      "${size} · ${modified}",
+                      "${modified} - ${size}",
+                      "${size}",
+                      "${modified}",
+                      "${ext} · ${size} · ${modifiedDate}",
+                      ""
+                    ],
+                    "description": "Template for the details shown next to the items of this group. Variables: `${size}`, `${bytes}`, `${modified}`, `${modifiedDate}`, `${modifiedTime}`, `${modifiedDateTime}`, `${created}`, `${createdDate}`, `${createdTime}`, `${createdDateTime}`, `${type}` and `${ext}`. Add any text around them, e.g. `${size} - ${modified}`. Variables without a value (e.g. the size of a folder) are left out. Use an empty string to show nothing. Can be set to null to use global `#secondaryExplorer.itemDetails#` setting."
+                  },
+                  "itemsSortBy": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "name",
+                      "modified",
+                      "size",
+                      "type",
+                      null
+                    ],
+                    "enumDescriptions": [
+                      "Alphabetical.",
+                      "Newest first.",
+                      "Largest first. Folders have no size and are ordered by name.",
+                      "Grouped by file extension, then by name.",
+                      "Use the global `#secondaryExplorer.itemsSortBy#` setting."
+                    ],
+                    "default": null,
+                    "description": "How to order the items of this group. Applied after `sortOrderPattern`. Can be set to null to use global `#secondaryExplorer.itemsSortBy#` setting."
                   },
                   "viewAsList": {
                     "type": [
@@ -1135,6 +1185,38 @@
             ]
           ],
           "description": "Controls the sorting order of items in the explorer."
+        },
+        "secondaryExplorer.itemDetails": {
+          "order": 11,
+          "type": "string",
+          "default": "",
+          "examples": [
+            "${size} · ${modified}",
+            "${modified} - ${size}",
+            "${size}",
+            "${modified}",
+            "${ext} · ${size} · ${modifiedDate}",
+            ""
+          ],
+          "description": "Template for the details shown next to items (a root's own description is always kept). Variables: `${size}`, `${bytes}`, `${modified}`, `${modifiedDate}`, `${modifiedTime}`, `${modifiedDateTime}`, `${created}`, `${createdDate}`, `${createdTime}`, `${createdDateTime}`, `${type}` and `${ext}`. Add any text around them, e.g. `${size} - ${modified}`. Variables without a value (e.g. the size of a folder) are left out. Leave empty to show nothing. A root's own `itemDetails` takes precedence over this setting."
+        },
+        "secondaryExplorer.itemsSortBy": {
+          "order": 12,
+          "type": "string",
+          "enum": [
+            "name",
+            "modified",
+            "size",
+            "type"
+          ],
+          "enumDescriptions": [
+            "Alphabetical.",
+            "Newest first.",
+            "Largest first. Folders have no size and are ordered by name.",
+            "Grouped by file extension, then by name."
+          ],
+          "default": "name",
+          "markdownDescription": "How to order items. Applied after `#secondaryExplorer.itemsSortOrderPattern#`. For `modified`, `size` and `type`, folders and files are grouped according to `#secondaryExplorer.rootPathSortOrder#`. A root's own `itemsSortBy` takes precedence over this setting."
         }
       }
     },
@@ -1315,6 +1397,14 @@
         {
           "command": "secondary-explorer.hideEmptyDirectories",
           "when": "config.secondaryExplorer.showEmptyDirectories"
+        },
+        {
+          "command": "secondary-explorer.showItemDetails",
+          "when": "!config.secondaryExplorer.itemDetails"
+        },
+        {
+          "command": "secondary-explorer.hideItemDetails",
+          "when": "config.secondaryExplorer.itemDetails"
         }
       ],
       "explorer/context": [
@@ -1399,9 +1489,19 @@
           "group": "secondaryExplorer@7"
         },
         {
+          "command": "secondary-explorer.showItemDetails",
+          "when": "view == secondaryExplorerView && !config.secondaryExplorer.itemDetails",
+          "group": "secondaryExplorer@8"
+        },
+        {
+          "command": "secondary-explorer.hideItemDetails",
+          "when": "view == secondaryExplorerView && config.secondaryExplorer.itemDetails",
+          "group": "secondaryExplorer@9"
+        },
+        {
           "command": "secondary-explorer.openSettings",
           "when": "view == secondaryExplorerView",
-          "group": "secondaryExplorer@8"
+          "group": "secondaryExplorer@10"
         }
       ],
       "view/item/context": [
@@ -1627,7 +1727,8 @@
     "package": "webpack --mode production --devtool hidden-source-map",
     "watch-tests": "tsc -p . -w --outDir out",
     "pretest": "npm run compile && npm run lint",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "test:unit": "tsc -p . --outDir out && node --test \"out/test/**/*.test.js\""
   },
   "devDependencies": {
     "@twemoji/svg": "15.0.0",

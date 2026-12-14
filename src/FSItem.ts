@@ -1,3 +1,4 @@
+import type { Stats } from 'fs';
 import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -8,9 +9,12 @@ import { relativeTo } from './smart/pathUtil';
 import type { ResolvedSmart } from './smart/types';
 import { Tags } from './Tags';
 import { getFormattedPatternPaths, getSeparators, log, normalizePath, pathKey } from './utils';
+import { describeItem, formatSize, ItemDetails, ItemsSortBy, resolveCreatedMs } from './utils/details';
 import { getEmojiAssetUri } from './utils/emoji';
 
 export type SmartMessageLevel = 'info' | 'warning' | 'error';
+
+export type ItemStats = Pick<Stats, 'size' | 'mtimeMs' | 'isFile' | 'isDirectory'> & Partial<Pick<Stats, 'birthtimeMs' | 'ctimeMs'>>;
 
 export type FSItemProps = {
   tag?: string;
@@ -27,8 +31,20 @@ export type FSItemProps = {
   viewAsList?: boolean;
   rootIndex?: number;
   sortOrderPattern?: string[];
+  itemDetails?: ItemDetails;
+  itemsSortBy?: ItemsSortBy;
   icon?: string;
+  /** Stats the caller already has; saves the constructor a file system call. Never inherited by children. */
+  stats?: ItemStats;
 };
+
+function safeStatSync(fsPath: string): Stats | undefined {
+  try {
+    return fsx.statSync(fsPath);
+  } catch {
+    return undefined;
+  }
+}
 
 export class FSItem extends vscode.TreeItem {
   basePath: string;
@@ -40,6 +56,12 @@ export class FSItem extends vscode.TreeItem {
   include?: string[];
   exclude?: string[];
   sortOrderPattern?: string[];
+  itemDetails?: ItemDetails;
+  itemsSortBy?: ItemsSortBy;
+  /** Only these numbers are kept from the file stats to limit memory use. */
+  size?: number;
+  mtimeMs?: number;
+  createdMs?: number;
   showEmptyDirectories?: boolean;
   viewAsList?: boolean;
   parent?: FSItem;
@@ -75,7 +97,10 @@ export class FSItem extends vscode.TreeItem {
       include,
       exclude,
       sortOrderPattern,
+      itemDetails,
+      itemsSortBy,
       icon,
+      stats,
     }: FSItemProps,
     parent?: FSItem,
   ) {
@@ -140,7 +165,9 @@ export class FSItem extends vscode.TreeItem {
 
     const normalizedBasePath = normalizePath(basePath);
     const itemLabel = name || path.basename(normalizedBasePath);
-    const isFile = fsx.statSync(normalizedBasePath).isFile();
+    const itemStats = stats ?? safeStatSync(normalizedBasePath);
+    // An unreadable path (e.g. a broken symlink) is shown as a plain file without details
+    const isFile = itemStats ? itemStats.isFile() : true;
     const collapsibleState = isFile ? vscode.TreeItemCollapsibleState.None : vscode.TreeItemCollapsibleState.Collapsed;
 
     super(itemLabel, collapsibleState);
@@ -184,7 +211,11 @@ export class FSItem extends vscode.TreeItem {
     this.showEmptyDirectories = showEmptyDirectories;
     this.viewAsList = viewAsList;
     this.sortOrderPattern = sortOrderPattern;
-
+    this.itemDetails = itemDetails;
+    this.itemsSortBy = itemsSortBy;
+    this.size = itemStats?.size;
+    this.mtimeMs = itemStats?.mtimeMs;
+    this.createdMs = itemStats ? resolveCreatedMs(itemStats) : undefined;
     if (isFile) {
       this.command = {
         command: 'secondary-explorer.openFile',
@@ -192,6 +223,30 @@ export class FSItem extends vscode.TreeItem {
         arguments: [this],
       };
       this.resourceUri = vscode.Uri.file(normalizedBasePath);
+    }
+  }
+
+  /**
+   * Shows the `itemDetails` template as the description of child rows, which keep any description they already have
+   * (e.g. a smart result's relative folder) and append the details to it. Root rows are never changed.
+   */
+  applyDetails(template: ItemDetails, now: number, locale: string) {
+    if (this.isTag || this.isMessage || this.isRoot || !template) return;
+
+    const details = describeItem(
+      template,
+      { isDirectory: this.type === 'folder', name: String(this.label), size: this.size, mtimeMs: this.mtimeMs, createdMs: this.createdMs },
+      now,
+      locale,
+    );
+    if (!details) return;
+    this.description = typeof this.description === 'string' && this.description ? `${this.description} · ${details}` : details;
+
+    if (typeof this.tooltip === 'string' && this.mtimeMs !== undefined) {
+      const lines = [this.tooltip, `Modified: ${new Date(this.mtimeMs).toLocaleString()}`];
+      if (this.createdMs !== undefined) lines.push(`Created: ${new Date(this.createdMs).toLocaleString()}`);
+      if (this.type === 'file' && this.size !== undefined) lines.push(`Size: ${formatSize(this.size)} (${this.size.toLocaleString()} bytes)`);
+      this.tooltip = lines.join('\n');
     }
   }
 

@@ -59,6 +59,36 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 - Changed: Merge-conflict files are listed by `gitConflicts` only, not by `gitUnStagedChanges`.
 
+### Details Mode
+
+- Added: `itemDetails` is a template that sets the text shown next to each item, for example `${size} · ${modified}` renders `12.4 KB · 2h ago`. Arrange the variables in any order and add your own text around them. Variables: `${size}` (`12.4 KB`), `${bytes}` (`12,698`), `${modified}` (`2h ago`), `${modifiedDate}` (`Jan 15, 2025`), `${modifiedTime}` (`2:30 PM`), `${modifiedDateTime}`, `${created}` (`3d ago`), `${createdDate}`, `${createdTime}`, `${createdDateTime}`, `${type}` (`file` or `folder`) and `${ext}` (`ts`). A variable without a value, such as the size of a folder, is left out. See the README for details. A root always keeps its own `description`. Set it per root in `secondaryExplorer.paths` or globally with `secondaryExplorer.itemDetails` (default empty, which shows nothing). A root's value wins over the global one.
+- Added: `itemsSortBy` (`name`, `modified`, `size`, `type`) sorts items, per root or globally with `secondaryExplorer.itemsSortBy`. `modified` lists the newest first and `size` the largest first. A matching `sortOrderPattern` keeps its group in front, and `itemsSortBy` orders the items inside each group.
+- Added: **Show Item Details** and **Hide Item Details** commands in the view `...` menu. They set `secondaryExplorer.itemDetails` to `${size} · ${modified}` or to an empty string.
+- Improved: Relative times refresh when the view becomes visible or the window regains focus.
+- Improved: Items are no longer `stat`-ed twice while the tree is built.
+- Fixed: A root's `sortOrderPattern` is now applied when `secondaryExplorer.itemsSortOrderPattern` is empty, and a `null` pattern no longer breaks sorting.
+
+```jsonc
+{
+  "secondaryExplorer.paths": [
+    // Newest downloads first, with size and age
+    { "basePath": "${userHome}/Downloads", "name": "Downloads", "itemDetails": "${size} · ${modified}", "itemsSortBy": "modified" },
+    // Biggest build outputs first, size only
+    { "basePath": "${workspaceFolder}/dist", "name": "Build Output", "itemDetails": "${size}", "itemsSortBy": "size" },
+    // Pin *.log first, then newest first inside each group, with custom text
+    { "basePath": "${workspaceFolder}/logs", "name": "Logs", "itemDetails": "updated ${modified}", "itemsSortBy": "modified", "sortOrderPattern": ["*.log"] },
+    // Age first, then size
+    { "basePath": "${userHome}/Pictures", "name": "Pictures", "itemDetails": "${modified} - ${size}" },
+    // Absolute dates and the file type
+    { "basePath": "${userHome}/Documents", "name": "Documents", "itemDetails": "${ext} · ${size} · created ${createdDate}", "itemsSortBy": "type" },
+    // null uses the global settings below
+    { "basePath": "${userHome}/notes", "name": "Notes", "itemDetails": null, "itemsSortBy": null },
+  ],
+  "secondaryExplorer.itemDetails": "",
+  "secondaryExplorer.itemsSortBy": "name",
+}
+```
+
 ## [18.0.0] - 2026-12-13
 
 - Added: `Change icon` for visible root files and folders. Choose a product icon, search and select an emoji, browse for a local SVG, or restore the default icon. Icons can also be set with the `icon` property in `secondaryExplorer.paths`.

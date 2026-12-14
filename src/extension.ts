@@ -80,7 +80,9 @@ export async function activate(context: vscode.ExtensionContext) {
         e.affectsConfiguration('secondaryExplorer.showUntaggedAtRoot') ||
         e.affectsConfiguration('secondaryExplorer.addFoldersOnly') ||
         e.affectsConfiguration('secondaryExplorer.rootPathSortOrder') ||
-        e.affectsConfiguration('secondaryExplorer.itemsSortOrderPattern')
+        e.affectsConfiguration('secondaryExplorer.itemsSortOrderPattern') ||
+        e.affectsConfiguration('secondaryExplorer.itemDetails') ||
+        e.affectsConfiguration('secondaryExplorer.itemsSortBy')
       ) {
         log('Configuration changed, refreshing view');
 
@@ -109,6 +111,15 @@ export async function activate(context: vscode.ExtensionContext) {
   );
 
   context.subscriptions.push(treeView.onDidChangeSelection((e) => setContext('secondaryExplorer.hasSelection', e.selection.length > 0)));
+
+  // Relative times ("2h ago") only change when the tree re-renders, so refresh when the user comes back to it
+  const refreshRelativeTimes = () => {
+    if (treeView.visible && provider.showsRelativeTime) provider.refresh();
+  };
+  context.subscriptions.push(
+    treeView.onDidChangeVisibility((e) => e.visible && refreshRelativeTimes()),
+    vscode.window.onDidChangeWindowState((state) => state.focused && refreshRelativeTimes()),
+  );
 
   await setContext('secondaryExplorer.isActivated', true);
   log('Secondary Explorer extension activated successfully');

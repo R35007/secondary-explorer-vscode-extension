@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { FSItem } from '../FSItem';
 import { Settings } from '../Settings';
 import { getSelectedItems, log } from '../utils';
+import { DEFAULT_ITEM_DETAILS } from '../utils/details';
 
 export function getToggleCommands(treeView: vscode.TreeView<FSItem>) {
   const toggleViewMode = async (item?: FSItem) => {
@@ -54,6 +55,8 @@ export function getToggleCommands(treeView: vscode.TreeView<FSItem>) {
     viewAsTree: () => (Settings.viewAsList = false),
     showEmptyDirectories: () => (Settings.showEmptyDirectories = true),
     hideEmptyDirectories: () => (Settings.showEmptyDirectories = false),
+    showItemDetails: () => (Settings.itemDetails = DEFAULT_ITEM_DETAILS),
+    hideItemDetails: () => (Settings.itemDetails = ''),
     groupByTags: () => (Settings.groupByTags = true),
     groupByNone: () => (Settings.groupByTags = false),
     toggleViewMode,

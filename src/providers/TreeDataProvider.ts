@@ -12,6 +12,7 @@ import { isSmartKey } from '../smart/smartKey';
 import type { SmartService } from '../smart/SmartService';
 import { Tags } from '../Tags';
 import { log, normalizePath, pathKey, safePromise, setContext } from '../utils';
+import { compareEntries, ItemDetails, ItemsSortBy, resolveGrouping, SortEntry, usesRelativeTime } from '../utils/details';
 export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   /** Physical roots only; they always have a real folder (or file) behind them. */
   public explorerPaths: NormalizedPaths[] = [];
@@ -79,6 +80,12 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     this.#onDidChangeTreeData.fire(element);
   }
 
+  /** True when any root shows relative times, which go stale while the tree is not re-rendered. */
+  get showsRelativeTime() {
+    const templates = [Settings.itemDetails, ...this.allPaths.map((p) => p.itemDetails)];
+    return templates.some((template) => usesRelativeTime(template));
+  }
+
   findItemByUri(uri: vscode.Uri): FSItem | undefined {
     return FSItem.getItem(normalizePath(uri.fsPath));
   }
@@ -91,34 +98,43 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     return element;
   }
 
-  private getSortedItemsByPattern(items: FSItem[], sortOrderPattern: string[] = Settings.itemsSortOrderPattern) {
-    const hasPatterns = Array.isArray(Settings.itemsSortOrderPattern) && Settings.itemsSortOrderPattern.length > 0;
+  private getSortedItemsByPattern(items: FSItem[], sortOrderPattern?: string[] | null, sortBy: ItemsSortBy = Settings.itemsSortBy) {
+    // A root's own pattern (even an empty one) wins; null or undefined inherits the global pattern
+    const patterns = (sortOrderPattern ?? Settings.itemsSortOrderPattern).map((p) => p.toLocaleLowerCase());
+    const grouping = resolveGrouping(sortBy, Settings.rootPathSortOrder);
 
     const rank = (label: string) => {
       const lower = label.toLocaleLowerCase();
-      const idx = sortOrderPattern!.findIndex((p) => micromatch.isMatch(lower, p.toLocaleLowerCase()));
-      return idx === -1 ? sortOrderPattern!.length : idx;
+      const idx = patterns.findIndex((p) => micromatch.isMatch(lower, p));
+      return idx === -1 ? patterns.length : idx;
     };
 
-    return items.sort((a, b) => {
-      const aIsDir = a.type === 'folder';
-      const bIsDir = b.type === 'folder';
+    const decorated = items.map((item) => ({
+      item,
+      entry: {
+        label: String(item.label),
+        isDirectory: item.type === 'folder',
+        size: item.size,
+        mtimeMs: item.mtimeMs,
+        path: item.basePath,
+        rank: patterns.length ? rank(String(item.label)) : 0,
+      } satisfies SortEntry,
+    }));
+    decorated.sort((a, b) => compareEntries(a.entry, b.entry, { sortBy, grouping }));
 
-      // Folders always before files
-      if (aIsDir !== bIsDir) return aIsDir ? -1 : 1;
+    // Sort in place; callers rely on the array they passed being reordered
+    items.splice(0, items.length, ...decorated.map((d) => d.item));
+    return items;
+  }
 
-      if (hasPatterns) {
-        // Pattern rank comparison
-        const ar = rank(String(a.label));
-        const br = rank(String(b.label));
-        if (ar !== br) return ar - br;
-      }
-
-      // Fallback alphabetical
-      const an = String(a.label).toLocaleLowerCase();
-      const bn = String(b.label).toLocaleLowerCase();
-      return an < bn ? -1 : an > bn ? 1 : 0;
-    });
+  /** Applies the effective `itemDetails` of each row: `fallback` (a root's own value), else the global setting. */
+  private applyDetails(items: FSItem[], now = Date.now(), fallback?: ItemDetails) {
+    const locale = vscode.env.language;
+    for (const item of items) {
+      if (item.isSmartRoot) continue;
+      item.applyDetails(item.itemDetails ?? fallback ?? Settings.itemDetails, now, locale);
+    }
+    return items;
   }
 
   private getRootSortedItems = (items: FSItem[]) => {
@@ -141,6 +157,9 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     const stat = await fs.stat(element.basePath);
     if (stat.isFile()) return [];
 
+    const sortBy = element.itemsSortBy ?? Settings.itemsSortBy;
+    const now = Date.now();
+
     // If list view, ignore hierarchy and show all matching files
     if (element.viewAsList ?? Settings.viewAsList) {
       const matchedFiles = await fg.glob(element.include ?? ['**/*'], {
@@ -149,21 +168,23 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
         onlyFiles: true,
         dot: true,
         absolute: true,
+        stats: true,
       });
       const items = matchedFiles.map(
         (child) =>
           new FSItem(
             {
               ...element,
-              basePath: child,
-              name: path.basename(child),
+              basePath: child.path,
+              name: path.basename(child.path),
               isRoot: false,
               rootIndex: -1,
+              stats: child.stats,
             },
             element,
           ),
       );
-      return this.getSortedItemsByPattern(items, element.sortOrderPattern);
+      return this.applyDetails(this.getSortedItemsByPattern(items, element.sortOrderPattern, sortBy), now);
     }
 
     // immediate children (files + dirs)
@@ -212,13 +233,14 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
             name: path.basename(child),
             isRoot: false,
             rootIndex: -1,
+            stats,
           },
           element,
         ),
       );
     }
 
-    return this.applyFileNesting(this.getSortedItemsByPattern(items, element.sortOrderPattern));
+    return this.applyFileNesting(this.applyDetails(this.getSortedItemsByPattern(items, element.sortOrderPattern, sortBy), now));
   }
 
   private applyFileNesting(items: FSItem[]): FSItem[] {
@@ -307,6 +329,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     const items = asList
       ? outcome.results.map((result) => FSItem.createSmartChild(result, element))
       : this.buildSmartTree(outcome.results, element, root);
+    if (asList) this.applyDetails(items, Date.now(), root.itemDetails);
     if (!outcome.results.length) items.push(message('No matching files', 'info'));
     outcome.notes.forEach((note) => items.push(message(note, 'warning')));
     if (outcome.truncated) items.push(message(`Showing the first ${outcome.results.length} results`, 'info'));
@@ -361,8 +384,11 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       folder.nestedChildren!.push(file);
     }
 
+    const sortBy = root.itemsSortBy ?? Settings.itemsSortBy;
+    const now = Date.now();
     const sort = (items: FSItem[]) => {
-      this.getSortedItemsByPattern(items, root.sortOrderPattern);
+      this.getSortedItemsByPattern(items, root.sortOrderPattern, sortBy);
+      this.applyDetails(items, now, root.itemDetails);
       items.forEach((item) => item.nestedChildren && sort(item.nestedChildren));
     };
     sort(top);
@@ -379,7 +405,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     const pathObj = this.explorerPaths[0];
     const stat = await fs.stat(pathObj.basePath);
 
-    return stat.isFile() ? [new FSItem({ ...pathObj, isRoot: true })] : await this.getChildrenItems(new FSItem(pathObj));
+    return stat.isFile() ? this.applyDetails([new FSItem({ ...pathObj, isRoot: true })]) : await this.getChildrenItems(new FSItem(pathObj));
   }
 
   private async renderMultipleRoot(explorerPaths = this.allPaths, parent?: FSItem) {
@@ -393,6 +419,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       if (error) continue;
       items.push(new FSItem({ ...pathObj, isRoot: true }, parent));
     }
+    this.applyDetails(items);
     return Settings.rootPathSortOrder === 'default' ? items : this.getRootSortedItems(items);
   }
 
@@ -427,6 +454,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       if (error) continue;
       items.push(root ? new FSItem({ ...root, isRoot: true }, parent) : FSItem.createForPath(fsPath, parent));
     }
+    this.applyDetails(items);
     return Settings.rootPathSortOrder === 'default' ? items : this.getRootSortedItems(items);
   }
 
