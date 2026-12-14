@@ -6,6 +6,10 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [19.0.0]
 
+### Auto-reveal
+
+- Added: `secondaryExplorer.autoReveal` (`true`, `false` or `"focusNoScroll"`, default `false`) selects the active editor's file in the view while it is visible, without taking focus. Files outside every root and tagged path are ignored.
+
 ### Undo / Redo
 
 - Added: Undo is now a history stack (default depth 20, `secondaryExplorer.undoHistoryDepth`) instead of a single action, with redo on `Ctrl+Shift+Z` / `Ctrl+Y`.

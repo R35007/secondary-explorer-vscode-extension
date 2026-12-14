@@ -1181,6 +1181,25 @@
           "default": false,
           "description": "When enabled, adding a file to the Secondary Explorer will add its parent folder instead."
         },
+        "secondaryExplorer.autoReveal": {
+          "order": 8,
+          "type": [
+            "boolean",
+            "string"
+          ],
+          "enum": [
+            true,
+            false,
+            "focusNoScroll"
+          ],
+          "enumDescriptions": [
+            "Select and reveal the active editor's file in the Secondary Explorer.",
+            "Do not reveal the active editor's file.",
+            "Select the active editor's file without moving keyboard focus. VS Code's tree API cannot suppress scrolling, so this currently behaves like `true`."
+          ],
+          "default": false,
+          "description": "Controls whether the Secondary Explorer selects the file of the active editor, like `explorer.autoReveal`. Only files inside a configured root or tagged path are revealed, and only while the view is visible."
+        },
         "secondaryExplorer.rootPathSortOrder": {
           "order": 9,
           "type": "string",

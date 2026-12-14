@@ -14,7 +14,7 @@ import { GitService } from './smart/GitService';
 import { SmartService } from './smart/SmartService';
 import { Tags } from './Tags';
 import { hasLegacyPathTags, migrateLegacyTags } from './migrations/migrateLegacyTags';
-import { log, setContext } from './utils';
+import { log, safePromise, setContext } from './utils';
 
 export async function activate(context: vscode.ExtensionContext) {
   log('Activating Secondary Explorer extension…');
@@ -126,6 +126,20 @@ export async function activate(context: vscode.ExtensionContext) {
   );
 
   context.subscriptions.push(treeView.onDidChangeSelection((e) => setContext('secondaryExplorer.hasSelection', e.selection.length > 0)));
+
+  const autoRevealActiveEditor = async (editor: vscode.TextEditor | undefined = vscode.window.activeTextEditor) => {
+    if (!Settings.autoReveal || !treeView.visible || editor?.document.uri.scheme !== 'file') return;
+    const item = provider.findItemByUri(editor.document.uri);
+    // Keep a multi-selection (or the row the user just clicked) untouched
+    if (!item || treeView.selection.some((selected) => selected.basePath === item.basePath)) return;
+    const [, error] = await safePromise(Promise.resolve(treeView.reveal(item, { select: true, focus: false })));
+    if (error) log(`Auto-reveal failed: ${error.message}`);
+  };
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveTextEditor((editor) => void autoRevealActiveEditor(editor)),
+    treeView.onDidChangeVisibility((e) => e.visible && void autoRevealActiveEditor()),
+    vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('secondaryExplorer.autoReveal') && void autoRevealActiveEditor()),
+  );
 
   // Relative times ("2h ago") only change when the tree re-renders, so refresh when the user comes back to it
   const refreshRelativeTimes = () => {

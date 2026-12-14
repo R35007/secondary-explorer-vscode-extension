@@ -207,6 +207,10 @@ export class Settings {
   static get deleteBehavior() {
     return (Settings.getSettings('deleteBehavior') as 'alwaysAsk' | 'recycleBin' | 'permanent') || 'recycleBin';
   }
+  static get autoReveal(): boolean | 'focusNoScroll' {
+    const value = Settings.getSettings('autoReveal');
+    return value === true || value === 'focusNoScroll' ? value : false;
+  }
   static get rootPathSortOrder() {
     return (Settings.getSettings('rootPathSortOrder') as RootPathSortOrder) || 'default';
   }
