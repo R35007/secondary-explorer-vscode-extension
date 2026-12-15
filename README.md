@@ -13,6 +13,7 @@ Secondary Explorer adds a dedicated file browser to VS Code for folders and file
 - 📁 **Secondary Explorer View**: Manage folders and files in a dedicated sidebar outside the default Explorer.
 - 🏷️ **Tagging, Grouping, and Custom Display**: Organize roots with tags, custom names, descriptions, tooltips, and icons.
 - 🔮 **Smart Folders**: Roots defined by a query: recently modified or opened files, Git changes, files containing text, or large files.
+- 💾 **Saved Workspaces**: Save paths, tags and view settings under a name and switch between them from a view below the explorer.
 - 🔀 **Flexible Views and Filtering**: Switch between tree and list modes, apply include and exclude patterns, and control empty-directory visibility.
 - 🗄️ **File and Folder Operations**: Create, open, rename, delete, cut, copy, paste, drag and drop, and undo supported actions.
 - 🗂️ **Workspace and Path Utilities**: Copy absolute or relative paths, reveal items, add folders to the workspace, and move or copy content to the workspace root.
@@ -333,6 +334,65 @@ first), or `type` (by extension, then name). Ties and missing values fall back t
 - With `name`, folders are listed first. With the other sorts, folders and files are grouped by
   `secondaryExplorer.rootPathSortOrder`.
 - A matching `sortOrderPattern` keeps its group in front, and `itemsSortBy` orders the items inside each group.
+
+### Saved workspaces
+
+The **Saved Workspaces** view below the explorer stores named snapshots of your setup so you can switch between them.
+
+- Click `+` in the view title to save the current `secondaryExplorer.paths`, `secondaryExplorer.tags` and the view settings (grouping, list mode, empty folders, sorting and item details) as a new workspace under a unique name. Use the save icon or **Save** command in the active entry's context menu when it has changes to overwrite that saved workspace.
+- Click a saved workspace to load it. The explorer reloads its paths, tags and view settings immediately. A check icon marks the active workspace; its tooltip reports unsaved changes.
+- If the current state is not saved yet, loading asks whether to save it first or discard it. Loading replaces the current tags with the saved ones.
+- Use the right-click context menu to rename or delete a workspace. Deleting
+  does not ask for confirmation or delete a workspace file from disk. Entries
+  inside watched folders cannot be removed from the list, even if the same file
+  is also watched directly. Deleting a directly watched file outside those
+  folders removes its watch path and saved entry.
+  Use the pencil icon (**Edit Workspace File**) in the view title to edit
+  `workspaces.json` directly.
+  The file lives in the extension's global storage folder
+  (`SecondaryExplorer/workspaces.json`), is local to this machine, and is never
+  written to `settings.json`.
+- **Open in Current Window** is available in every saved entry's
+  context menu. Use the inline external-link icon to open the workspace in a
+  new window. Imported entries open their original
+  `.code-workspace` file. Custom entries open their saved local folders in the
+  VS Code Explorer (multiple folders form an untitled workspace; a single folder
+  opens directly). File entries are ignored, including their parent folders.
+  Smart folders require Secondary Explorer.
+- Custom workspaces open available local folders immediately, without confirmation.
+  File paths, missing, inaccessible or unresolved paths, smart folders and paths using
+  `${workspaceFolder}` (including named, indexed, name and basename variants) are
+  skipped and logged to the SecondaryExplorer output channel. `${userHome}` paths
+  remain supported. The saved workspace is not changed. If no local folders remain,
+  a warning is shown and no window is opened.
+- Values are written where other Secondary Explorer settings go: the workspace if it already defines the setting, otherwise the User or Workspace choice you make once per session.
+
+#### Importing workspaces
+
+- **Import Workspace Files…** (cloud-download icon in the view title) opens the system file dialog so you can pick one or more `.code-workspace` files. Folder paths are resolved against the file's location, and comments and trailing commas are accepted. Importing a file again updates its paths and keeps the name, tags and settings you changed.
+- **Import Workspace Files & Folders** (`...` menu of the Secondary Explorer view) picks a saved workspace and adds its folders to `secondaryExplorer.paths`. Folders already shown and folders that no longer exist are skipped, and tags and view settings stay as they are.
+- **Watch Workspace Files or Folders…** (folder icon in the view title) adds
+  folders or individual `.code-workspace` files to the machine setting
+  `secondaryExplorer.workspaceFolderPaths`. Folders are scanned recursively and
+  watched even when empty. Workspace files are added on startup and updated when
+  created or changed; other files are ignored. Deleting a file keeps its saved
+  workspace. Paths support `~` and `${userHome}`. The deprecated singular
+  `secondaryExplorer.workspaceFolderPath` remains in effect until the new list
+  is explicitly set, including to an empty list.
+
+  For example, with the following setting, workspaces under `~/workspaces` cannot
+  be removed from the list, including `project.code-workspace`. The separately
+  watched `other.code-workspace` can be removed without deleting its file.
+
+  ```json
+  {
+    "secondaryExplorer.workspaceFolderPaths": [
+      "~/workspaces",
+      "~/workspaces/project.code-workspace",
+      "~/other/other.code-workspace"
+    ]
+  }
+  ```
 
 ### Smart folders
 

@@ -8,6 +8,7 @@ import { getGeneralCommands } from './general';
 import { getRevealCommands } from './reveal';
 import { getSearchCommands } from './search';
 import { getToggleCommands } from './toggle';
+import { getWorkspaceCommands } from './workspaces';
 import type { UndoManager } from '../UndoManager';
 
 export function registerCommands(
@@ -23,6 +24,7 @@ export function registerCommands(
     ...getToggleCommands(treeView),
     ...getSearchCommands(),
     ...getFilterCommands(provider),
+    ...getWorkspaceCommands(),
   };
 
   for (let [command, callback] of Object.entries(commands)) {

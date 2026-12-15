@@ -4,6 +4,27 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [20.0.0]
+
+### Saved Workspaces
+
+- Save and switch between named sets of paths, tags and view settings.
+- Rename, delete or open saved workspaces in the current or a new window.
+  Removing an entry does not delete its workspace file.
+- Import workspace files or add their folders to Secondary Explorer.
+- Watch folders or individual workspace files with the new setting below.
+  Watched folders are scanned recursively; their entries cannot be removed from
+  the list. The old singular setting remains a fallback until this setting is set.
+
+```json
+{
+  "secondaryExplorer.workspaceFolderPaths": [
+    "~/workspaces",
+    "~/other/project.code-workspace"
+  ]
+}
+```
+
 ## [19.0.0]
 
 ### Smart Folders

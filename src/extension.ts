@@ -6,9 +6,11 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { registerCommands } from './commands';
 import { UndoManager } from './UndoManager';
-import { TreeDataProvider, TreeDragAndDropController } from './providers';
+import { TreeDataProvider, TreeDragAndDropController, SavedWorkspacesProvider } from './providers';
 import { registerPathWatchers } from './registerPathWatchers';
 import { RecentFiles } from './RecentFiles';
+import { SavedWorkspaces } from './SavedWorkspaces';
+import { WorkspaceFolderSync } from './WorkspaceFolderSync';
 import { Settings } from './Settings';
 import { GitService } from './smart/GitService';
 import { SmartService } from './smart/SmartService';
@@ -64,6 +66,19 @@ export async function activate(context: vscode.ExtensionContext) {
   );
 
   registerCommands(context, treeView, provider, undoManager);
+
+  SavedWorkspaces.register(context);
+  WorkspaceFolderSync.register(context);
+  const workspacesProvider = new SavedWorkspacesProvider();
+  context.subscriptions.push(
+    workspacesProvider,
+    vscode.window.createTreeView('secondaryExplorerWorkspacesView', { treeDataProvider: workspacesProvider }),
+    SavedWorkspaces.onDidChange(() => workspacesProvider.refresh()),
+    WorkspaceFolderSync.onDidChange(() => workspacesProvider.refresh()),
+    Tags.onDidChange(() => workspacesProvider.refresh()),
+    // Settings changes can make the active workspace dirty or change a watched folder.
+    vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('secondaryExplorer') && workspacesProvider.refresh()),
+  );
 
   if (provider.allPaths.length || Tags.getAllTaggedPaths().length) {
     registerPathWatchers(context, provider, provider.allPaths);

@@ -2,7 +2,7 @@
   "name": "secondary-explorer",
   "displayName": "Secondary Explorer",
   "description": "Adds a secondary explorer view to manage files and folders outside the default workspace explorer.",
-  "version": "19.0.0",
+  "version": "20.0.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
@@ -45,6 +45,69 @@
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
+      {
+        "command": "secondary-explorer.saveWorkspace",
+        "category": "Secondary Explorer",
+        "title": "Save Current as New Workspace…",
+        "icon": "$(add)"
+      },
+      {
+        "command": "secondary-explorer.updateSavedWorkspace",
+        "category": "Secondary Explorer",
+        "title": "Save",
+        "icon": "$(save)"
+      },
+      {
+        "command": "secondary-explorer.loadSavedWorkspace",
+        "category": "Secondary Explorer",
+        "title": "Load Saved Workspace…"
+      },
+      {
+        "command": "secondary-explorer.openSavedWorkspaceInCurrentWindow",
+        "category": "Secondary Explorer",
+        "title": "Open in Current Window"
+      },
+      {
+        "command": "secondary-explorer.openSavedWorkspaceInNewWindow",
+        "category": "Secondary Explorer",
+        "title": "Open in New Window",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "secondary-explorer.renameSavedWorkspace",
+        "category": "Secondary Explorer",
+        "title": "Rename…",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "secondary-explorer.deleteSavedWorkspace",
+        "category": "Secondary Explorer",
+        "title": "Delete",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "secondary-explorer.editSavedWorkspaces",
+        "category": "Secondary Explorer",
+        "title": "Edit Workspace File",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "secondary-explorer.importWorkspaceFiles",
+        "category": "Secondary Explorer",
+        "title": "Import Workspace Files…",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "secondary-explorer.watchWorkspaceFolder",
+        "category": "Secondary Explorer",
+        "title": "Watch Workspace Files or Folders…",
+        "icon": "$(folder-active)"
+      },
+      {
+        "command": "secondary-explorer.importWorkspaceFolders",
+        "category": "Secondary Explorer",
+        "title": "Import Workspace Files & Folders"
+      },
       {
         "command": "secondary-explorer.editSmartFolder",
         "category": "Secondary Explorer",
@@ -1000,7 +1063,7 @@
                       "**/*.{png,jpg,jpeg,gif,svg,webp,avif,bmp,tiff,ico,icns,heic,heif}"
                     ],
                     "showEmptyDirectories": true,
-                                        "viewAsList": false
+                    "viewAsList": false
                   },
                   {
                     "basePath": "${workspaceFolder}",
@@ -1325,6 +1388,21 @@
           ],
           "default": "off",
           "markdownDescription": "Rich previews in the tooltip of files and folders. They are built only when you hover an item, so they do not slow down the tree."
+        },
+        "secondaryExplorer.workspaceFolderPaths": {
+          "order": 16,
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "scope": "machine",
+          "markdownDescription": "Folders or `.code-workspace` files to watch. Workspace files in folders and their subfolders are added to **Saved Workspaces** and updated when changed. Deleting a file keeps its saved workspace. Supports `~` and `${userHome}`."
+        },
+        "secondaryExplorer.workspaceFolderPath": {
+          "order": 17,
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDeprecationMessage": "Use `secondaryExplorer.workspaceFolderPaths` instead. This setting is used only when the new setting has not been configured."
         }
       }
     },
@@ -1345,10 +1423,21 @@
           "contextualTitle": "Secondary Explorer",
           "visibility": "visible",
           "icon": "$(folder)"
+        },
+        {
+          "id": "secondaryExplorerWorkspacesView",
+          "name": "Saved Workspaces",
+          "contextualTitle": "Secondary Explorer",
+          "visibility": "visible",
+          "icon": "$(folder-library)"
         }
       ]
     },
     "viewsWelcome": [
+      {
+        "view": "secondaryExplorerWorkspacesView",
+        "contents": "No saved workspaces yet. Save the current paths, tags and view settings to switch between them later.\n[Save Current as Workspace](command:secondary-explorer.saveWorkspace)\n[Import Workspace Files…](command:secondary-explorer.importWorkspaceFiles)"
+      },
       {
         "view": "secondaryExplorerView",
         "contents": "No paths configured.\n[Add Folder to Explorer](command:secondary-explorer.pickAndAddToSecondaryExplorer)",
@@ -1561,6 +1650,26 @@
       ],
       "view/title": [
         {
+          "command": "secondary-explorer.saveWorkspace",
+          "when": "view == secondaryExplorerWorkspacesView",
+          "group": "navigation@0"
+        },
+        {
+          "command": "secondary-explorer.editSavedWorkspaces",
+          "when": "view == secondaryExplorerWorkspacesView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "secondary-explorer.importWorkspaceFiles",
+          "when": "view == secondaryExplorerWorkspacesView",
+          "group": "navigation@3"
+        },
+        {
+          "command": "secondary-explorer.watchWorkspaceFolder",
+          "when": "view == secondaryExplorerWorkspacesView",
+          "group": "navigation@4"
+        },
+        {
           "command": "secondary-explorer.searchFiles",
           "when": "view == secondaryExplorerView",
           "group": "navigation@0"
@@ -1659,9 +1768,44 @@
           "command": "secondary-explorer.openSettings",
           "when": "view == secondaryExplorerView",
           "group": "secondaryExplorer@11"
+        },
+        {
+          "command": "secondary-explorer.importWorkspaceFolders",
+          "when": "view == secondaryExplorerView",
+          "group": "secondaryExplorer@12"
         }
       ],
       "view/item/context": [
+        {
+          "command": "secondary-explorer.updateSavedWorkspace",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /(^|\\.)dirty(\\.|$)/",
+          "group": "inline@0"
+        },
+        {
+          "command": "secondary-explorer.updateSavedWorkspace",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /(^|\\.)dirty(\\.|$)/",
+          "group": "navigation@0"
+        },
+        {
+          "command": "secondary-explorer.openSavedWorkspaceInCurrentWindow",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^savedWorkspace/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "secondary-explorer.openSavedWorkspaceInNewWindow",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^savedWorkspace/",
+          "group": "inline@1"
+        },
+        {
+          "command": "secondary-explorer.renameSavedWorkspace",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^savedWorkspace/",
+          "group": "navigation@3"
+        },
+        {
+          "command": "secondary-explorer.deleteSavedWorkspace",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /(^|\\.)removable(\\.|$)/",
+          "group": "navigation@4"
+        },
         {
           "command": "secondary-explorer.editSmartFolder",
           "when": "view == secondaryExplorerView && viewItem == smartRoot",
@@ -1923,6 +2067,7 @@
   "dependencies": {
     "fast-glob": "^3.3.3",
     "fs-extra": "^11.3.3",
+    "jsonc-parser": "^3.3.1",
     "micromatch": "^4.0.8",
     "trash": "^10.1.1"
   }

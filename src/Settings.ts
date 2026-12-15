@@ -104,22 +104,26 @@ export class Settings {
     return best?.root;
   }
 
-  static async setSettings(key: string, val: any): Promise<boolean> {
+  /** Where a write of `key` goes: the workspace if it already has the setting, otherwise the session choice (asked once). */
+  static async resolveWriteTarget(key: string): Promise<vscode.ConfigurationTarget | undefined> {
     // 1. If the setting already exists in the workspace, update it there (No prompt)
-    if (Settings.hasWorkspaceSetting(key)) {
-      await Settings.configuration.update(key, val, vscode.ConfigurationTarget.Workspace);
-      return true;
-    }
+    if (Settings.hasWorkspaceSetting(key)) return vscode.ConfigurationTarget.Workspace;
 
     // 2. If we haven't asked the user in THIS session yet, prompt them
     if (Settings._sessionTarget === undefined) {
       const choice = await getSettingSaveTarget();
-      if (!choice) return false;
+      if (!choice) return undefined;
       Settings._sessionTarget = choice;
     }
 
     // 3. Save using the choice made in this session
-    await Settings.configuration.update(key, val, Settings._sessionTarget);
+    return Settings._sessionTarget;
+  }
+
+  static async setSettings(key: string, val: any): Promise<boolean> {
+    const target = await Settings.resolveWriteTarget(key);
+    if (target === undefined) return false;
+    await Settings.configuration.update(key, val, target);
     return true;
   }
 

@@ -144,6 +144,46 @@ export class Tags {
     });
   }
 
+  /**
+   * Makes `record` the only tag data: it is written to `target` and the other scope's own value is removed,
+   * so the merged result equals `record`.
+   */
+  static replaceAll(record: TagRecord, target: vscode.ConfigurationTarget): Promise<boolean> {
+    return Tags.enqueue(async () => {
+      const scope: ScopeName = target === vscode.ConfigurationTarget.Workspace ? 'workspace' : 'global';
+      const other: ScopeName = scope === 'workspace' ? 'global' : 'workspace';
+      try {
+        await Settings.writeScoped(SETTING_KEY, record, target);
+        if (Tags.readOwnValue(other)) {
+          const otherTarget = other === 'workspace' ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+          await Settings.writeScoped(SETTING_KEY, undefined, otherTarget);
+        }
+        Tags.invalidate(true);
+        return true;
+      } catch (err) {
+        log(`Tags: failed to replace tags: ${String(err)}`);
+        Tags.invalidate(true);
+        return false;
+      }
+    });
+  }
+
+  /** Raw tag entries merged from every scope, as stored in settings. Used to snapshot a saved workspace. */
+  static getRawRecord(): Record<string, unknown[]> {
+    const inspected = Settings.inspectScoped<TagRecord>(SETTING_KEY);
+    const merged: Record<string, unknown[]> = {};
+    for (const source of [inspected.defaultValue, inspected.globalValue, inspected.workspaceValue]) {
+      if (!source || typeof source !== 'object' || Array.isArray(source)) continue;
+      for (const [tag, entries] of Object.entries(source)) {
+        if (!Tags.isValidTag(tag) || !Array.isArray(entries)) continue;
+        const list = merged[tag] ?? [];
+        for (const entry of entries) if (!list.includes(entry)) list.push(entry);
+        merged[tag] = list;
+      }
+    }
+    return merged;
+  }
+
   /** Removes the tag itself from every scope. The tagged files and folders are untouched. */
   static deleteTag(tag: string): Promise<boolean> {
     if (!Tags.isValidTag(tag)) return Promise.resolve(false);
