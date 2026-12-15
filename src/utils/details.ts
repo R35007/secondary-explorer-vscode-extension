@@ -8,8 +8,8 @@ export type FolderGrouping = 'foldersFirst' | 'filesFirst' | 'mixed';
 
 export const ITEMS_SORT_BY: readonly ItemsSortBy[] = ['name', 'modified', 'size', 'type'];
 
-/** The template the Show Item Details command applies. */
-export const DEFAULT_ITEM_DETAILS = '${size} · ${modified}';
+/** The fallback template when item details are enabled without a configured template. */
+export const DEFAULT_ITEM_DETAILS = '${size} - ${modified}';
 
 export const isItemDetails = (value: unknown): value is ItemDetails => typeof value === 'string';
 export const isItemsSortBy = (value: unknown): value is ItemsSortBy => ITEMS_SORT_BY.includes(value as ItemsSortBy);

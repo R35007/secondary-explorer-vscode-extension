@@ -13,7 +13,7 @@ import {
 } from './utils';
 import { interpolate } from './utils/parsing';
 import { HoverPreviewMode, isHoverPreviewMode } from './utils/hoverPreview';
-import { isItemDetails, isItemsSortBy, ItemDetails, ItemsSortBy, RootPathSortOrder } from './utils/details';
+import { DEFAULT_ITEM_DETAILS, isItemDetails, isItemsSortBy, ItemDetails, ItemsSortBy, RootPathSortOrder } from './utils/details';
 import { parseSmart, smartKindLabel } from './smart/parse';
 import { assignSmartKeys } from './smart/smartKey';
 import type { ResolvedSmart, SmartConfig } from './smart/types';
@@ -220,10 +220,10 @@ export class Settings {
   }
   static get itemDetails(): ItemDetails {
     const value = Settings.getSettings('itemDetails');
-    return isItemDetails(value) ? value : '';
-  }
-  static set itemDetails(value: ItemDetails) {
-    Settings.setSettings('itemDetails', value);
+    const template = isItemDetails(value) ? value : '';
+    const visibility = Settings.getSettings('itemDetailsVisibility');
+    if (visibility === 'hide') return '';
+    return visibility === 'show' ? template || DEFAULT_ITEM_DETAILS : template;
   }
   static get itemsSortBy(): ItemsSortBy {
     const value = Settings.getSettings('itemsSortBy');

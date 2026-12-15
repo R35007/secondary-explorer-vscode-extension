@@ -97,6 +97,7 @@ export async function activate(context: vscode.ExtensionContext) {
         e.affectsConfiguration('secondaryExplorer.rootPathSortOrder') ||
         e.affectsConfiguration('secondaryExplorer.itemsSortOrderPattern') ||
         e.affectsConfiguration('secondaryExplorer.itemDetails') ||
+        e.affectsConfiguration('secondaryExplorer.itemDetailsVisibility') ||
         e.affectsConfiguration('secondaryExplorer.itemsSortBy')
       ) {
         log('Configuration changed, refreshing view');

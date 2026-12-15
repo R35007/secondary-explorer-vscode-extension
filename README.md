@@ -179,7 +179,8 @@ Secondary Explorer uses the `secondaryExplorer.*` settings namespace.
 | `secondaryExplorer.addFoldersOnly`                       | When adding a file, stores its parent folder instead.                                                              |
 | `secondaryExplorer.rootPathSortOrder`                    | Sorts roots with `default`, `filesFirst`, `foldersFirst`, or `mixed`.                                              |
 | `secondaryExplorer.itemsSortOrderPattern`                | Applies global pattern-based ordering to items.                                                                    |
-| `secondaryExplorer.itemDetails`                          | Template for item details, e.g. `${size} · ${modified}`. Empty shows nothing.                                      |
+| `secondaryExplorer.itemDetails`                          | Template for item details; defaults to `${size} - ${modified}`.                                                    |
+| `secondaryExplorer.itemDetailsVisibility`                | Controls global item details without changing the template: `auto`, `show`, or `hide` (default).                   |
 | `secondaryExplorer.itemsSortBy`                          | Default item sort: `name`, `modified` (newest first), `size` (largest first), or `type`.                           |
 | `secondaryExplorer.undoHistoryDepth`                     | How many operations undo remembers (1-100, default 20).                                                            |
 | `secondaryExplorer.hoverPreview`                         | Rich tooltips: `off`, `images` (thumbnail, size, dimensions) or `all` (adds text snippets and folder summaries). Default `off`. |
@@ -286,8 +287,8 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 ### Item details and sorting
 
 `itemDetails` is a template for the details shown after each file and folder name. A root's own value wins over the
-`secondaryExplorer.itemDetails` setting, which wins over the default (an empty string, which shows nothing). `null`
-inherits from the next level, and `""` shows nothing for that root.
+`secondaryExplorer.itemDetails` setting, which defaults to `${size} - ${modified}`. Global item details are hidden
+by default. For a root, `null` inherits from the global setting and `""` shows nothing.
 
 | Variable              | Example                 | Result                                                                                  |
 | --------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
@@ -320,9 +321,10 @@ creation time, `${created}` falls back to the oldest known timestamp of the item
 - When a variable has no value (for example `${size}` on a folder), it is left out and separators left at the start or end are trimmed, so `${size} - ${modified}` shows only `2h ago` for a folder. If every variable is empty, nothing is shown.
 - A root always shows its configured `description`; `itemDetails` only affects the items inside it.
 - The tooltip of an item also lists its modified and created dates and its size.
-- The **Show Item Details** and **Hide Item Details** commands in the view title menu set the
-  `secondaryExplorer.itemDetails` setting to `${size} · ${modified}` or to an empty string. A root with
-  its own `itemDetails` is not affected.
+- The view title menu shows or hides global item details without changing the configured template.
+  Showing details uses `${size} - ${modified}` if the global template is empty.
+  A root with its own `itemDetails` is not affected. Set `secondaryExplorer.itemDetailsVisibility`
+  to `auto` to show the global template only when it is nonempty.
 - Relative times (`${modified}`, `${created}`) are refreshed when the view becomes visible again or the window regains focus.
 
 `itemsSortBy` controls item order: `name` (default), `modified` (newest first), `size` (largest

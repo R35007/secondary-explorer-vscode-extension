@@ -1250,7 +1250,7 @@
         "secondaryExplorer.itemDetails": {
           "order": 11,
           "type": "string",
-          "default": "",
+          "default": "${size} - ${modified}",
           "examples": [
             "${size} · ${modified}",
             "${modified} - ${size}",
@@ -1259,7 +1259,23 @@
             "${ext} · ${size} · ${modifiedDate}",
             ""
           ],
-          "description": "Template for the details shown next to items (a root's own description is always kept). Variables: `${size}`, `${bytes}`, `${modified}`, `${modifiedDate}`, `${modifiedTime}`, `${modifiedDateTime}`, `${created}`, `${createdDate}`, `${createdTime}`, `${createdDateTime}`, `${type}` and `${ext}`. Add any text around them, e.g. `${size} - ${modified}`. Variables without a value (e.g. the size of a folder) are left out. Leave empty to show nothing. A root's own `itemDetails` takes precedence over this setting."
+          "description": "Template for the details shown next to items (a root's own description is always kept). Variables: `${size}`, `${bytes}`, `${modified}`, `${modifiedDate}`, `${modifiedTime}`, `${modifiedDateTime}`, `${created}`, `${createdDate}`, `${createdTime}`, `${createdDateTime}`, `${type}` and `${ext}`. Add any text around them, e.g. `${size} - ${modified}`. Variables without a value (e.g. the size of a folder) are left out. An empty template normally shows nothing; see `secondaryExplorer.itemDetailsVisibility`. A root's own `itemDetails` takes precedence over this setting."
+        },
+        "secondaryExplorer.itemDetailsVisibility": {
+          "order": 11,
+          "type": "string",
+          "enum": [
+            "auto",
+            "show",
+            "hide"
+          ],
+          "enumDescriptions": [
+            "Show the configured template, or nothing if it is empty.",
+            "Show the configured template, or the default size and modified template if it is empty.",
+            "Hide the global item details without changing the configured template."
+          ],
+          "default": "hide",
+          "description": "Controls global item details without changing the `secondaryExplorer.itemDetails` template. Per-root templates are not affected."
         },
         "secondaryExplorer.itemsSortBy": {
           "order": 12,
@@ -1507,11 +1523,11 @@
         },
         {
           "command": "secondary-explorer.showItemDetails",
-          "when": "!config.secondaryExplorer.itemDetails"
+          "when": "config.secondaryExplorer.itemDetailsVisibility == hide || (config.secondaryExplorer.itemDetailsVisibility == auto && !config.secondaryExplorer.itemDetails)"
         },
         {
           "command": "secondary-explorer.hideItemDetails",
-          "when": "config.secondaryExplorer.itemDetails"
+          "when": "config.secondaryExplorer.itemDetailsVisibility == show || (config.secondaryExplorer.itemDetailsVisibility == auto && config.secondaryExplorer.itemDetails)"
         },
         {
           "command": "secondary-explorer.showHoverPreview",
@@ -1615,12 +1631,12 @@
         },
         {
           "command": "secondary-explorer.showItemDetails",
-          "when": "view == secondaryExplorerView && !config.secondaryExplorer.itemDetails",
+          "when": "view == secondaryExplorerView && (config.secondaryExplorer.itemDetailsVisibility == hide || (config.secondaryExplorer.itemDetailsVisibility == auto && !config.secondaryExplorer.itemDetails))",
           "group": "secondaryExplorer@8"
         },
         {
           "command": "secondary-explorer.hideItemDetails",
-          "when": "view == secondaryExplorerView && config.secondaryExplorer.itemDetails",
+          "when": "view == secondaryExplorerView && (config.secondaryExplorer.itemDetailsVisibility == show || (config.secondaryExplorer.itemDetailsVisibility == auto && config.secondaryExplorer.itemDetails))",
           "group": "secondaryExplorer@9"
         },
         {
