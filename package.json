@@ -1124,6 +1124,7 @@
           },
           "default": {
             "⭐ Favorite": [],
+            "🎯 Focused": [],
             "🔴 Important": [],
             "🟡 In Progress": [],
             "🟢 Completed": []
