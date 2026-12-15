@@ -6,38 +6,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [19.0.0]
 
-### Hover previews
-
-- Added: `secondaryExplorer.hoverPreview` (`"off"`, `"images"` or `"all"`, default `"off"`). Hovering an image (png, jpg, gif, webp, svg) shows a thumbnail with its dimensions and size; text and Markdown files show their first 15 lines; folders show the file count, total size and last-modified date. Previews are built only on hover.
-
-### Auto-reveal
-
-- Added: `secondaryExplorer.autoReveal` (`true`, `false` or `"focusNoScroll"`, default `false`) selects the active editor's file in the view while it is visible, without taking focus. Files outside every root and tagged path are ignored.
-
-### Undo / Redo
-
-- Added: Undo is now a history stack (default depth 20, `secondaryExplorer.undoHistoryDepth`) instead of a single action, with redo on `Ctrl+Shift+Z` / `Ctrl+Y`.
-- Added: **Show Operation History...** lists recent operations and undoes or redoes up to the one you pick.
-- Added: Create, rename, bulk rename, move, copy, drag and drop and Copy/Move to Workspace Root are recorded.
-- Changed: Undoing a create or copy follows `secondaryExplorer.deleteBehavior` instead of always deleting permanently.
-
-### Tags
-
-- Changed: Tags are now stored in the new `secondaryExplorer.tags` setting (tag name → paths) instead of `tags` on each `secondaryExplorer.paths` entry. Any file or folder can be tagged with `Manage Tags...`, and an item with several tags appears under each tag group.
-- Added: Existing `tags` are migrated automatically into `secondaryExplorer.tags`.
-- Added: Tags follow files and folders when they are renamed, moved, or restored with undo, and the tree refreshes when `secondaryExplorer.tags` changes.
-
-```jsonc
-{
-  "secondaryExplorer.tags": {
-    "📚 Reference": ["${userHome}/notes", "${workspaceFolders[0]}/docs"],
-    "⭐ Favorite": ["${workspaceFolder}/package.json"],
-  },
-  "secondaryExplorer.groupByTags": true,
-}
-```
-
-### Smart folders
+### Smart Folders
 
 - Added: **Smart folders**. Add `smart` to a `secondaryExplorer.paths` entry to show the files that match a query instead of the contents of a folder. They follow tree or list view mode, and refresh automatically when files, Git or recent files change.
 - Added: `Add Smart Folder...` (view `...` menu) to create one, `Edit Smart Folder Options` (pencil icon) to change its options, `Refresh Smart Folder` and `Toggle View Mode` on each smart folder.
@@ -74,6 +43,39 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 - Changed: Merge-conflict files are listed by `gitConflicts` only, not by `gitUnStagedChanges`.
 
+### Tags
+
+- Changed: Tags are now stored in the new `secondaryExplorer.tags` setting (tag name → paths) instead of `tags` on each `secondaryExplorer.paths` entry. Any file or folder can be tagged with `Manage Tags...`, and an item with several tags appears under each tag group.
+- Added: Existing `tags` are migrated automatically into `secondaryExplorer.tags`.
+- Added: Tags follow files and folders when they are renamed, moved, or restored with undo, and the tree refreshes when `secondaryExplorer.tags` changes.
+
+```jsonc
+{
+  "secondaryExplorer.tags": {
+    "📚 Reference": ["${userHome}/notes", "${workspaceFolders[0]}/docs"],
+    "⭐ Favorite": ["${workspaceFolder}/package.json"],
+  },
+  "secondaryExplorer.groupByTags": true,
+}
+```
+
+### Bulk Rename
+
+- Added: Select several files or several folders and choose `Rename...` (or press `F2`) to rename them with one pattern. Placeholders: `${name}`, `${index}`, `${index+N}`, `${index-N}` and `${ext}`. A preview of the first new name shows while typing, and undo reverts the whole batch.
+- Added: `secondaryExplorer.bulkRename.requireExtensionInPattern` (default `false`). When `true`, a pattern without `${ext}` removes the extension.
+- Changed: `Rename...` with more than one item selected opens bulk rename instead of renaming only the last selected item.
+
+### Undo / Redo
+
+- Added: Undo is now a history stack (default depth 20, `secondaryExplorer.undoHistoryDepth`) instead of a single action, with redo on `Ctrl+Shift+Z` / `Ctrl+Y`.
+- Added: **Show Operation History...** lists recent operations and undoes or redoes up to the one you pick.
+- Added: Create, rename, bulk rename, move, copy, drag and drop and Copy/Move to Workspace Root are recorded.
+- Changed: Undoing a create or copy follows `secondaryExplorer.deleteBehavior` instead of always deleting permanently.
+
+### Rich Hover Previews
+
+- Added: `secondaryExplorer.hoverPreview` (`"off"`, `"images"` or `"all"`, default `"off"`). Hovering an image (png, jpg, gif, webp, svg) shows a thumbnail with its dimensions and size; text and Markdown files show their first 15 lines; folders show the file count, total size and last-modified date. Previews are built only on hover.
+
 ### Details Mode
 
 - Added: `itemDetails` is a template that sets the text shown next to each item, for example `${size} · ${modified}` renders `12.4 KB · 2h ago`. Arrange the variables in any order and add your own text around them. Variables: `${size}` (`12.4 KB`), `${bytes}` (`12,698`), `${modified}` (`2h ago`), `${modifiedDate}` (`Jan 15, 2025`), `${modifiedTime}` (`2:30 PM`), `${modifiedDateTime}`, `${created}` (`3d ago`), `${createdDate}`, `${createdTime}`, `${createdDateTime}`, `${type}` (`file` or `folder`) and `${ext}` (`ts`). A variable without a value, such as the size of a folder, is left out. See the README for details. A root always keeps its own `description`. Set it per root in `secondaryExplorer.paths` or globally with `secondaryExplorer.itemDetails` (default empty, which shows nothing). A root's value wins over the global one.
@@ -109,11 +111,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 - Added: **Quick Filter…** (view title `$(filter)` button or `Ctrl+Alt+F`) narrows the whole tree, including collapsed folders and smart folder results, to files matching a glob such as `*.md` or `*{test,spec}*`. A glob without `/` matches the file name; one with `/` matches the path.
 - Added: The filter lives in memory only, never edits `settings.json`, is combined with each path's `include`, and never overrides `exclude`. The view shows `Filtered by "<glob>"` until you run **Clear Quick Filter** (title button).
 
-### Bulk rename
+### Auto-reveal
 
-- Added: Select several files or several folders and choose `Rename...` (or press `F2`) to rename them with one pattern. Placeholders: `${name}`, `${index}`, `${index+N}`, `${index-N}` and `${ext}`. A preview of the first new name shows while typing, and undo reverts the whole batch.
-- Added: `secondaryExplorer.bulkRename.requireExtensionInPattern` (default `false`). When `true`, a pattern without `${ext}` removes the extension.
-- Changed: `Rename...` with more than one item selected opens bulk rename instead of renaming only the last selected item.
+- Added: `secondaryExplorer.autoReveal` (`true`, `false` or `"focusNoScroll"`, default `false`) selects the active editor's file in the view while it is visible, without taking focus. Files outside every root and tagged path are ignored.
 
 ## [18.0.0] - 2026-12-13
 
