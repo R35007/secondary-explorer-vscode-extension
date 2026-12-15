@@ -338,6 +338,18 @@
         "icon": "$(note)"
       },
       {
+        "command": "secondary-explorer.showHoverPreview",
+        "category": "Secondary Explorer",
+        "title": "Show Hover Previews",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "secondary-explorer.hideHoverPreview",
+        "category": "Secondary Explorer",
+        "title": "✔ Show Hover Previews",
+        "icon": "$(eye-closed)"
+      },
+      {
         "command": "secondary-explorer.openSettings",
         "category": "Secondary Explorer",
         "title": "Settings",
@@ -1500,6 +1512,14 @@
         {
           "command": "secondary-explorer.hideItemDetails",
           "when": "config.secondaryExplorer.itemDetails"
+        },
+        {
+          "command": "secondary-explorer.showHoverPreview",
+          "when": "config.secondaryExplorer.hoverPreview == off"
+        },
+        {
+          "command": "secondary-explorer.hideHoverPreview",
+          "when": "config.secondaryExplorer.hoverPreview != off"
         }
       ],
       "explorer/context": [
@@ -1601,6 +1621,16 @@
         {
           "command": "secondary-explorer.hideItemDetails",
           "when": "view == secondaryExplorerView && config.secondaryExplorer.itemDetails",
+          "group": "secondaryExplorer@9"
+        },
+        {
+          "command": "secondary-explorer.showHoverPreview",
+          "when": "view == secondaryExplorerView && config.secondaryExplorer.hoverPreview == off",
+          "group": "secondaryExplorer@9"
+        },
+        {
+          "command": "secondary-explorer.hideHoverPreview",
+          "when": "view == secondaryExplorerView && config.secondaryExplorer.hoverPreview != off",
           "group": "secondaryExplorer@9"
         },
         {

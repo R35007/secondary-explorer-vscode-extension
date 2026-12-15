@@ -57,6 +57,8 @@ export function getToggleCommands(treeView: vscode.TreeView<FSItem>) {
     hideEmptyDirectories: () => (Settings.showEmptyDirectories = false),
     showItemDetails: () => (Settings.itemDetails = DEFAULT_ITEM_DETAILS),
     hideItemDetails: () => (Settings.itemDetails = ''),
+    showHoverPreview: () => Settings.setSettings('hoverPreview', 'all'),
+    hideHoverPreview: () => Settings.setSettings('hoverPreview', 'off'),
     groupByTags: () => (Settings.groupByTags = true),
     groupByNone: () => (Settings.groupByTags = false),
     toggleViewMode,

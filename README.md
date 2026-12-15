@@ -136,6 +136,7 @@ The view title also provides quick access to:
 - switch between list and tree mode
 - show or hide empty directories
 - show or hide item details (size and modified time)
+- show or hide hover previews (switches between `all` and `off`; `images` remains available in settings)
 - open settings
 
 ### Root icons
