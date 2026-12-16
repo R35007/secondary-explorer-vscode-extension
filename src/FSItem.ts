@@ -2,7 +2,7 @@ import type { Stats } from 'fs';
 import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { defaultExclude, defaultInclude, NO_TAGS } from './constants';
+import { Commands, defaultExclude, defaultInclude, NO_TAGS } from './constants';
 import { Settings, NormalizedPaths, InvalidRoot } from './Settings';
 import { describeSmart, smartKindIcon } from './smart/parse';
 import { relativeTo } from './smart/pathUtil';
@@ -226,7 +226,7 @@ export class FSItem extends vscode.TreeItem {
     this.createdMs = itemStats ? resolveCreatedMs(itemStats) : undefined;
     if (isFile) {
       this.command = {
-        command: 'secondary-explorer.openFile',
+        command: Commands.OpenFile,
         title: 'Open File',
         arguments: [this],
       };

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { Commands } from '../constants';
 import { FSItem } from '../FSItem';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { getSelectedItems, log } from '../utils';
@@ -55,9 +56,9 @@ export function getRevealCommands(treeView: vscode.TreeView<FSItem>, provider: T
   };
 
   const revealCommands = {
-    revealInExplorerView,
-    revealInSecondaryExplorer,
-    revealInFileExplorer,
+    [Commands.RevealInExplorerView]: revealInExplorerView,
+    [Commands.RevealInSecondaryExplorer]: revealInSecondaryExplorer,
+    [Commands.RevealInFileExplorer]: revealInFileExplorer,
   };
 
   return revealCommands;

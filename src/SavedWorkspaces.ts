@@ -1,6 +1,7 @@
 import fsx from 'fs-extra';
 import path from 'path';
 import * as vscode from 'vscode';
+import { Commands } from './constants';
 import { Settings } from './Settings';
 import { Tags } from './Tags';
 import { ParsedCodeWorkspace, workspaceNameFromFile } from './utils/codeWorkspace';
@@ -99,7 +100,7 @@ export class SavedWorkspaces {
     if (!SavedWorkspaces.loadError) return true;
     void vscode.window
       .showErrorMessage(`Secondary Explorer: ${FILE_NAME} could not be read (${SavedWorkspaces.loadError}). Fix it before saving.`, 'Open File')
-      .then((choice) => choice && vscode.commands.executeCommand('secondary-explorer.editSavedWorkspaces'));
+      .then((choice) => choice && vscode.commands.executeCommand(Commands.EditSavedWorkspaces));
     return false;
   }
 

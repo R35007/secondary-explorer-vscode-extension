@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { Commands } from '../constants';
 import { SavedWorkspaces } from '../SavedWorkspaces';
 import { WorkspaceFolderSync } from '../WorkspaceFolderSync';
 import { matchesCurrent } from '../utils/savedWorkspaces';
@@ -41,7 +42,7 @@ export class SavedWorkspacesProvider implements vscode.TreeDataProvider<SavedWor
     tooltip.appendText(`${workspace.name}\n${isActive ? 'Active. ' : ''}${isDirty ? 'Unsaved changes. ' : ''}Saved ${new Date(workspace.savedAt).toLocaleString()}`);
     item.tooltip = tooltip;
 
-    item.command = { command: 'secondary-explorer.loadSavedWorkspace', title: 'Load Saved Workspace', arguments: [workspace] };
+    item.command = { command: Commands.LoadSavedWorkspace, title: 'Load Saved Workspace', arguments: [workspace] };
     return item;
   }
 

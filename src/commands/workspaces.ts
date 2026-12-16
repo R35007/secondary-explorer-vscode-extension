@@ -1,5 +1,6 @@
 import fsx from 'fs-extra';
 import * as vscode from 'vscode';
+import { Commands } from '../constants';
 import { SavedWorkspaces } from '../SavedWorkspaces';
 import { Settings } from '../Settings';
 import { WorkspaceFolderSync } from '../WorkspaceFolderSync';
@@ -199,7 +200,7 @@ export function getWorkspaceCommands() {
         'No saved workspaces yet. Save one or import .code-workspace files first.',
         'Import Workspace Files…',
       );
-      if (choice) await vscode.commands.executeCommand('secondary-explorer.importWorkspaceFiles');
+      if (choice) await vscode.commands.executeCommand(Commands.ImportWorkspaceFiles);
       return;
     }
 
@@ -310,16 +311,16 @@ export function getWorkspaceCommands() {
   };
 
   return {
-    saveWorkspace,
-    updateSavedWorkspace,
-    loadSavedWorkspace,
-    openSavedWorkspaceInCurrentWindow,
-    openSavedWorkspaceInNewWindow,
-    renameSavedWorkspace,
-    deleteSavedWorkspace,
-    editSavedWorkspaces,
-    importWorkspaceFolders,
-    importWorkspaceFiles,
-    watchWorkspaceFolder,
+    [Commands.SaveWorkspace]: saveWorkspace,
+    [Commands.UpdateSavedWorkspace]: updateSavedWorkspace,
+    [Commands.LoadSavedWorkspace]: loadSavedWorkspace,
+    [Commands.OpenSavedWorkspaceInCurrentWindow]: openSavedWorkspaceInCurrentWindow,
+    [Commands.OpenSavedWorkspaceInNewWindow]: openSavedWorkspaceInNewWindow,
+    [Commands.RenameSavedWorkspace]: renameSavedWorkspace,
+    [Commands.DeleteSavedWorkspace]: deleteSavedWorkspace,
+    [Commands.EditSavedWorkspaces]: editSavedWorkspaces,
+    [Commands.ImportWorkspaceFolders]: importWorkspaceFolders,
+    [Commands.ImportWorkspaceFiles]: importWorkspaceFiles,
+    [Commands.WatchWorkspaceFolder]: watchWorkspaceFolder,
   };
 }

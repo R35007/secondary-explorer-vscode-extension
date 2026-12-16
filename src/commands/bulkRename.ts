@@ -1,6 +1,7 @@
 import * as fsExtra from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { Commands } from '../constants';
 import { isWindows } from '../constants';
 import { FSItem } from '../FSItem';
 import { Settings } from '../Settings';
@@ -109,7 +110,7 @@ export function getBulkRenameCommands(treeView: vscode.TreeView<FSItem>, undoMan
       const items = getSelectedItems(treeView);
       if (items.length === 0) return;
       if (items.length === 1) {
-        await vscode.commands.executeCommand('secondary-explorer.renameEntry', items[0]);
+        await vscode.commands.executeCommand(Commands.RenameEntry, items[0]);
         return;
       }
       if (items.some((i) => i.isRoot || i.isTag)) {
@@ -200,5 +201,5 @@ export function getBulkRenameCommands(treeView: vscode.TreeView<FSItem>, undoMan
     }
   };
 
-  return { bulkRenameEntry };
+  return { [Commands.BulkRenameEntry]: bulkRenameEntry };
 }

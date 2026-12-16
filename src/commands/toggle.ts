@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { Commands } from '../constants';
 import { FSItem } from '../FSItem';
 import { Settings } from '../Settings';
 import { getSelectedItems, log } from '../utils';
@@ -50,18 +51,18 @@ export function getToggleCommands(treeView: vscode.TreeView<FSItem>) {
   };
 
   const toggleCommands = {
-    viewAsList: () => (Settings.viewAsList = true),
-    viewAsTree: () => (Settings.viewAsList = false),
-    showEmptyDirectories: () => (Settings.showEmptyDirectories = true),
-    hideEmptyDirectories: () => (Settings.showEmptyDirectories = false),
-    showItemDetails: () => Settings.setSettings('itemDetailsVisibility', 'show'),
-    hideItemDetails: () => Settings.setSettings('itemDetailsVisibility', 'hide'),
-    showHoverPreview: () => Settings.setSettings('hoverPreview', 'all'),
-    hideHoverPreview: () => Settings.setSettings('hoverPreview', 'off'),
-    groupByTags: () => (Settings.groupByTags = true),
-    groupByNone: () => (Settings.groupByTags = false),
-    toggleViewMode,
-    toggleEmptyDirectories,
+    [Commands.ViewAsList]: () => (Settings.viewAsList = true),
+    [Commands.ViewAsTree]: () => (Settings.viewAsList = false),
+    [Commands.ShowEmptyDirectories]: () => (Settings.showEmptyDirectories = true),
+    [Commands.HideEmptyDirectories]: () => (Settings.showEmptyDirectories = false),
+    [Commands.ShowItemDetails]: () => Settings.setSettings('itemDetailsVisibility', 'show'),
+    [Commands.HideItemDetails]: () => Settings.setSettings('itemDetailsVisibility', 'hide'),
+    [Commands.ShowHoverPreview]: () => Settings.setSettings('hoverPreview', 'all'),
+    [Commands.HideHoverPreview]: () => Settings.setSettings('hoverPreview', 'off'),
+    [Commands.GroupByTags]: () => (Settings.groupByTags = true),
+    [Commands.GroupByNone]: () => (Settings.groupByTags = false),
+    [Commands.ToggleViewMode]: toggleViewMode,
+    [Commands.ToggleEmptyDirectories]: toggleEmptyDirectories,
   };
 
   return toggleCommands;

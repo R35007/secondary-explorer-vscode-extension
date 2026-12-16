@@ -28,7 +28,7 @@ export function registerCommands(
   };
 
   for (let [command, callback] of Object.entries(commands)) {
-    context.subscriptions.push(vscode.commands.registerCommand(`secondary-explorer.${command}`, callback));
+    context.subscriptions.push(vscode.commands.registerCommand(command, callback));
   }
   log('Commands registered');
   return commands;

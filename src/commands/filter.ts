@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { Commands } from '../constants';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { compileQuickFilter } from '../utils/quickFilter';
 
@@ -19,5 +20,5 @@ export function getFilterCommands(provider: TreeDataProvider) {
     provider.sessionFilter = undefined;
   };
 
-  return { quickFilter, clearQuickFilter };
+  return { [Commands.QuickFilter]: quickFilter, [Commands.ClearQuickFilter]: clearQuickFilter };
 }

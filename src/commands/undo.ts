@@ -1,6 +1,7 @@
 import * as fsExtra from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { Commands } from '../constants';
 import { Settings } from '../Settings';
 import { Tags } from '../Tags';
 import { PathPair, UndoAction, UndoManager, UndoStackKind } from '../UndoManager';
@@ -210,5 +211,9 @@ export function getUndoCommands(undoManager: UndoManager) {
     if (picked?.stack && picked.steps) await run(picked.stack, picked.steps);
   };
 
-  return { undoEntry, redoEntry, showOperationHistory };
+  return {
+    [Commands.UndoEntry]: undoEntry,
+    [Commands.RedoEntry]: redoEntry,
+    [Commands.ShowOperationHistory]: showOperationHistory,
+  };
 }

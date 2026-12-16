@@ -3,7 +3,7 @@ import * as fsx from 'fs-extra';
 import micromatch from 'micromatch';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { isWindows } from '../constants';
+import { Commands, isWindows } from '../constants';
 import { RecentFiles } from '../RecentFiles';
 import { NormalizedPaths, Settings } from '../Settings';
 import { exists, log, normalizePath } from '../utils';
@@ -250,5 +250,5 @@ export function getSearchCommands() {
     quickPick.show();
   };
 
-  return { searchFiles };
+  return { [Commands.SearchFiles]: searchFiles };
 }

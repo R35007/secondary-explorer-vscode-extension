@@ -4,6 +4,7 @@
 import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { Commands } from './constants';
 import { registerCommands } from './commands';
 import { UndoManager } from './UndoManager';
 import { TreeDataProvider, TreeDragAndDropController, SavedWorkspacesProvider } from './providers';
@@ -65,7 +66,8 @@ export async function activate(context: vscode.ExtensionContext) {
     }),
   );
 
-  const { revealInSecondaryExplorer } = registerCommands(context, treeView, provider, undoManager);
+  const commands = registerCommands(context, treeView, provider, undoManager);
+  const revealInSecondaryExplorer = commands[Commands.RevealInSecondaryExplorer];
 
   SavedWorkspaces.register(context);
   WorkspaceFolderSync.register(context);

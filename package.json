@@ -2,7 +2,7 @@
   "name": "secondary-explorer",
   "displayName": "Secondary Explorer",
   "description": "Adds a secondary explorer view to manage files and folders outside the default workspace explorer.",
-  "version": "20.2.0",
+  "version": "20.3.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
@@ -1391,7 +1391,9 @@
         "secondaryExplorer.workspaceFolderPaths": {
           "order": 16,
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "scope": "machine",
           "markdownDescription": "Folders or `.code-workspace` files to watch. Workspace files in folders and their subfolders are added to **Saved Workspaces** and updated when changed. Deleting a file keeps its saved workspace. Supports `~` and `${userHome}`."

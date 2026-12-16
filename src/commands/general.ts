@@ -1,7 +1,7 @@
 import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { NO_TAGS } from '../constants';
+import { Commands, NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { Settings, UserPaths } from '../Settings';
@@ -665,27 +665,27 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
   };
 
   const generalCommands = {
-    refresh: () => {
+    [Commands.Refresh]: () => {
       provider.loadPaths();
       provider.smart.forceAll();
       provider.refresh();
       vscode.window.showInformationMessage('Secondary Explorer refreshed.');
     },
-    refreshSmartRoot,
-    editSmartFolder,
-    openSettings,
-    pickAndAddToSecondaryExplorer,
-    addSmartFolder,
-    addToSecondaryExplorer,
-    addSelectedToWorkspace,
-    removePath,
-    hidePath,
-    updateInvalidPath,
-    excludeSelected,
-    assignTagToPaths,
-    deleteTag,
-    editPathTags,
-    changeRootIcon,
+    [Commands.RefreshSmartRoot]: refreshSmartRoot,
+    [Commands.EditSmartFolder]: editSmartFolder,
+    [Commands.OpenSettings]: openSettings,
+    [Commands.PickAndAddToSecondaryExplorer]: pickAndAddToSecondaryExplorer,
+    [Commands.AddSmartFolder]: addSmartFolder,
+    [Commands.AddToSecondaryExplorer]: addToSecondaryExplorer,
+    [Commands.AddSelectedToWorkspace]: addSelectedToWorkspace,
+    [Commands.RemovePath]: removePath,
+    [Commands.HidePath]: hidePath,
+    [Commands.UpdateInvalidPath]: updateInvalidPath,
+    [Commands.ExcludeSelected]: excludeSelected,
+    [Commands.AssignTagToPaths]: assignTagToPaths,
+    [Commands.DeleteTag]: deleteTag,
+    [Commands.EditPathTags]: editPathTags,
+    [Commands.ChangeRootIcon]: changeRootIcon,
   };
 
   return generalCommands;

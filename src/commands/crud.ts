@@ -4,7 +4,7 @@ import * as fsExtra from 'fs-extra';
 import * as path from 'path';
 
 import * as vscode from 'vscode';
-import { isWindows, windowsInvalidName } from '../constants';
+import { Commands, isWindows, windowsInvalidName } from '../constants';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { RecentFiles } from '../RecentFiles';
 import { Settings } from '../Settings';
@@ -161,10 +161,10 @@ function getOpenCommands(treeView: vscode.TreeView<FSItem>) {
   };
 
   return {
-    openFile,
-    openToTheSide,
-    openInTerminal,
-    openFolderInNewWindow,
+    [Commands.OpenFile]: openFile,
+    [Commands.OpenToTheSide]: openToTheSide,
+    [Commands.OpenInTerminal]: openInTerminal,
+    [Commands.OpenFolderInNewWindow]: openFolderInNewWindow,
   };
 }
 
@@ -287,8 +287,8 @@ function getCreateCommands(treeView: vscode.TreeView<FSItem>, provider: TreeData
   };
 
   return {
-    createFile,
-    createFolder,
+    [Commands.CreateFile]: createFile,
+    [Commands.CreateFolder]: createFolder,
   };
 }
 
@@ -538,13 +538,13 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
   };
 
   return {
-    cutEntry,
-    copyEntry,
-    copyPath,
-    copyRelativePath,
-    copyToWorkspaceRoot,
-    pasteEntry,
-    moveToWorkspaceRoot,
+    [Commands.CutEntry]: cutEntry,
+    [Commands.CopyEntry]: copyEntry,
+    [Commands.CopyPath]: copyPath,
+    [Commands.CopyRelativePath]: copyRelativePath,
+    [Commands.CopyToWorkspaceRoot]: copyToWorkspaceRoot,
+    [Commands.PasteEntry]: pasteEntry,
+    [Commands.MoveToWorkspaceRoot]: moveToWorkspaceRoot,
   };
 }
 
@@ -739,7 +739,7 @@ function getEditCommands(treeView: vscode.TreeView<FSItem>, undoManager: UndoMan
     }
   };
 
-  return { renameEntry, deleteEntry };
+  return { [Commands.RenameEntry]: renameEntry, [Commands.DeleteEntry]: deleteEntry };
 }
 
 export function getCrudCommands(treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider, undoManager: UndoManager) {
@@ -747,7 +747,7 @@ export function getCrudCommands(treeView: vscode.TreeView<FSItem>, provider: Tre
   const createCommands = getCreateCommands(treeView, provider, undoManager);
   const clipboardCommands = getClipboardCommands(treeView, provider, undoManager);
   const bulkRenameCommands = getBulkRenameCommands(treeView, undoManager);
-  const editCommands = getEditCommands(treeView, undoManager, bulkRenameCommands.bulkRenameEntry);
+  const editCommands = getEditCommands(treeView, undoManager, bulkRenameCommands[Commands.BulkRenameEntry]);
   const undoCommands = getUndoCommands(undoManager);
 
   const crudCommands = {
