@@ -1,4 +1,5 @@
 import micromatch from 'micromatch';
+import { isCaseInsensitiveFileSystem } from '../constants';
 
 export type QuickFilter = {
   /** The glob as typed by the user. */
@@ -6,8 +7,6 @@ export type QuickFilter = {
   /** True when the absolute path of a file matches the filter. */
   matches(filePath: string): boolean;
 };
-
-const caseInsensitive = process.platform === 'win32' || process.platform === 'darwin';
 
 /**
  * Compiles a session filter glob. A glob without `/` matches the file name; a glob with `/` matches the path,
@@ -20,7 +19,7 @@ export function compileQuickFilter(input: string): { filter: QuickFilter; error?
   const normalized = glob.replace(/\\/g, '/');
   const byName = !normalized.includes('/');
   const pattern = byName || normalized.startsWith('**/') ? normalized : `**/${normalized}`;
-  const options = { dot: true, nocase: caseInsensitive, basename: byName };
+  const options = { dot: true, nocase: isCaseInsensitiveFileSystem, basename: byName };
 
   try {
     const isMatch = micromatch.matcher(pattern, options);

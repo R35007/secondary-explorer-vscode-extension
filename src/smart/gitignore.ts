@@ -2,7 +2,8 @@ import fg from 'fast-glob';
 import * as fs from 'fs';
 import micromatch from 'micromatch';
 import * as path from 'path';
-import { caseInsensitive, pathKey } from './pathUtil';
+import { isCaseInsensitiveFileSystem } from '../constants';
+import { pathKey } from './pathUtil';
 
 interface Rule {
   /** `pathKey` of the folder that contains the `.gitignore` file. */
@@ -33,7 +34,7 @@ export function parseGitignore(content: string, base: string): Rule[] {
     if (line.startsWith('/')) line = line.slice(1);
     const glob = anchored ? line : `**/${line}`;
     try {
-      rules.push({ base, negate, dirOnly, test: micromatch.matcher(glob, { dot: true, nocase: caseInsensitive }) });
+      rules.push({ base, negate, dirOnly, test: micromatch.matcher(glob, { dot: true, nocase: isCaseInsensitiveFileSystem }) });
     } catch {}
   }
   return rules;

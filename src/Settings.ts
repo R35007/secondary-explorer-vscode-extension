@@ -1,7 +1,7 @@
 import fsx from 'fs-extra';
 import path from 'path';
 import * as vscode from 'vscode';
-import { defaultExclude, defaultInclude } from './constants';
+import { DEFAULT_UNDO_DEPTH, defaultExclude, defaultInclude, MAX_UNDO_DEPTH } from './constants';
 import {
   extractVariableAndValue,
   getFormattedPatternPaths,
@@ -17,7 +17,6 @@ import { DEFAULT_ITEM_DETAILS, isItemDetails, isItemsSortBy, ItemDetails, ItemsS
 import { parseSmart, smartKindLabel } from './smart/parse';
 import { assignSmartKeys } from './smart/smartKey';
 import type { ResolvedSmart, SmartConfig } from './smart/types';
-import { DEFAULT_UNDO_DEPTH, MAX_UNDO_DEPTH } from './UndoManager';
 
 export type UserPaths = {
   basePath?: string;

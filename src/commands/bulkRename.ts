@@ -1,8 +1,7 @@
 import * as fsExtra from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { Commands } from '../constants';
-import { isWindows } from '../constants';
+import { Commands, isCaseInsensitiveFileSystem } from '../constants';
 import { FSItem } from '../FSItem';
 import { Settings } from '../Settings';
 import { Tags } from '../Tags';
@@ -23,7 +22,7 @@ import {
 } from '../utils/bulkRename';
 import type { UndoManager } from '../UndoManager';
 
-const key = makeKey(isWindows || process.platform === 'darwin');
+const key = makeKey(isCaseInsensitiveFileSystem);
 const MAX_SHOWN_ERRORS = 5;
 
 export interface RenameOutcome {

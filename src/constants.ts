@@ -66,8 +66,12 @@ export enum Commands {
 }
 
 export const isWindows = process.platform === 'win32';
+export const isCaseInsensitiveFileSystem = isWindows || process.platform === 'darwin';
 export const windowsInvalidName = /[<>:"|?*]/;
 
 export const NO_TAGS = '** no tags **';
 export const defaultInclude: string[] = ['*'];
 export const defaultExclude: string[] = ['node_modules', 'dist', 'build', 'out'];
+export const DEFAULT_UNDO_DEPTH = 20;
+export const MAX_UNDO_DEPTH = 100;
+export const WORKSPACE_FOLDER_PATHS_SETTING = 'workspaceFolderPaths';

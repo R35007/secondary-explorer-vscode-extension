@@ -1,6 +1,6 @@
 import fsx from 'fs-extra';
 import * as vscode from 'vscode';
-import { Commands } from '../constants';
+import { Commands, WORKSPACE_FOLDER_PATHS_SETTING } from '../constants';
 import { SavedWorkspaces } from '../SavedWorkspaces';
 import { Settings } from '../Settings';
 import { WorkspaceFolderSync } from '../WorkspaceFolderSync';
@@ -306,7 +306,7 @@ export function getWorkspaceCommands() {
         seen.add(pathKey(uri.fsPath));
       }
     }
-    await configuration.update('workspaceFolderPaths', paths, vscode.ConfigurationTarget.Global);
+    await configuration.update(WORKSPACE_FOLDER_PATHS_SETTING, paths, vscode.ConfigurationTarget.Global);
     vscode.window.showInformationMessage('Workspace watch paths updated. Saved Workspaces update automatically.');
   };
 

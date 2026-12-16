@@ -3,7 +3,7 @@ import * as fsx from 'fs-extra';
 import micromatch from 'micromatch';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { Commands, isWindows } from '../constants';
+import { Commands, isCaseInsensitiveFileSystem, isWindows } from '../constants';
 import { RecentFiles } from '../RecentFiles';
 import { NormalizedPaths, Settings } from '../Settings';
 import { exists, log, normalizePath } from '../utils';
@@ -27,8 +27,7 @@ const openToSideButton: vscode.QuickInputButton = { iconPath: new vscode.ThemeIc
 const removeRecentButton: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('close'), tooltip: 'Remove from Recently Opened' };
 
 const toSlashes = (p: string) => p.replace(/\\/g, '/');
-const isCaseInsensitiveFs = isWindows || process.platform === 'darwin';
-const toKey = (p: string) => (isCaseInsensitiveFs ? normalizePath(p).toLowerCase() : normalizePath(p));
+const toKey = (p: string) => (isCaseInsensitiveFileSystem ? normalizePath(p).toLowerCase() : normalizePath(p));
 
 const isInsideRoot = (key: string, rootKey: string) => {
   const base = rootKey.replace(/[\\/]+$/, '');

@@ -1,7 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { isCaseInsensitiveFileSystem } from '../../constants';
 import { expandCompanion } from '../parse';
-import { caseInsensitive, relativeTo } from '../pathUtil';
+import { relativeTo } from '../pathUtil';
 import { runPool } from '../pool';
 import { scanFiles } from '../scan';
 import { SmartQuery, SmartResult } from '../types';
@@ -47,12 +48,12 @@ export const missingCompanionQuery: SmartQuery<'missingCompanion'> = {
         let names: Set<string>;
         try {
           const entries = await fs.promises.readdir(dirs[i]);
-          names = new Set(caseInsensitive ? entries.map((n) => n.toLowerCase()) : entries);
+          names = new Set(isCaseInsensitiveFileSystem ? entries.map((n) => n.toLowerCase()) : entries);
         } catch {
           return;
         }
         for (const { filePath, companion } of wanted.get(dirs[i])!) {
-          if (names.has(caseInsensitive ? companion.toLowerCase() : companion)) continue;
+          if (names.has(isCaseInsensitiveFileSystem ? companion.toLowerCase() : companion)) continue;
           results.push({ filePath, detail: `Missing ${companion}` });
         }
       },

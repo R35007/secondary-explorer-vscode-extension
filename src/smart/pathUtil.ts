@@ -1,12 +1,11 @@
 import micromatch from 'micromatch';
-
-export const caseInsensitive = process.platform === 'win32' || process.platform === 'darwin';
+import { isCaseInsensitiveFileSystem } from '../constants';
 
 /** Pure (vscode-free) path comparison key: forward slashes, no trailing slash, case-folded on win32/darwin. */
 export function pathKey(p: string): string {
   let s = p.replace(/\\/g, '/');
   while (s.length > 1 && s.endsWith('/') && !/^[A-Za-z]:\/$/.test(s)) s = s.slice(0, -1);
-  return caseInsensitive ? s.toLowerCase() : s;
+  return isCaseInsensitiveFileSystem ? s.toLowerCase() : s;
 }
 
 export function isInside(parent: string, child: string): boolean {
@@ -27,14 +26,14 @@ export function isExcluded(relPath: string, exclude: string[]): boolean {
   if (!exclude.length) return false;
   const parts = relPath.replace(/\\/g, '/').split('/').filter(Boolean);
   for (let i = 1; i <= parts.length; i++) {
-    if (micromatch.isMatch(parts.slice(0, i).join('/'), exclude, { dot: true, nocase: caseInsensitive })) return true;
+    if (micromatch.isMatch(parts.slice(0, i).join('/'), exclude, { dot: true, nocase: isCaseInsensitiveFileSystem })) return true;
   }
   return false;
 }
 
 export function isIncluded(relPath: string, include: string[]): boolean {
   if (!include.length) return true;
-  return micromatch.isMatch(relPath.replace(/\\/g, '/'), include, { dot: true, nocase: caseInsensitive });
+  return micromatch.isMatch(relPath.replace(/\\/g, '/'), include, { dot: true, nocase: isCaseInsensitiveFileSystem });
 }
 
 /** Include/exclude check for an absolute path inside a smart root. */

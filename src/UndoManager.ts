@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { DEFAULT_UNDO_DEPTH } from './constants';
 
 export interface PathPair {
   from: string;
@@ -20,9 +21,6 @@ export interface UndoEntry {
 }
 
 export type UndoStackKind = 'undo' | 'redo';
-
-export const DEFAULT_UNDO_DEPTH = 20;
-export const MAX_UNDO_DEPTH = 100;
 
 const quoted = (p: string) => `"${path.basename(p)}"`;
 const countLabel = (items: PathPair[], pick: (item: PathPair) => string) =>

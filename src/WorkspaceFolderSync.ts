@@ -1,13 +1,13 @@
 import fsx from 'fs-extra';
 import path from 'path';
 import * as vscode from 'vscode';
+import { WORKSPACE_FOLDER_PATHS_SETTING } from './constants';
 import { SavedWorkspaces } from './SavedWorkspaces';
 import { isPathInside, log, pathKey, resolveTagPath } from './utils';
 import { isCodeWorkspaceFile } from './utils/codeWorkspace';
 import type { SavedWorkspace } from './utils/savedWorkspaces';
 import { findWorkspaceFiles, loadWorkspaceFiles } from './utils/workspaceDiscovery';
 
-const SETTING = 'workspaceFolderPaths';
 const LEGACY_SETTING = 'workspaceFolderPath';
 const DEBOUNCE_MS = 400;
 
@@ -26,7 +26,10 @@ export class WorkspaceFolderSync {
   static register(context: vscode.ExtensionContext) {
     context.subscriptions.push(
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration(`secondaryExplorer.${SETTING}`) || e.affectsConfiguration(`secondaryExplorer.${LEGACY_SETTING}`)) {
+        if (
+          e.affectsConfiguration(`secondaryExplorer.${WORKSPACE_FOLDER_PATHS_SETTING}`) ||
+          e.affectsConfiguration(`secondaryExplorer.${LEGACY_SETTING}`)
+        ) {
           void WorkspaceFolderSync.restart();
         }
       }),
@@ -39,10 +42,10 @@ export class WorkspaceFolderSync {
   /** Uses the old setting only until the new list is explicitly configured. */
   static configuredPaths(): string[] {
     const config = vscode.workspace.getConfiguration('secondaryExplorer');
-    const configured = config.inspect<string[]>(SETTING)?.globalValue;
+    const configured = config.inspect<string[]>(WORKSPACE_FOLDER_PATHS_SETTING)?.globalValue;
     if (configured !== undefined) {
       if (!Array.isArray(configured)) {
-        log(`Workspace folder sync: ${SETTING} must be an array.`);
+        log(`Workspace folder sync: ${WORKSPACE_FOLDER_PATHS_SETTING} must be an array.`);
         return [];
       }
       return configured.filter((p): p is string => typeof p === 'string');
@@ -88,7 +91,7 @@ export class WorkspaceFolderSync {
     });
     WorkspaceFolderSync.stop();
     try {
-      await vscode.workspace.getConfiguration('secondaryExplorer').update(SETTING, paths, vscode.ConfigurationTarget.Global);
+      await vscode.workspace.getConfiguration('secondaryExplorer').update(WORKSPACE_FOLDER_PATHS_SETTING, paths, vscode.ConfigurationTarget.Global);
     } finally {
       await WorkspaceFolderSync.restart();
     }

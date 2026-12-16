@@ -1,5 +1,5 @@
 import micromatch from 'micromatch';
-import { caseInsensitive } from './pathUtil';
+import { isCaseInsensitiveFileSystem } from '../constants';
 import {
   CompanionTemplate,
   DEFAULT_LIMIT,
@@ -90,7 +90,7 @@ export function parseCompanion(raw: unknown): { ok: true; value: CompanionTempla
     .join('');
   return {
     ok: true,
-    value: { template, matcher: new RegExp(`^${pattern}$`, caseInsensitive ? 'i' : ''), usesExt: template.includes('{ext}') },
+    value: { template, matcher: new RegExp(`^${pattern}$`, isCaseInsensitiveFileSystem ? 'i' : ''), usesExt: template.includes('{ext}') },
   };
 }
 
