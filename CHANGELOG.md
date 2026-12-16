@@ -4,7 +4,21 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
-## [20.0.0]
+## [20.1.0] - 2026-12-16
+
+### Auto-reveal
+
+- Auto-reveal follows the active editor tab, including image, notebook, and diff
+  tabs, and moves focus to the Secondary Explorer view.
+- Auto-reveal is now a boolean setting. Existing `"focusNoScroll"` values still
+  behave as `true`, but should be changed to `true` in settings.
+
+### Explorer refresh
+
+- Reduced unnecessary tree refreshes when files change, preventing frequent
+  background writes from repeatedly showing the loading indicator.
+
+## [20.0.0] - 2026-12-16
 
 ### Saved Workspaces
 
@@ -25,7 +39,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 }
 ```
 
-## [19.0.0]
+## [19.0.0] - 2026-12-15
 
 ### Smart Folders
 

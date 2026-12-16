@@ -2,7 +2,7 @@
   "name": "secondary-explorer",
   "displayName": "Secondary Explorer",
   "description": "Adds a secondary explorer view to manage files and folders outside the default workspace explorer.",
-  "version": "20.0.0",
+  "version": "20.1.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
@@ -1259,22 +1259,9 @@
         },
         "secondaryExplorer.autoReveal": {
           "order": 8,
-          "type": [
-            "boolean",
-            "string"
-          ],
-          "enum": [
-            true,
-            false,
-            "focusNoScroll"
-          ],
-          "enumDescriptions": [
-            "Select and reveal the active editor's file in the Secondary Explorer.",
-            "Do not reveal the active editor's file.",
-            "Select the active editor's file without moving keyboard focus. VS Code's tree API cannot suppress scrolling, so this currently behaves like `true`."
-          ],
+          "type": "boolean",
           "default": false,
-          "description": "Controls whether the Secondary Explorer selects the file of the active editor, like `explorer.autoReveal`. Only files inside a configured root or tagged path are revealed, and only while the view is visible."
+          "description": "Controls whether the Secondary Explorer selects the active editor's file and moves keyboard focus to the view. Only files inside a configured root or tagged path are revealed, and only while the view is visible."
         },
         "secondaryExplorer.rootPathSortOrder": {
           "order": 9,

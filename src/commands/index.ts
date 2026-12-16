@@ -31,4 +31,5 @@ export function registerCommands(
     context.subscriptions.push(vscode.commands.registerCommand(`secondary-explorer.${command}`, callback));
   }
   log('Commands registered');
+  return commands;
 }

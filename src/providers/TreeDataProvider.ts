@@ -57,6 +57,9 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   #tagsRefreshTimer: NodeJS.Timeout | undefined;
   /** Rendered smart roots by tree id, so a stale result refreshes only its own subtree. */
   #smartItems = new Map<string, FSItem>();
+  /** Physical rows already supplied to VS Code, indexed by path and tree id. */
+  #physicalItems = new Map<string, Map<string, FSItem>>();
+  #refreshGeneration = 0;
   #sessionFilter: QuickFilter | undefined;
   #onDidChangeFilter = new vscode.EventEmitter<QuickFilter | undefined>();
 
@@ -93,6 +96,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
   dispose() {
     clearTimeout(this.#tagsRefreshTimer);
+    this.#physicalItems.clear();
     this.#tagsListener.dispose();
     this.#smartListener.dispose();
     this.#configListener.dispose();
@@ -151,8 +155,46 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
   refresh(element?: FSItem): void {
     // A full refresh also picks up roots whose folders appeared or disappeared on disk
-    if (!element) Settings.invalidateParsedPaths();
+    if (!element) {
+      Settings.invalidateParsedPaths();
+      this.#refreshGeneration++;
+      this.#physicalItems.clear();
+    }
     this.#onDidChangeTreeData.fire(element);
+  }
+
+  /** Refresh only loaded rows affected by file-content changes. */
+  refreshChangedFiles(files: Iterable<string>): void {
+    const parents = new Map<string, FSItem>();
+    for (const fsPath of files) {
+      const changed = this.#physicalItems.get(pathKey(fsPath));
+      if (changed && [...changed.values()].some((item) => item.isRoot || !item.parent || item.parent.isTag)) {
+        this.refresh();
+        return;
+      }
+
+      const parentPath = path.dirname(fsPath);
+      if (this.hasSingleRoot && pathKey(parentPath) === pathKey(this.allPaths[0].basePath)) {
+        this.refresh();
+        return;
+      }
+      this.#physicalItems.get(pathKey(parentPath))?.forEach((item, id) => parents.set(id, item));
+      if (changed) {
+        for (const item of changed.values()) {
+          const parent = item.parent;
+          if (!parent || parent.isSmartRoot || parent.isTag) continue;
+          if (!parent.id) {
+            this.refresh();
+            return;
+          }
+          const current = this.#physicalItems.get(pathKey(parent.basePath))?.get(parent.id);
+          if (current) parents.set(parent.id, current);
+        }
+      }
+    }
+    for (const parent of parents.values()) {
+      if (parent.type === 'folder') this.refresh(parent);
+    }
   }
 
   /** True when any root shows relative times, which go stale while the tree is not re-rendered. */
@@ -627,24 +669,44 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
   async getChildren(element?: FSItem): Promise<FSItem[]> {
     try {
-      if (!element) {
-        const items = await this.renderRootItems();
-        setContext('secondaryExplorer.hasValidPaths', items.length > 0);
-        return items;
+      const generation = this.#refreshGeneration;
+      const items = await this.resolveChildren(element);
+      if (generation !== this.#refreshGeneration) return items;
+      for (const item of items) {
+        if (!item.id || !item.basePath || item.isSmartRoot || item.isMessage || item.isTag) continue;
+        let ancestor = item.parent;
+        while (ancestor && !ancestor.isSmartRoot) ancestor = ancestor.parent;
+        if (ancestor) continue;
+        const key = pathKey(item.basePath);
+        let rows = this.#physicalItems.get(key);
+        if (!rows) {
+          rows = new Map();
+          this.#physicalItems.set(key, rows);
+        }
+        rows.set(item.id, item);
       }
-      if (element.isMessage) return [];
-      if (element.isTag) {
-        const parentItem = new FSItem({ tag: element.tag });
-        if (element.tag === NO_TAGS) return await this.renderMultipleRoot(this.getUntaggedRoots(), parentItem);
-        return await this.renderTaggedItems(element.tag!, parentItem);
-      }
-      if (element.isSmartRoot) return await this.getSmartChildren(element);
-      // File nesting: return pre-computed nested children for a parent file
-      if (element.nestedChildren?.length) return element.nestedChildren;
-      return await this.getChildrenItems(element as FSItem);
+      return items;
     } catch (err) {
       log(`Something went wrong!: ${String(err)}`);
       return [];
     }
+  }
+
+  private async resolveChildren(element?: FSItem): Promise<FSItem[]> {
+    if (!element) {
+      const items = await this.renderRootItems();
+      setContext('secondaryExplorer.hasValidPaths', items.length > 0);
+      return items;
+    }
+    if (element.isMessage) return [];
+    if (element.isTag) {
+      const parentItem = new FSItem({ tag: element.tag });
+      if (element.tag === NO_TAGS) return await this.renderMultipleRoot(this.getUntaggedRoots(), parentItem);
+      return await this.renderTaggedItems(element.tag!, parentItem);
+    }
+    if (element.isSmartRoot) return await this.getSmartChildren(element);
+    // File nesting: return pre-computed nested children for a parent file
+    if (element.nestedChildren?.length) return element.nestedChildren;
+    return await this.getChildrenItems(element);
   }
 }

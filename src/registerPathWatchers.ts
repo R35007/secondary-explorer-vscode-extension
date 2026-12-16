@@ -9,15 +9,22 @@ import { log, pathKey } from './utils';
 let activeWatchers: vscode.FileSystemWatcher[] = [];
 let cleanupRegistered = false;
 let refreshTimer: NodeJS.Timeout | undefined;
+let structureChanged = false;
+const changedFiles = new Set<string>();
 
 // Builds and installs fire thousands of events; one refresh after the burst is enough
 const REFRESH_DEBOUNCE_MS = 150;
 
-function scheduleRefresh(provider: TreeDataProvider) {
+function scheduleRefresh(provider: TreeDataProvider, fsPath?: string) {
+  if (fsPath === undefined) structureChanged = true;
+  else changedFiles.add(fsPath);
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
     refreshTimer = undefined;
-    provider.refresh();
+    if (structureChanged) provider.refresh();
+    else provider.refreshChangedFiles(changedFiles);
+    structureChanged = false;
+    changedFiles.clear();
   }, REFRESH_DEBOUNCE_MS);
 }
 
@@ -31,6 +38,8 @@ export function registerPathWatchers(context: vscode.ExtensionContext, provider:
     context.subscriptions.push({
       dispose: () => {
         clearTimeout(refreshTimer);
+        structureChanged = false;
+        changedFiles.clear();
         activeWatchers.forEach((w) => w.dispose());
       },
     });
@@ -39,14 +48,17 @@ export function registerPathWatchers(context: vscode.ExtensionContext, provider:
 
   const watch = (base: string, glob: string) => {
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(base, glob));
-    const onEvent = (uri: vscode.Uri) => {
+    const onStructureChange = (uri: vscode.Uri) => {
       provider.smart.notifyFileEvent(uri);
       scheduleRefresh(provider);
     };
 
-    watcher.onDidCreate(onEvent);
-    watcher.onDidDelete(onEvent);
-    watcher.onDidChange(onEvent);
+    watcher.onDidCreate(onStructureChange);
+    watcher.onDidDelete(onStructureChange);
+    watcher.onDidChange((uri) => {
+      provider.smart.notifyFileEvent(uri);
+      scheduleRefresh(provider, uri.fsPath);
+    });
 
     activeWatchers.push(watcher);
   };
