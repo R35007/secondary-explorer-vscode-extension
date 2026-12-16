@@ -4,6 +4,17 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [20.2.0] - 2026-12-16
+
+### Invalid root paths
+
+- Added the `secondaryExplorer.showInvalidPaths` setting (default `true`). Configured
+  root paths that are missing or cannot be resolved are now listed with a warning icon
+  and an "Invalid path" description, instead of silently disappearing, so you can fix
+  or remove them. Set it to `false` to ignore invalid paths as before.
+- Added `Update Path...` (pencil icon or context menu) on an invalid root to type or
+  browse for the correct path. Invalid roots can also be hidden or removed.
+
 ## [20.1.0] - 2026-12-16
 
 ### Auto-reveal

@@ -104,7 +104,7 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration('secondaryExplorer.paths') ||
-        e.affectsConfiguration('secondaryExplorer.groupByTags') ||
+        e.affectsConfiguration('secondaryExplorer.showInvalidPaths') ||
         e.affectsConfiguration('secondaryExplorer.viewAsList') ||
         e.affectsConfiguration('secondaryExplorer.showEmptyDirectories') ||
         e.affectsConfiguration('secondaryExplorer.showUntaggedAtRoot') ||
@@ -123,6 +123,9 @@ export async function activate(context: vscode.ExtensionContext) {
           }
           provider.loadPaths();
           registerPathWatchers(context, provider, provider.allPaths);
+          updateViewTitle();
+        } else if (e.affectsConfiguration('secondaryExplorer.showInvalidPaths')) {
+          Settings.invalidateParsedPaths();
           updateViewTitle();
         }
 

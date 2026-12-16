@@ -177,6 +177,7 @@ Secondary Explorer uses the `secondaryExplorer.*` settings namespace.
 | `secondaryExplorer.viewAsList`                           | Shows items as a flat list instead of a tree.                                                                      |
 | `secondaryExplorer.showEmptyDirectories`                 | Shows or hides empty directories globally.                                                                         |
 | `secondaryExplorer.showUntaggedAtRoot`                   | Keeps untagged paths at the root instead of under a no-tags group.                                                 |
+| `secondaryExplorer.showInvalidPaths`                     | Lists missing or unresolvable root paths as invalid (default `true`) so you can update or remove them; `false` ignores them. |
 | `secondaryExplorer.addFoldersOnly`                       | When adding a file, stores its parent folder instead.                                                              |
 | `secondaryExplorer.rootPathSortOrder`                    | Sorts roots with `default`, `filesFirst`, `foldersFirst`, or `mixed`.                                              |
 | `secondaryExplorer.itemsSortOrderPattern`                | Applies global pattern-based ordering to items.                                                                    |
@@ -284,6 +285,10 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 - By default, exclude rules cover `node_modules`, `dist`, `build`, and `out`.
 - `include` applies to file patterns.
 - If a file matches `include` but also matches `exclude`, it stays excluded.
+
+### Invalid paths
+
+With `secondaryExplorer.showInvalidPaths` enabled (the default), a root whose path is missing or cannot be resolved stays in the view with a warning icon and an "Invalid path" description instead of disappearing. Use `Update Path...` (pencil icon or context menu) to type or browse for the correct path, or remove or hide the entry. Hidden roots (`"hidden": true`) are never listed. Set the setting to `false` to ignore invalid paths.
 
 ### Item details and sorting
 

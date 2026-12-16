@@ -5,7 +5,7 @@ import path from 'path';
 import * as vscode from 'vscode';
 import { NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
-import { NormalizedPaths, Settings } from '../Settings';
+import { InvalidRoot, NormalizedPaths, Settings } from '../Settings';
 import { describeSmart } from '../smart/parse';
 import { isInside, relativeTo } from '../smart/pathUtil';
 import { isSmartKey } from '../smart/smartKey';
@@ -150,7 +150,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
   /** True when the tree shows the children of one physical root directly, without a root row. */
   get hasSingleRoot() {
-    return this.allPaths.length === 1 && !this.allPaths[0].smartKey;
+    return this.allPaths.length === 1 && !this.allPaths[0].smartKey && !Settings.invalidRoots.length;
   }
 
   refresh(element?: FSItem): void {
@@ -617,7 +617,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     return await this.getChildrenItems(parent);
   }
 
-  private async renderMultipleRoot(explorerPaths = this.allPaths, parent?: FSItem) {
+  private async renderMultipleRoot(explorerPaths = this.allPaths, parent?: FSItem, invalidRoots: InvalidRoot[] = []) {
     const items: FSItem[] = [];
     for (const pathObj of explorerPaths) {
       if (pathObj.smartKey) {
@@ -629,7 +629,14 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       items.push(new FSItem({ ...pathObj, isRoot: true }, parent));
     }
     this.applyDetails(items);
-    return Settings.rootPathSortOrder === 'default' ? items : this.getRootSortedItems(items);
+    const invalidItems = this.createInvalidRoots(invalidRoots, parent);
+    if (Settings.rootPathSortOrder !== 'default') return this.getRootSortedItems([...items, ...invalidItems]);
+    // Keep invalid roots where they sit in the settings list so the user can find the entry to fix
+    return invalidItems.length ? [...items, ...invalidItems].sort((a, b) => a.rootIndex - b.rootIndex) : items;
+  }
+
+  private createInvalidRoots(roots: InvalidRoot[], parent?: FSItem) {
+    return roots.map((root) => FSItem.createInvalidRoot(root, parent, parent?.tag ?? ''));
   }
 
   async renderRootItems() {
@@ -637,13 +644,14 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     if (populatedTags.length) {
       const tagItems = populatedTags.map((tag) => new FSItem({ tag }));
       const untagged = this.getUntaggedRoots();
-      if (Settings.showUntaggedAtRoot) return [...(await this.renderMultipleRoot(untagged)), ...tagItems];
-      return untagged.length ? [...tagItems, new FSItem({ tag: NO_TAGS })] : tagItems;
+      const invalid = Settings.invalidRoots;
+      if (Settings.showUntaggedAtRoot) return [...(await this.renderMultipleRoot(untagged, undefined, invalid)), ...tagItems];
+      return untagged.length || invalid.length ? [...tagItems, new FSItem({ tag: NO_TAGS })] : tagItems;
     }
 
-    if (!this.allPaths.length) return [];
+    if (!this.allPaths.length && !Settings.invalidRoots.length) return [];
     if (this.hasSingleRoot) return await this.renderSingleRoot();
-    return await this.renderMultipleRoot();
+    return await this.renderMultipleRoot(this.allPaths, undefined, Settings.invalidRoots);
   }
 
   private getUntaggedRoots() {
@@ -701,7 +709,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     if (element.isMessage) return [];
     if (element.isTag) {
       const parentItem = new FSItem({ tag: element.tag });
-      if (element.tag === NO_TAGS) return await this.renderMultipleRoot(this.getUntaggedRoots(), parentItem);
+      if (element.tag === NO_TAGS) return await this.renderMultipleRoot(this.getUntaggedRoots(), parentItem, Settings.invalidRoots);
       return await this.renderTaggedItems(element.tag!, parentItem);
     }
     if (element.isSmartRoot) return await this.getSmartChildren(element);

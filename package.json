@@ -2,7 +2,7 @@
   "name": "secondary-explorer",
   "displayName": "Secondary Explorer",
   "description": "Adds a secondary explorer view to manage files and folders outside the default workspace explorer.",
-  "version": "20.1.0",
+  "version": "20.2.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
@@ -315,6 +315,12 @@
         "category": "Secondary Explorer",
         "title": "Hide From Explorer",
         "icon": "$(eye-closed)"
+      },
+      {
+        "command": "secondary-explorer.updateInvalidPath",
+        "category": "Secondary Explorer",
+        "title": "Update Path...",
+        "icon": "$(edit)"
       },
       {
         "command": "secondary-explorer.excludeSelected",
@@ -1251,6 +1257,12 @@
           "default": false,
           "description": "If enabled, root paths without tags will be shown at the root level instead of being grouped under 'no tags'."
         },
+        "secondaryExplorer.showInvalidPaths": {
+          "order": 7,
+          "type": "boolean",
+          "default": true,
+          "description": "Show configured root paths that are missing or cannot be resolved, marked as invalid, so you can update or remove them. When disabled, invalid root paths are ignored."
+        },
         "secondaryExplorer.addFoldersOnly": {
           "order": 8,
           "type": "boolean",
@@ -1528,6 +1540,10 @@
         },
         {
           "command": "secondary-explorer.hidePath",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.updateInvalidPath",
           "when": "false"
         },
         {
@@ -1955,13 +1971,28 @@
         },
         {
           "command": "secondary-explorer.hidePath",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|smartRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|smartRoot|invalidRoot)$/",
           "group": "5_editing@6"
         },
         {
           "command": "secondary-explorer.removePath",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|smartRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|smartRoot|invalidRoot)$/",
           "group": "5_editing@7"
+        },
+        {
+          "command": "secondary-explorer.updateInvalidPath",
+          "when": "view == secondaryExplorerView && viewItem == invalidRoot",
+          "group": "inline@1"
+        },
+        {
+          "command": "secondary-explorer.removePath",
+          "when": "view == secondaryExplorerView && viewItem == invalidRoot",
+          "group": "inline@2"
+        },
+        {
+          "command": "secondary-explorer.updateInvalidPath",
+          "when": "view == secondaryExplorerView && viewItem == invalidRoot",
+          "group": "navigation@1"
         }
       ]
     },

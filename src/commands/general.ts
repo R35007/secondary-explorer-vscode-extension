@@ -204,7 +204,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       }
       Settings.paths = Settings.paths.filter((_, index) => index !== treeViewItem.rootIndex);
       vscode.window.setStatusBarMessage('Path removed from Secondary Explorer', 1500);
-      log(`Removed root path from Secondary Explorer: ${treeViewItem.basePath}`);
+      log(`Removed root path from Secondary Explorer: ${treeViewItem.basePath || treeViewItem.label}`);
     } catch (err) {
       log(`Failed to remove root path from Secondary Explorer: ${String(err)}`);
     }
@@ -226,9 +226,72 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
 
       await Settings.updatePathConfig(treeViewItem.rootIndex, { hidden: true });
       vscode.window.setStatusBarMessage('Path set to hidden from Secondary Explorer', 1500);
-      log(`Path hidden in Secondary Explorer: ${treeViewItem.basePath}`);
+      log(`Path hidden in Secondary Explorer: ${treeViewItem.basePath || treeViewItem.label}`);
     } catch (err) {
       log(`Failed to hide path in Secondary Explorer: ${String(err)}`);
+    }
+  };
+
+  const updateInvalidPath = async (item?: FSItem) => {
+    try {
+      log('Update invalid path');
+      if (!item?.isInvalidRoot) {
+        log('Not an invalid root');
+        return;
+      }
+      const invalid = Settings.invalidRoots.find((root) => root.rootIndex === item.rootIndex);
+      if (!invalid) {
+        provider.refresh();
+        return;
+      }
+
+      const choice = await vscode.window.showQuickPick(
+        [
+          { label: '$(edit) Type a path', mode: 'type' as const },
+          { label: '$(folder-opened) Browse...', mode: 'browse' as const },
+        ],
+        { title: `Update path of "${invalid.name}"`, placeHolder: invalid.path },
+      );
+      if (!choice) return;
+
+      let newPath: string | undefined;
+      if (choice.mode === 'type') {
+        newPath = (
+          await vscode.window.showInputBox({
+            title: `Update path of "${invalid.name}"`,
+            prompt: 'Enter the path of an existing file or folder. Variables such as ${workspaceFolder} are supported.',
+            value: invalid.path,
+            validateInput: (value) => (value.trim() ? undefined : 'Enter a path.'),
+          })
+        )?.trim();
+      } else {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectFolders: true,
+          canSelectFiles: true,
+          canSelectMany: false,
+          defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri || vscode.Uri.file(process.env.HOME || process.env.USERPROFILE || ''),
+        });
+        if (!picked?.[0]) return;
+        if (!Settings.hasWorkspacePathSetting && Settings._sessionTarget === undefined) {
+          const target = await getSettingSaveTarget();
+          if (!target) return;
+          Settings._sessionTarget = target;
+        }
+        newPath = resolveVariables(
+          Settings.addFoldersOnly && fsx.statSync(picked[0].fsPath).isFile() ? path.dirname(picked[0].fsPath) : picked[0].fsPath,
+          Settings.hasWorkspacePathSetting || Settings._sessionTarget === vscode.ConfigurationTarget.Workspace,
+          Settings.useAbsolutePath,
+        );
+      }
+      if (!newPath) return;
+
+      if (await Settings.updatePathConfig(item.rootIndex, { basePath: newPath })) {
+        vscode.window.setStatusBarMessage('Path updated in Secondary Explorer', 1500);
+        log(`Updated invalid path "${invalid.path}" to "${newPath}"`);
+      }
+    } catch (err) {
+      log(`Failed to update invalid path: ${String(err)}`);
+      void vscode.window.showErrorMessage(`Could not update path: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
@@ -617,6 +680,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     addSelectedToWorkspace,
     removePath,
     hidePath,
+    updateInvalidPath,
     excludeSelected,
     assignTagToPaths,
     deleteTag,

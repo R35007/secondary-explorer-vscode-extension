@@ -3,7 +3,7 @@ import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { defaultExclude, defaultInclude, NO_TAGS } from './constants';
-import { Settings, NormalizedPaths } from './Settings';
+import { Settings, NormalizedPaths, InvalidRoot } from './Settings';
 import { describeSmart, smartKindIcon } from './smart/parse';
 import { relativeTo } from './smart/pathUtil';
 import type { ResolvedSmart } from './smart/types';
@@ -74,6 +74,8 @@ export class FSItem extends vscode.TreeItem {
   baseTooltip?: string | vscode.MarkdownString;
   hasPreviewedTooltip = false;
   isMessage = false;
+  /** True for a configured root whose path is missing; it is a message row that still knows its `rootIndex`. */
+  isInvalidRoot = false;
 
   /** True for roots defined by a query instead of a folder. */
   get isSmartRoot() {
@@ -310,6 +312,19 @@ export class FSItem extends vscode.TreeItem {
     return new FSItem({ message: { text, level, tooltip } }, parent);
   }
 
+  /** Builds a row for a configured root that cannot be shown, so it can be fixed or removed. `idScope` keeps ids unique across tag groups. */
+  static createInvalidRoot(root: InvalidRoot, parent?: FSItem, idScope = ''): FSItem {
+    const item = new FSItem({ message: { text: root.name, level: 'warning', tooltip: `${root.reason}\n${root.path}` } }, parent);
+    item.rootIndex = root.rootIndex;
+    item.isInvalidRoot = true;
+    item.contextValue = 'invalidRoot';
+    item.description = `Invalid path · ${root.reason}`;
+    item.iconPath = new vscode.ThemeIcon('warning', new vscode.ThemeColor('list.warningForeground'));
+    item.id = `invalidRoot:${idScope}|${root.rootIndex}`;
+    item.accessibilityInformation = { label: `${root.name}, invalid path. ${root.reason}` };
+    return item;
+  }
+
   static getItem(fsPath: string): FSItem | undefined {
     const normalizedFsPath = normalizePath(fsPath);
     const roots = Settings.parsedPaths;
@@ -341,7 +356,7 @@ export class FSItem extends vscode.TreeItem {
     };
 
     // Smart roots are also top-level rows, so a lone physical root is not the whole tree when smart roots exist
-    const hasSingleRoot = Settings.allParsedPaths.length === 1;
+    const hasSingleRoot = Settings.allParsedPaths.length === 1 && !Settings.invalidRoots.length;
 
     const build = (p: string): FSItem | undefined => {
       const root = findRoot(p);

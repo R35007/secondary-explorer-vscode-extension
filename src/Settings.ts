@@ -61,6 +61,15 @@ export type NormalizedPaths = {
   icon?: string;
 };
 
+/** A configured root that cannot be shown because its path is missing or cannot be resolved. */
+export type InvalidRoot = {
+  rootIndex: number;
+  name: string;
+  /** The path as written in the settings. */
+  path: string;
+  reason: string;
+};
+
 export class Settings {
   // This lives only as long as the current window/session
   public static _sessionTarget: vscode.ConfigurationTarget | undefined;
@@ -206,6 +215,9 @@ export class Settings {
   static get showUntaggedAtRoot() {
     return Settings.getSettings('showUntaggedAtRoot') as boolean;
   }
+  static get showInvalidPaths() {
+    return Settings.getSettings('showInvalidPaths') !== false;
+  }
   static get addFoldersOnly() {
     return Settings.getSettings('addFoldersOnly') as boolean;
   }
@@ -263,11 +275,20 @@ export class Settings {
 
   static #allCache: NormalizedPaths[] | undefined;
   static #physicalCache: NormalizedPaths[] | undefined;
+  static #invalidCache: InvalidRoot[] = [];
 
   /** Drops the cached roots. Call when something the roots depend on may have changed, such as the folders on disk. */
   static invalidateParsedPaths() {
     Settings.#allCache = undefined;
     Settings.#physicalCache = undefined;
+    Settings.#invalidCache = [];
+  }
+
+  /** Visible (not hidden) roots whose path is missing or unresolvable. Empty when `showInvalidPaths` is off. */
+  static get invalidRoots(): InvalidRoot[] {
+    if (!Settings.showInvalidPaths) return [];
+    void Settings.allParsedPaths;
+    return Settings.#invalidCache;
   }
 
   /** Keeps the cached roots in step with the settings and workspace folders they are resolved from. */
@@ -299,6 +320,8 @@ export class Settings {
       smartKeys.set(smartIndexes[n], key),
     );
 
+    const failures = new Map<number, string>();
+
     // get Normalized paths
     const normalized: NormalizedPaths[] = paths.map((p, index) => {
       try {
@@ -308,8 +331,14 @@ export class Settings {
           const [variable, folderName] = extractVariableAndValue(p || '${workspaceFolder}') || [];
           const interpolatedPath = interpolate(variable.replace(/\\/g, '/') || '${workspaceFolder}', interpolateObject);
 
-          if (!interpolatedPath) return {} as NormalizedPaths;
-          if (!interpolateObject.workspaceFolders.length && !path.isAbsolute(interpolatedPath)) return {} as NormalizedPaths;
+          if (!interpolatedPath) {
+            failures.set(index, 'Path cannot be resolved');
+            return {} as NormalizedPaths;
+          }
+          if (!interpolateObject.workspaceFolders.length && !path.isAbsolute(interpolatedPath)) {
+            failures.set(index, 'Path cannot be resolved because no workspace folder is open');
+            return {} as NormalizedPaths;
+          }
 
           const resolvedBasePath = normalizePath(path.resolve(interpolateObject.workspaceFolder, interpolatedPath)); // resolve with workspace folder to support multiple folders
           const basePath =
@@ -364,13 +393,25 @@ export class Settings {
         };
       } catch (err) {
         log(`Something went wrong!: ${String(err)}`);
+        failures.set(index, (err as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'Path does not exist' : 'Path cannot be resolved');
         return {} as NormalizedPaths;
       }
     });
 
     // filter only valid and exist baseFolders
-    const filtered = normalized.filter((p) => !!p && p.basePath && path.isAbsolute(p.basePath) && fsx.existsSync(p.basePath) && !p.hidden);
-    return filtered;
+    const isValid = (p: NormalizedPaths) => !!p && !!p.basePath && path.isAbsolute(p.basePath) && fsx.existsSync(p.basePath);
+    const invalid: InvalidRoot[] = [];
+    normalized.forEach((p, index) => {
+      const raw = paths[index];
+      if (isValid(p) || (typeof raw === 'object' && raw?.hidden)) return;
+      const rawPath = (typeof raw === 'string' ? raw : raw?.basePath) ?? '';
+      const [variable, folderName] = extractVariableAndValue(rawPath || '${workspaceFolder}');
+      const name = (typeof raw === 'object' && raw?.name) || folderName || path.basename(variable.replace(/\\/g, '/')) || variable;
+      invalid.push({ rootIndex: index, name, path: rawPath || '${workspaceFolder}', reason: failures.get(index) ?? 'Path does not exist' });
+    });
+    Settings.#invalidCache = invalid;
+
+    return normalized.filter((p) => isValid(p) && !p.hidden);
   }
 }
 
