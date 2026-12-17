@@ -1,4 +1,5 @@
 import fsx from 'fs-extra';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { Commands, WORKSPACE_FOLDER_PATHS_SETTING } from '../constants';
 import { SavedWorkspaces } from '../SavedWorkspaces';
@@ -26,11 +27,15 @@ const entryKey = (entry: unknown) => {
   return resolved && pathKey(resolved);
 };
 
-async function pickWorkspace(placeHolder: string, given?: SavedWorkspace): Promise<SavedWorkspace | undefined> {
+async function pickWorkspace(placeHolder: string, given?: SavedWorkspace, excludeId?: string): Promise<SavedWorkspace | undefined> {
   if (given?.id) return SavedWorkspaces.get(given.id);
-  const items = SavedWorkspaces.list().map((workspace) => ({ label: workspace.name, description: `${workspace.paths.length} paths`, workspace }));
+  const items = SavedWorkspaces.list()
+    .filter((workspace) => workspace.id !== excludeId)
+    .map((workspace) => ({ label: workspace.name, description: `${workspace.paths.length} paths`, workspace }));
   if (!items.length) {
-    vscode.window.showInformationMessage('No saved workspaces yet. Use "Save Current as Workspace" first.');
+    vscode.window.showInformationMessage(
+      excludeId ? 'No other saved workspaces to choose from.' : 'No saved workspaces yet. Use "Save Current as Workspace" first.',
+    );
     return undefined;
   }
   return (await vscode.window.showQuickPick(items, { placeHolder }))?.workspace;
@@ -204,7 +209,7 @@ export function getWorkspaceCommands() {
       return;
     }
 
-    const workspace = await pickWorkspace('Select a workspace to import its files and folders');
+    const workspace = await pickWorkspace('Select a workspace to import its files and folders', undefined, SavedWorkspaces.activeId);
     if (!workspace) return;
 
     const kept: unknown[] = [];
@@ -226,12 +231,44 @@ export function getWorkspaceCommands() {
     // Promise.all finishes out of order, so restore the saved order
     kept.sort((a, b) => workspace.paths.indexOf(a) - workspace.paths.indexOf(b));
 
-    const { next, added, duplicates } = appendPaths(Settings.paths, kept, entryKey);
-    if (added && !(await Settings.setSettings('paths', next))) return;
-
     const skipped = missing.length + unresolved.length;
     missing.forEach((p) => log(`Import "${workspace.name}": path not found: ${p}`));
     unresolved.forEach((p) => log(`Import "${workspace.name}": cannot resolve ${p} in this window.`));
+
+    if (!kept.length) {
+      await offerDetails(`Nothing to import from "${workspace.name}".${skipped ? ` ${skipped} missing or unresolved.` : ''}`, 'warn');
+      return;
+    }
+
+    const choices = kept.map((entry) => {
+      const resolved = resolveEntryPath(entry);
+      const name = isRecord(entry) && typeof entry.name === 'string' ? entry.name : undefined;
+      return isSmartEntry(entry)
+        ? { label: `$(search) ${name ?? 'Smart folder'}`, description: 'Smart folder', entry, picked: true }
+        : {
+            label: name ?? (path.basename(resolved ?? '') || resolved || ''),
+            description: resolved,
+            entry,
+            picked: true,
+          };
+    });
+    const selection = await vscode.window.showQuickPick(choices, {
+      canPickMany: true,
+      title: `Import from "${workspace.name}"`,
+      placeHolder: 'Select the files and folders to import',
+    });
+    if (!selection) return;
+    if (!selection.length) {
+      vscode.window.showInformationMessage('Nothing selected to import.');
+      return;
+    }
+
+    const { next, added, duplicates } = appendPaths(
+      Settings.paths,
+      selection.map((item) => item.entry),
+      entryKey,
+    );
+    if (added && !(await Settings.setSettings('paths', next))) return;
 
     const parts = [
       added ? `Imported ${count(added, 'path')} from "${workspace.name}".` : `Nothing new to import from "${workspace.name}".`,
