@@ -70,6 +70,11 @@ export function effectiveTags(tags: Record<string, unknown[]>): Record<string, u
 
 export const sameTags = (a: Record<string, unknown[]>, b: Record<string, unknown[]>) => stableStringify(effectiveTags(a)) === stableStringify(effectiveTags(b));
 
+/** True when two snapshots hold the same data. Unlike `isSameSnapshot`, tags without paths are ignored. */
+export function isSameState(a: WorkspaceSnapshot, b: WorkspaceSnapshot): boolean {
+  return stableStringify(a.paths) === stableStringify(b.paths) && sameTags(a.tags, b.tags) && stableStringify(a.settings) === stableStringify(b.settings);
+}
+
 /**
  * True when loading `saved` would change nothing. Only the view settings the saved workspace stores are compared,
  * because applying it leaves the others untouched (imported `.code-workspace` entries store none).
@@ -181,12 +186,14 @@ function uniqueName(workspaces: readonly SavedWorkspace[], base: string): string
  * Applies imported `.code-workspace` files to the saved list. A file that was imported before updates its
  * entry's paths only (the user's name, tags and settings stay), anything else becomes a new entry.
  * `keyOf` compares file paths, so the caller decides about case and separators.
+ * With `updateExisting` false, a file that was imported before is left untouched, so edits made in the saved list win.
  */
 export function mergeImported(
   existing: readonly SavedWorkspace[],
   incoming: readonly IncomingWorkspace[],
   keyOf: (file: string) => string,
   now = new Date().toISOString(),
+  updateExisting = true,
 ): MergeResult {
   let next = [...existing];
   let added = 0;
@@ -207,7 +214,7 @@ export function mergeImported(
         source: { path: item.file, origin: item.origin },
       });
       added++;
-    } else if (stableStringify(next[index].paths) === stableStringify(item.paths)) {
+    } else if (!updateExisting || stableStringify(next[index].paths) === stableStringify(item.paths)) {
       unchanged++;
     } else {
       next = next.map((w, i) => (i === index ? { ...w, paths: item.paths, savedAt: now } : w));

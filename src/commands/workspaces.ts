@@ -312,6 +312,7 @@ export function getWorkspaceCommands() {
 
   return {
     [Commands.SaveWorkspace]: saveWorkspace,
+    [Commands.SaveWorkspaceAs]: saveWorkspace,
     [Commands.UpdateSavedWorkspace]: updateSavedWorkspace,
     [Commands.LoadSavedWorkspace]: loadSavedWorkspace,
     [Commands.OpenSavedWorkspaceInCurrentWindow]: openSavedWorkspaceInCurrentWindow,

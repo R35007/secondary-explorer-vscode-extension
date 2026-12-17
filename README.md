@@ -349,7 +349,9 @@ first), or `type` (by extension, then name). Ties and missing values fall back t
 
 The **Saved Workspaces** view below the explorer stores named snapshots of your setup so you can switch between them.
 
-- Click `+` in the view title to save the current `secondaryExplorer.paths`, `secondaryExplorer.tags` and the view settings (grouping, list mode, empty folders, sorting and item details) as a new workspace under a unique name. Use the save icon or **Save** command in the active entry's context menu when it has changes to overwrite that saved workspace.
+- Click `+` in the view title to save the current `secondaryExplorer.paths`, `secondaryExplorer.tags` and the view settings (grouping, list mode, empty folders, sorting and item details) as a new workspace under a unique name. **Save Workspace As…** does the same from the `...` menu of the Secondary Explorer view.
+- The active workspace stays in sync with the settings. Adding or removing paths, tagging, and changing the view settings update its entry automatically. Without an active workspace, only the settings change, as before.
+- The saved workspaces file wins. When you edit and save `workspaces.json`, the active entry's paths, tags and view settings are applied to the settings, also when the window starts. If the file is not valid JSON, an error is shown and the settings are left alone. Watching `.code-workspace` files only adds new entries; it never replaces the paths of an entry that already exists.
 - Click a saved workspace to load it. The explorer reloads its paths, tags and view settings immediately. A check icon marks the active workspace; its tooltip reports unsaved changes.
 - If the current state is not saved yet, loading asks whether to save it first or discard it. Loading replaces the current tags with the saved ones.
 - Use the right-click context menu to rename or delete a workspace. Deleting

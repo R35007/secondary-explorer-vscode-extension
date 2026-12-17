@@ -54,6 +54,7 @@ export enum Commands {
   QuickFilter = 'secondary-explorer.quickFilter',
   ClearQuickFilter = 'secondary-explorer.clearQuickFilter',
   SaveWorkspace = 'secondary-explorer.saveWorkspace',
+  SaveWorkspaceAs = 'secondary-explorer.saveWorkspaceAs',
   UpdateSavedWorkspace = 'secondary-explorer.updateSavedWorkspace',
   LoadSavedWorkspace = 'secondary-explorer.loadSavedWorkspace',
   OpenSavedWorkspaceInCurrentWindow = 'secondary-explorer.openSavedWorkspaceInCurrentWindow',

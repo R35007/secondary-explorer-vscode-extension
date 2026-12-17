@@ -8,6 +8,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Workspaces
 
+- The active saved workspace now stays in sync with the settings: path, tag and view setting changes
+  are written to its entry automatically, and the save icon was removed.
+- Edits to `workspaces.json` win over the settings. Saving the file applies the active entry's paths,
+  tags and view settings, also on startup.
+- Watching `.code-workspace` files only adds new entries and no longer overwrites paths of existing ones.
+- Added `Save Workspace As…` to the Secondary Explorer view menu.
 - The view title shows the name of the chosen saved workspace and keeps it when paths or settings
   change afterwards. Without a chosen workspace, several roots are titled `Untitled (Workspace)`;
   a single folder keeps its folder name.

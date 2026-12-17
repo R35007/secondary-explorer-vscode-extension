@@ -76,6 +76,8 @@ export async function activate(context: vscode.ExtensionContext) {
 
   SavedWorkspaces.register(context);
   WorkspaceFolderSync.register(context);
+  // The saved workspaces file wins over the settings, so apply the active entry on startup
+  void SavedWorkspaces.syncActiveToSettings();
   const workspacesProvider = new SavedWorkspacesProvider();
   context.subscriptions.push(
     workspacesProvider,

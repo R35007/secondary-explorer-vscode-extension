@@ -9,6 +9,7 @@ import { log, pathKey } from './utils';
 import {
   generateId,
   IncomingWorkspace,
+  isSameState,
   matchesCurrent,
   MergeResult,
   mergeImported,
@@ -23,17 +24,26 @@ import {
 
 const FILE_NAME = 'workspaces.json';
 const ACTIVE_KEY = 'secondaryExplorer.activeSavedWorkspace';
+const AUTO_SAVE_DELAY_MS = 300;
+const AUTO_SAVE_KEYS: string[] = ['paths', 'tags', ...WORKSPACE_SETTING_KEYS];
 
 const clone = <T>(value: T): T => (value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T));
 
 /**
  * Named snapshots of the Secondary Explorer state (paths, tags and view settings).
  * They live in `<globalStorage>/SecondaryExplorer/workspaces.json` so they can be edited by hand.
+ *
+ * The active entry and the settings are kept in sync both ways. Changes made in the settings are written to the
+ * active entry, while a change to the active entry in the file is applied to the settings and wins over them.
  */
 export class SavedWorkspaces {
   private static context: vscode.ExtensionContext;
   private static items: SavedWorkspace[] = [];
   private static loadError: string | undefined;
+  private static applying = false;
+  private static reloadQueue: Promise<void> = Promise.resolve();
+  private static autoSaveTimer: NodeJS.Timeout | undefined;
+  private static autoSaveKeys = new Set<string>();
   private static readonly emitter = new vscode.EventEmitter<void>();
 
   static readonly onDidChange = SavedWorkspaces.emitter.event;
@@ -54,6 +64,11 @@ export class SavedWorkspaces {
       watcher.onDidChange(reload),
       watcher.onDidCreate(reload),
       watcher.onDidDelete(reload),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        const affected = AUTO_SAVE_KEYS.filter((key) => e.affectsConfiguration(`secondaryExplorer.${key}`));
+        if (affected.length) SavedWorkspaces.scheduleAutoSave(affected);
+      }),
+      { dispose: () => clearTimeout(SavedWorkspaces.autoSaveTimer) },
     );
   }
 
@@ -98,10 +113,14 @@ export class SavedWorkspaces {
   /** Returns false when the file is unreadable, so a hand-edited file is never overwritten by accident. */
   static canWrite(): boolean {
     if (!SavedWorkspaces.loadError) return true;
+    SavedWorkspaces.reportLoadError();
+    return false;
+  }
+
+  private static reportLoadError() {
     void vscode.window
       .showErrorMessage(`Secondary Explorer: ${FILE_NAME} could not be read (${SavedWorkspaces.loadError}). Fix it before saving.`, 'Open File')
       .then((choice) => choice && vscode.commands.executeCommand(Commands.EditSavedWorkspaces));
-    return false;
   }
 
   static async saveNew(name: string): Promise<SavedWorkspace | undefined> {
@@ -130,12 +149,16 @@ export class SavedWorkspaces {
     return SavedWorkspaces.persist(SavedWorkspaces.items.filter((w) => w.id !== id));
   }
 
-  /** Applies parsed `.code-workspace` files in one write. Nothing is written when no entry changes. */
-  static async importFiles(incoming: IncomingWorkspace[]): Promise<MergeResult | undefined> {
+  /**
+   * Applies parsed `.code-workspace` files in one write. Nothing is written when no entry changes.
+   * With `updateExisting` false, entries that were imported before keep their saved paths.
+   */
+  static async importFiles(incoming: IncomingWorkspace[], updateExisting = true): Promise<MergeResult | undefined> {
     if (!SavedWorkspaces.canWrite()) return undefined;
-    const result = mergeImported(SavedWorkspaces.items, incoming, pathKey);
+    const result = mergeImported(SavedWorkspaces.items, incoming, pathKey, new Date().toISOString(), updateExisting);
     if (result.added || result.updated) {
       if (!(await SavedWorkspaces.persist(result.next))) return undefined;
+      if (result.updated) await SavedWorkspaces.syncActiveToSettings();
     }
     return result;
   }
@@ -151,7 +174,8 @@ export class SavedWorkspaces {
       if (item.ok) incoming.push({ file: item.file, name: workspaceNameFromFile(item.file), paths: item.paths, origin });
       else failed.push({ file: item.file, error: item.error });
     }
-    const result = await SavedWorkspaces.importFiles(incoming);
+    // Watching only adds new entries, so paths edited in the saved workspaces file are never replaced by the .code-workspace file
+    const result = await SavedWorkspaces.importFiles(incoming, origin !== 'sync');
     return result && { ...result, failed };
   }
 
@@ -160,6 +184,8 @@ export class SavedWorkspaces {
     const workspace = SavedWorkspaces.get(id);
     if (!workspace) return false;
 
+    SavedWorkspaces.cancelAutoSave();
+    SavedWorkspaces.applying = true;
     try {
       const current = SavedWorkspaces.capture();
       if (stableStringify(current.paths) !== stableStringify(workspace.paths)) {
@@ -181,11 +207,23 @@ export class SavedWorkspaces {
       log(`Saved workspaces: failed to apply "${workspace.name}": ${String(err)}`);
       vscode.window.showErrorMessage(`Secondary Explorer: could not load "${workspace.name}". ${String(err)}`);
       return false;
+    } finally {
+      SavedWorkspaces.applying = false;
     }
 
     await SavedWorkspaces.setActive(id);
     return true;
   }
+
+  /** Makes the settings match the active entry, because the saved workspaces file wins over the settings. */
+  static async syncActiveToSettings(): Promise<void> {
+    const id = SavedWorkspaces.activeId;
+    const workspace = id && SavedWorkspaces.get(id);
+    if (!workspace || matchesCurrent(workspace, SavedWorkspaces.capture())) return;
+    log(`Saved workspaces: applying "${workspace.name}" to the settings.`);
+    await SavedWorkspaces.apply(workspace.id);
+  }
+
 
   /** Creates the file when missing so the user can open and edit it. */
   static async ensureFile(): Promise<string> {
@@ -196,6 +234,42 @@ export class SavedWorkspaces {
   }
 
   // ---------- Internals ----------
+
+  private static cancelAutoSave() {
+    clearTimeout(SavedWorkspaces.autoSaveTimer);
+    SavedWorkspaces.autoSaveTimer = undefined;
+    SavedWorkspaces.autoSaveKeys.clear();
+  }
+
+  /** Settings changes made while an entry is active are written to it. Nothing happens without an active entry. */
+  private static scheduleAutoSave(keys: string[]) {
+    if (SavedWorkspaces.applying || !SavedWorkspaces.activeId) return;
+    keys.forEach((key) => SavedWorkspaces.autoSaveKeys.add(key));
+    clearTimeout(SavedWorkspaces.autoSaveTimer);
+    SavedWorkspaces.autoSaveTimer = setTimeout(() => void SavedWorkspaces.autoSave(), AUTO_SAVE_DELAY_MS);
+  }
+
+  private static async autoSave() {
+    const keys = SavedWorkspaces.autoSaveKeys;
+    SavedWorkspaces.autoSaveTimer = undefined;
+    SavedWorkspaces.autoSaveKeys = new Set();
+
+    const id = SavedWorkspaces.activeId;
+    const workspace = id && SavedWorkspaces.get(id);
+    if (!workspace || SavedWorkspaces.applying) return;
+
+    // A view setting the entry does not store yet is added when the user changes it
+    const addsSetting = WORKSPACE_SETTING_KEYS.some((key) => keys.has(key) && workspace.settings[key] === undefined);
+    if (!addsSetting && matchesCurrent(workspace, SavedWorkspaces.capture())) return;
+    if (!SavedWorkspaces.canWrite()) return;
+
+    const file = vscode.Uri.file(SavedWorkspaces.filePath).fsPath;
+    if (vscode.workspace.textDocuments.some((doc) => doc.isDirty && doc.uri.fsPath === file)) {
+      log(`Saved workspaces: ${FILE_NAME} has unsaved edits, so "${workspace.name}" was not updated from the settings.`);
+      return;
+    }
+    await SavedWorkspaces.overwrite(workspace.id);
+  }
 
   private static async setActive(id: string | undefined) {
     await SavedWorkspaces.context.globalState.update(ACTIVE_KEY, id);
@@ -227,7 +301,14 @@ export class SavedWorkspaces {
     }
   }
 
-  private static async reload() {
+  /** Runs one reload at a time, because a single save raises several watcher events that would otherwise each apply the file and prompt. */
+  private static reload(): Promise<void> {
+    SavedWorkspaces.reloadQueue = SavedWorkspaces.reloadQueue.then(() => SavedWorkspaces.doReload()).catch((err) => log(`Saved workspaces: reload failed: ${String(err)}`));
+    return SavedWorkspaces.reloadQueue;
+  }
+
+  private static async doReload() {
+    const activeBefore = SavedWorkspaces.activeEntry();
     try {
       const exists = await fsx.pathExists(SavedWorkspaces.filePath);
       SavedWorkspaces.accept(exists ? await fsx.readFile(SavedWorkspaces.filePath, 'utf8') : undefined);
@@ -236,6 +317,22 @@ export class SavedWorkspaces {
       log(`Saved workspaces: failed to read ${FILE_NAME}: ${String(err)}`);
     }
     SavedWorkspaces.emitter.fire();
+
+    if (SavedWorkspaces.loadError) {
+      SavedWorkspaces.reportLoadError();
+      return;
+    }
+    // The file was edited, so it wins over any settings change that is still waiting to be saved
+    const activeAfter = SavedWorkspaces.activeEntry();
+    if (activeBefore && activeAfter && !isSameState(activeBefore, activeAfter)) {
+      SavedWorkspaces.cancelAutoSave();
+      await SavedWorkspaces.syncActiveToSettings();
+    }
+  }
+
+  private static activeEntry() {
+    const id = SavedWorkspaces.activeId;
+    return id ? SavedWorkspaces.get(id) : undefined;
   }
 
   /** Keeps the last good list when the file cannot be parsed, so a typo does not empty the view. */

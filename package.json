@@ -52,9 +52,14 @@
         "icon": "$(add)"
       },
       {
+        "command": "secondary-explorer.saveWorkspaceAs",
+        "category": "Secondary Explorer",
+        "title": "Save Workspace As…"
+      },
+      {
         "command": "secondary-explorer.updateSavedWorkspace",
         "category": "Secondary Explorer",
-        "title": "Save",
+        "title": "Update Saved Workspace",
         "icon": "$(save)"
       },
       {
@@ -1793,19 +1798,14 @@
           "command": "secondary-explorer.importWorkspaceFolders",
           "when": "view == secondaryExplorerView",
           "group": "secondaryExplorer@12"
+        },
+        {
+          "command": "secondary-explorer.saveWorkspaceAs",
+          "when": "view == secondaryExplorerView",
+          "group": "secondaryExplorer@13"
         }
       ],
       "view/item/context": [
-        {
-          "command": "secondary-explorer.updateSavedWorkspace",
-          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /(^|\\.)dirty(\\.|$)/",
-          "group": "inline@0"
-        },
-        {
-          "command": "secondary-explorer.updateSavedWorkspace",
-          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /(^|\\.)dirty(\\.|$)/",
-          "group": "navigation@0"
-        },
         {
           "command": "secondary-explorer.openSavedWorkspaceInCurrentWindow",
           "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^savedWorkspace/",

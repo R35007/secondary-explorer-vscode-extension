@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   appendPaths,
   isSameSnapshot,
+  isSameState,
   matchesCurrent,
   mergeImported,
   parseSavedWorkspaces,
@@ -25,6 +26,13 @@ describe('saved workspaces', () => {
     const a = { paths: [{ basePath: 'a', name: 'A' }], tags: { x: ['p'], y: [] }, settings: { viewAsList: true, groupByTags: false } };
     const b = { paths: [{ name: 'A', basePath: 'a' }], tags: { y: [], x: ['p'] }, settings: { groupByTags: false, viewAsList: true } };
     assert.equal(isSameSnapshot(a, b), true);
+  });
+
+  it('treats snapshots as the same state only when every stored value matches', () => {
+    const current = { paths: ['a'], tags: { '⭐ Favorite': [], Work: ['a'] }, settings: { viewAsList: true } };
+    assert.equal(isSameState({ paths: ['a'], tags: { Work: ['a'] }, settings: { viewAsList: true } }, current), true);
+    assert.equal(isSameState({ paths: ['a'], tags: { Work: ['a'] }, settings: {} }, current), false);
+    assert.equal(isSameState({ paths: ['a', 'b'], tags: { Work: ['a'] }, settings: { viewAsList: true } }, current), false);
   });
 
   it('ignores view settings a saved workspace does not store when checking for changes', () => {
@@ -101,6 +109,16 @@ describe('saved workspaces', () => {
       assert.equal(changed.next[0].name, 'Mine');
       assert.deepEqual(changed.next[0].tags, { x: [] });
       assert.deepEqual(changed.next[0].paths, ['/b']);
+    });
+
+    it('keeps the saved paths of a known file when updating is turned off', () => {
+      const first = mergeImported([], [incoming('/w/app.code-workspace')], key, 't1').next;
+      const result = mergeImported(first, [incoming('/w/app.code-workspace', ['/b'])], key, 't2', false);
+      assert.deepEqual([result.added, result.updated, result.unchanged], [0, 0, 1]);
+      assert.deepEqual(result.next[0].paths, ['/a']);
+
+      const added = mergeImported(first, [incoming('/w/other.code-workspace')], key, 't2', false);
+      assert.equal(added.added, 1);
     });
 
     it('keeps the source through the file format', () => {

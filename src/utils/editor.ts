@@ -30,20 +30,30 @@ export function getWorkspaceFolderIndex(fsPath: string): number | undefined {
   const index = vscode.workspace.workspaceFolders?.findIndex((f) => f.uri.toString() === folder.uri.toString());
   return index;
 }
-export async function getSettingSaveTarget() {
-  const choice = await vscode.window.showInformationMessage(
-    'Secondary Explorer Settings',
-    {
-      modal: true,
-      detail: `Where should new settings be saved for this session?
-              You won't be prompted again if the setting is already available in your workspace.`,
-    },
-    'User (Global)',
-    'Workspace',
-  );
+let pendingSaveTarget: Promise<vscode.ConfigurationTarget | undefined> | undefined;
 
-  if (!choice) return;
-  return choice === 'Workspace' ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+/** Callers that ask while the prompt is already open share its single answer instead of stacking more prompts. */
+export function getSettingSaveTarget(): Promise<vscode.ConfigurationTarget | undefined> {
+  pendingSaveTarget ??= (async () => {
+    try {
+      const choice = await vscode.window.showInformationMessage(
+        'Secondary Explorer Settings',
+        {
+          modal: true,
+          detail: `Where should new settings be saved for this session?
+              You won't be prompted again if the setting is already available in your workspace.`,
+        },
+        'User (Global)',
+        'Workspace',
+      );
+
+      if (!choice) return undefined;
+      return choice === 'Workspace' ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+    } finally {
+      pendingSaveTarget = undefined;
+    }
+  })();
+  return pendingSaveTarget;
 }
 
 export async function pickTags(existingTags: string[], preSelectedTags: string[] = []): Promise<string[] | undefined> {
