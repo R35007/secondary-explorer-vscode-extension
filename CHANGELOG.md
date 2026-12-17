@@ -4,6 +4,13 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [20.3.0]
+
+### Properties
+
+- Added a `Properties` entry to the right-click menu of roots, files and folders. It runs the
+  `properties.show` command and is shown only when the `Thinker.properties` extension is installed.
+
 ## [20.2.0] - 2026-12-16
 
 ### Invalid root paths

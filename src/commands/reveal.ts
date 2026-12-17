@@ -55,7 +55,23 @@ export function getRevealCommands(treeView: vscode.TreeView<FSItem>, provider: T
     log(`Revealed in file explorer: ${treeViewItem.basePath}`);
   };
 
+  const showProperties = async (item?: FSItem, selected?: FSItem[]) => {
+    try {
+      const items = selected?.length ? selected : item ? [item] : getSelectedItems(treeView);
+      const target = items[0];
+      if (items.length !== 1 || !target.basePath || target.isTag || target.isMessage || target.isInvalidRoot || target.isSmartRoot) {
+        log('Properties requires a single file or folder');
+        return;
+      }
+      const uri = vscode.Uri.file(target.basePath);
+      await vscode.commands.executeCommand('properties.show', uri, [uri]);
+    } catch (err) {
+      log(`Failed to show properties: ${String(err)}`);
+    }
+  };
+
   const revealCommands = {
+    [Commands.ShowProperties]: showProperties,
     [Commands.RevealInExplorerView]: revealInExplorerView,
     [Commands.RevealInSecondaryExplorer]: revealInSecondaryExplorer,
     [Commands.RevealInFileExplorer]: revealInFileExplorer,

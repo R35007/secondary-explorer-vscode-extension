@@ -35,6 +35,11 @@ export async function activate(context: vscode.ExtensionContext) {
   await setContext('secondaryExplorer.hasValidPaths', false);
   await setContext('secondaryExplorer.isFiltered', false);
 
+  // The Properties menu entry only makes sense when its extension is installed
+  const syncPropertiesContext = () => setContext('secondaryExplorer.hasPropertiesExtension', !!vscode.extensions.getExtension('Thinker.properties'));
+  await syncPropertiesContext();
+  context.subscriptions.push(vscode.extensions.onDidChange(() => void syncPropertiesContext()));
+
   RecentFiles.init(context);
   const gitService = new GitService();
   const smartService = new SmartService(() => RecentFiles.list, gitService);

@@ -21,6 +21,7 @@ type FileEntry = {
   recentIndex: number;
 };
 type FileQuickPickItem = vscode.QuickPickItem & { filePath: string };
+type SearchQuickPickItem = FileQuickPickItem | (vscode.QuickPickItem & { kind: vscode.QuickPickItemKind.Separator });
 type Root = { config: NormalizedPaths; key: string; isFile: boolean };
 
 const openToSideButton: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('split-horizontal'), tooltip: 'Open to the Side' };
@@ -141,7 +142,7 @@ function rank(entry: FileEntry, query: string): number {
 }
 
 function toItem(entry: FileEntry): FileQuickPickItem {
-  const details = [entry.isRecent ? 'recently opened' : undefined, entry.alias, entry.location].filter(Boolean);
+  const details = [entry.alias, entry.location].filter(Boolean);
   return {
     label: entry.name,
     description: details.join('  ·  '),
@@ -153,6 +154,12 @@ function toItem(entry: FileEntry): FileQuickPickItem {
   };
 }
 
+function toItems(entries: FileEntry[]): SearchQuickPickItem[] {
+  const items: SearchQuickPickItem[] = entries.map(toItem);
+  if (entries[0]?.isRecent) items.unshift({ label: 'recently opened', kind: vscode.QuickPickItemKind.Separator });
+  return items;
+}
+
 export function getSearchCommands() {
   const searchFiles = async () => {
     if (!Settings.parsedPaths.length) {
@@ -161,7 +168,7 @@ export function getSearchCommands() {
     }
 
     const roots = getRoots();
-    const quickPick = vscode.window.createQuickPick<FileQuickPickItem>();
+    const quickPick = vscode.window.createQuickPick<SearchQuickPickItem>();
     quickPick.placeholder = 'Search files in Secondary Explorer';
     quickPick.matchOnDescription = false;
 
@@ -182,13 +189,13 @@ export function getSearchCommands() {
       });
     };
 
-    const buildItems = (): FileQuickPickItem[] => {
+    const buildItems = (): SearchQuickPickItem[] => {
       const query = quickPick.value.trim().toLowerCase();
       const recents = RecentFiles.list;
       const recentIndexOf = new Map(recents.map((p, i) => [toKey(p), i]));
       const recentEntries = recents.map((p, i) => createEntry(p, roots, i));
 
-      if (!query) return recentEntries.map(toItem);
+      if (!query) return toItems(recentEntries);
 
       const entries = new Map<string, FileEntry>();
       for (const entry of scannedEntries) {
@@ -199,7 +206,7 @@ export function getSearchCommands() {
       // Recents stay searchable while the scan is running
       recentEntries.forEach((e) => entries.set(toKey(e.filePath), e));
 
-      return [...entries.values()]
+      const rankedEntries = [...entries.values()]
         .map((entry) => ({ entry, score: rank(entry, query) }))
         .filter((r) => r.score >= 0)
         .sort((a, b) => {
@@ -209,7 +216,8 @@ export function getSearchCommands() {
           return a.entry.name.localeCompare(b.entry.name);
         })
         .slice(0, MAX_RESULTS)
-        .map((r) => toItem(r.entry));
+        .map((r) => r.entry);
+      return toItems(rankedEntries);
     };
 
     const openFile = async (filePath: string, toSide: boolean) => {
@@ -230,9 +238,10 @@ export function getSearchCommands() {
     });
     quickPick.onDidAccept(() => {
       const picked = quickPick.selectedItems[0];
-      if (picked) void openFile(picked.filePath, false);
+      if (picked && 'filePath' in picked) void openFile(picked.filePath, false);
     });
     quickPick.onDidTriggerItemButton(async ({ item, button }) => {
+      if (!('filePath' in item)) return;
       if (button === openToSideButton) return openFile(item.filePath, true);
       await RecentFiles.remove(item.filePath);
       quickPick.items = buildItems();

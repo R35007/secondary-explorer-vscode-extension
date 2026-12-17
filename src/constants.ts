@@ -37,6 +37,7 @@ export enum Commands {
   RevealInExplorerView = 'secondary-explorer.revealInExplorerView',
   RevealInSecondaryExplorer = 'secondary-explorer.revealInSecondaryExplorer',
   RevealInFileExplorer = 'secondary-explorer.revealInFileExplorer',
+  ShowProperties = 'secondary-explorer.showProperties',
   ViewAsList = 'secondary-explorer.viewAsList',
   ViewAsTree = 'secondary-explorer.viewAsTree',
   ShowEmptyDirectories = 'secondary-explorer.showEmptyDirectories',
