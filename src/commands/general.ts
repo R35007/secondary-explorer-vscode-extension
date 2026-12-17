@@ -8,7 +8,7 @@ import { Settings, UserPaths } from '../Settings';
 import { buildRegex, parseCompanion, parseSince, parseSize, parseSource, smartKindIcon, smartKindLabel } from '../smart/parse';
 import { DEFAULT_LIMIT, DEFAULT_LIMIT_RECENT, MAX_LIMIT, SMART_KINDS, SmartConfig, SmartKind } from '../smart/types';
 import { Tags } from '../Tags';
-import { getSelectedItems, getSettingSaveTarget, isPathInside, log, normalizePath, pathKey, pickPaths, pickTags, resolveVariables } from '../utils';
+import { getSelectedItems, isPathInside, log, normalizePath, pathKey, pickPaths, pickTags, resolveVariables } from '../utils';
 import { pickRootIcon } from './iconPicker';
 
 const SMART_KIND_DESCRIPTIONS: Record<SmartKind, string> = {
@@ -66,14 +66,10 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         return;
       }
 
-      // 2. If we haven't asked the user in THIS session yet, prompt them
-      if (!Settings.hasWorkspacePathSetting && Settings._sessionTarget === undefined) {
-        const choice = await getSettingSaveTarget();
-        if (!choice) {
-          log('Cancelled');
-          return;
-        }
-        Settings._sessionTarget = choice;
+      const target = await Settings.resolveWriteTarget('paths');
+      if (target === undefined) {
+        log('Cancelled');
+        return;
       }
 
       const pathsToAdd = picked
@@ -81,7 +77,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         .map((u) =>
           resolveVariables(
             Settings.addFoldersOnly && fsx.statSync(u.fsPath).isFile() ? path.dirname(u.fsPath) : u.fsPath,
-            Settings.hasWorkspacePathSetting || Settings._sessionTarget === vscode.ConfigurationTarget.Workspace,
+            target === vscode.ConfigurationTarget.Workspace,
             Settings.useAbsolutePath,
           ),
         )
@@ -92,7 +88,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         return;
       }
 
-      Settings.paths = [...Settings.paths, ...pathsToAdd];
+      await Settings.setSettings('paths', [...Settings.paths, ...pathsToAdd], target);
       log(`Added paths to Secondary Explorer: ${pathsToAdd.join(', ')}`);
     } catch (err) {
       log(`Failed to add paths to Secondary Explorer: ${String(err)}`);
@@ -115,14 +111,10 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
 
       const uris: vscode.Uri[] = isVsCodeUri ? ([arg] as vscode.Uri[]) : treeViewItem ? [vscode.Uri.file(treeViewItem.basePath)] : [];
 
-      // 2. If we haven't asked the user in THIS session yet, prompt them
-      if (!Settings.hasWorkspacePathSetting && Settings._sessionTarget === undefined) {
-        const choice = await getSettingSaveTarget();
-        if (!choice) {
-          log('Cancelled');
-          return;
-        }
-        Settings._sessionTarget = choice;
+      const target = await Settings.resolveWriteTarget('paths');
+      if (target === undefined) {
+        log('Cancelled');
+        return;
       }
 
       const pathsToAdd = uris
@@ -130,7 +122,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         .map((u) =>
           resolveVariables(
             Settings.addFoldersOnly && fsx.statSync(u.fsPath).isFile() ? path.dirname(u.fsPath) : u.fsPath,
-            Settings.hasWorkspacePathSetting || Settings._sessionTarget === vscode.ConfigurationTarget.Workspace,
+            target === vscode.ConfigurationTarget.Workspace,
             Settings.useAbsolutePath,
           ),
         )
@@ -141,7 +133,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         return;
       }
 
-      Settings.paths = [...Settings.paths, ...pathsToAdd];
+      await Settings.setSettings('paths', [...Settings.paths, ...pathsToAdd], target);
       log(`Added paths to Secondary Explorer: ${pathsToAdd.join(', ')}`);
     } catch (err) {
       log(`Failed to add paths to Secondary Explorer: ${String(err)}`);
@@ -255,6 +247,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       if (!choice) return;
 
       let newPath: string | undefined;
+      let target: vscode.ConfigurationTarget | undefined;
       if (choice.mode === 'type') {
         newPath = (
           await vscode.window.showInputBox({
@@ -272,20 +265,17 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
           defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri || vscode.Uri.file(process.env.HOME || process.env.USERPROFILE || ''),
         });
         if (!picked?.[0]) return;
-        if (!Settings.hasWorkspacePathSetting && Settings._sessionTarget === undefined) {
-          const target = await getSettingSaveTarget();
-          if (!target) return;
-          Settings._sessionTarget = target;
-        }
+        target = await Settings.resolveWriteTarget('paths');
+        if (target === undefined) return;
         newPath = resolveVariables(
           Settings.addFoldersOnly && fsx.statSync(picked[0].fsPath).isFile() ? path.dirname(picked[0].fsPath) : picked[0].fsPath,
-          Settings.hasWorkspacePathSetting || Settings._sessionTarget === vscode.ConfigurationTarget.Workspace,
+          target === vscode.ConfigurationTarget.Workspace,
           Settings.useAbsolutePath,
         );
       }
       if (!newPath) return;
 
-      if (await Settings.updatePathConfig(item.rootIndex, { basePath: newPath })) {
+      if (await Settings.updatePathConfig(item.rootIndex, { basePath: newPath }, target)) {
         vscode.window.setStatusBarMessage('Path updated in Secondary Explorer', 1500);
         log(`Updated invalid path "${invalid.path}" to "${newPath}"`);
       }
@@ -455,7 +445,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
   };
 
   const openSettings = () => {
-    const showWorkspaceSetting = Settings.hasWorkspacePathSetting || Settings._sessionTarget === vscode.ConfigurationTarget.Workspace;
+    const showWorkspaceSetting = Settings.usesWorkspaceTarget;
     vscode.commands.executeCommand(
       showWorkspaceSetting ? 'workbench.action.openWorkspaceSettings' : 'workbench.action.openSettings',
       ' @ext:thinker.secondary-explorer ',
@@ -615,15 +605,12 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         return;
       }
 
-      const hasWorkspaceTarget = () => Settings.hasWorkspacePathSetting || Settings._sessionTarget === vscode.ConfigurationTarget.Workspace;
-      if (!Settings.hasWorkspacePathSetting && Settings._sessionTarget === undefined) {
-        const choice = await getSettingSaveTarget();
-        if (!choice) {
-          log('Cancelled');
-          return;
-        }
-        Settings._sessionTarget = choice;
+      const target = await Settings.resolveWriteTarget('paths');
+      if (target === undefined) {
+        log('Cancelled');
+        return;
       }
+      const hasWorkspaceTarget = () => target === vscode.ConfigurationTarget.Workspace;
 
       const folders = vscode.workspace.workspaceFolders ?? [];
       const folderItems: { label: string; description?: string; basePath?: string }[] = folders.map((folder, i) => ({
@@ -655,7 +642,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       if (name === undefined) return;
 
       const entry: UserPaths = { basePath, name: name.trim() || defaultName, smart };
-      if (!(await Settings.setSettings('paths', [...Settings.paths, entry]))) return;
+      if (!(await Settings.setSettings('paths', [...Settings.paths, entry], target))) return;
       log(`Added smart folder "${entry.name}" (${kind})`);
     } catch (err) {
       log(`Failed to add smart folder: ${String(err)}`);

@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { NO_TAGS } from './constants';
 import { Settings } from './Settings';
 import { isSmartKey } from './smart/smartKey';
-import { getSettingSaveTarget, log, pathKey, resolveTagPath, resolveVariables } from './utils';
+import { log, pathKey, resolveTagPath, resolveVariables } from './utils';
 
 type TagRecord = Record<string, unknown>;
 type Pair = [tag: string, fsPath: string];
@@ -212,7 +212,8 @@ export class Tags {
         if (own) values.set(scope, own);
       }
       const changed = new Set<ScopeName>();
-
+      // one prompt per change, even when `saveTarget` is "always"
+      let promptedScope: ScopeName | undefined;
       for (const [tag, fsPath] of remove) {
         const key = pathKey(fsPath);
         values.forEach((value, scope) => {
@@ -233,8 +234,9 @@ export class Tags {
         });
         if (alreadyTagged) continue;
 
-        const scope = await Tags.pickWriteScope(tag, values);
+        const scope = await Tags.pickWriteScope(tag, values, promptedScope);
         if (!scope) return false;
+        promptedScope = scope;
 
         const value = values.get(scope) ?? {};
         const existing = value[tag];
@@ -284,18 +286,15 @@ export class Tags {
     return Object.fromEntries(Object.entries(raw).map(([tag, entries]) => [tag, Array.isArray(entries) ? [...entries] : entries]));
   }
 
-  private static async pickWriteScope(tag: string, values: Map<ScopeName, TagRecord>): Promise<ScopeName | undefined> {
+  private static async pickWriteScope(tag: string, values: Map<ScopeName, TagRecord>, promptedScope?: ScopeName): Promise<ScopeName | undefined> {
     if (values.get('workspace')?.[tag] !== undefined) return 'workspace';
     if (values.get('global')?.[tag] !== undefined) return 'global';
     if (values.has('workspace')) return 'workspace';
     if (!vscode.workspace.workspaceFolders?.length) return 'global';
-
-    if (Settings._sessionTarget === undefined) {
-      const choice = await getSettingSaveTarget();
-      if (!choice) return undefined;
-      Settings._sessionTarget = choice;
-    }
-    return Settings._sessionTarget === vscode.ConfigurationTarget.Workspace ? 'workspace' : 'global';
+    if (promptedScope) return promptedScope;
+    const target = await Settings.resolveSaveTarget();
+    if (target === undefined) return undefined;
+    return target === vscode.ConfigurationTarget.Workspace ? 'workspace' : 'global';
   }
 
   private static async write(changed: Map<ScopeName, TagRecord>): Promise<boolean> {

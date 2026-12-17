@@ -148,7 +148,7 @@ export class FSItem extends vscode.TreeItem {
         tooltip.appendMarkdown(`#### **Unorganized Paths**\n\n`);
         tooltip.appendMarkdown(`This group contains all root paths that currently have no tags assigned.\n\n`);
 
-        const showWorkspaceSetting = Settings.hasWorkspacePathSetting || Settings._sessionTarget === vscode.ConfigurationTarget.Workspace;
+        const showWorkspaceSetting = Settings.usesWorkspaceTarget;
 
         // 2. Add the link to settings
         // The syntax is [Label](command:commandId?args)

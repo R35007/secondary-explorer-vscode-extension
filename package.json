@@ -2,7 +2,7 @@
   "name": "secondary-explorer",
   "displayName": "Secondary Explorer",
   "description": "Adds a secondary explorer view to manage files and folders outside the default workspace explorer.",
-  "version": "20.3.0",
+  "version": "21.0.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
@@ -1227,6 +1227,24 @@
           "type": "boolean",
           "default": false,
           "description": "When adding items to the explorer, use the full absolute path instead of workspace-relative variables."
+        },
+        "secondaryExplorer.saveTarget": {
+          "order": 2,
+          "type": "string",
+          "default": "once",
+          "enum": [
+            "always",
+            "once",
+            "global",
+            "workspace"
+          ],
+          "enumDescriptions": [
+            "Ask every time a change needs to be saved whether to use User (Global) or Workspace settings.",
+            "Ask once per session and reuse the chosen location.",
+            "Always save to User (Global) settings without asking.",
+            "Always save to Workspace settings without asking (falls back to User settings when no workspace is open)."
+          ],
+          "description": "Where changes made in the Secondary Explorer (paths, tags, options) are saved. A setting that already exists in the workspace is always updated there."
         },
         "secondaryExplorer.deleteBehavior": {
           "order": 3,

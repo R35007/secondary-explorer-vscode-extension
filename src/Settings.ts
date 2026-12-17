@@ -73,6 +73,11 @@ export class Settings {
   // This lives only as long as the current window/session
   public static _sessionTarget: vscode.ConfigurationTarget | undefined;
 
+  static get saveTargetMode(): 'always' | 'once' | 'global' | 'workspace' {
+    const mode = Settings.getSettings('saveTarget');
+    return mode === 'always' || mode === 'global' || mode === 'workspace' ? mode : 'once';
+  }
+
   static get configuration() {
     return vscode.workspace.getConfiguration('secondaryExplorer');
   }
@@ -112,30 +117,48 @@ export class Settings {
     return best?.root;
   }
 
-  /** Where a write of `key` goes: the workspace if it already has the setting, otherwise the session choice (asked once). */
-  static async resolveWriteTarget(key: string): Promise<vscode.ConfigurationTarget | undefined> {
-    // 1. If the setting already exists in the workspace, update it there (No prompt)
-    if (Settings.hasWorkspaceSetting(key)) return vscode.ConfigurationTarget.Workspace;
+  /** Resolves where a change is saved from `saveTarget`; returns undefined if the user dismissed the prompt. */
+  static async resolveSaveTarget(): Promise<vscode.ConfigurationTarget | undefined> {
+    // Workspace settings cannot be written without an open workspace
+    if (!vscode.workspace.workspaceFolders?.length) return vscode.ConfigurationTarget.Global;
 
-    // 2. If we haven't asked the user in THIS session yet, prompt them
-    if (Settings._sessionTarget === undefined) {
-      const choice = await getSettingSaveTarget();
-      if (!choice) return undefined;
-      Settings._sessionTarget = choice;
-    }
+    const mode = Settings.saveTargetMode;
+    if (mode === 'global') return vscode.ConfigurationTarget.Global;
+    if (mode === 'workspace') return vscode.ConfigurationTarget.Workspace;
+    if (mode === 'once' && Settings._sessionTarget !== undefined) return Settings._sessionTarget;
 
-    // 3. Save using the choice made in this session
+    const choice = await getSettingSaveTarget();
+    if (choice !== undefined) Settings._sessionTarget = choice;
+    return choice;
+  }
+
+  /** The target used when `saveTarget` does not prompt, or the last prompted choice. */
+  static get preferredTarget(): vscode.ConfigurationTarget | undefined {
+    const mode = Settings.saveTargetMode;
+    if (mode === 'global') return vscode.ConfigurationTarget.Global;
+    if (mode === 'workspace') return vscode.workspace.workspaceFolders?.length ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
     return Settings._sessionTarget;
   }
 
-  static async setSettings(key: string, val: any): Promise<boolean> {
-    const target = await Settings.resolveWriteTarget(key);
+  /** Whether paths are (or will be) stored in workspace settings, so workspace variables are appropriate. */
+  static get usesWorkspaceTarget() {
+    return Settings.hasWorkspacePathSetting || Settings.preferredTarget === vscode.ConfigurationTarget.Workspace;
+  }
+
+  /** Where a write of `key` goes: the workspace if it already has the setting, otherwise per `saveTarget`. */
+  static async resolveWriteTarget(key: string): Promise<vscode.ConfigurationTarget | undefined> {
+    if (Settings.hasWorkspaceSetting(key)) return vscode.ConfigurationTarget.Workspace;
+    return Settings.resolveSaveTarget();
+  }
+
+  static async setSettings(key: string, val: any, target?: vscode.ConfigurationTarget): Promise<boolean> {
+    target ??= await Settings.resolveWriteTarget(key);
     if (target === undefined) return false;
     await Settings.configuration.update(key, val, target);
     return true;
   }
 
-  static async updatePathConfig(index: number, updates: Partial<UserPaths>): Promise<boolean> {
+  static async updatePathConfig(index: number, updates: Partial<UserPaths>, target?: vscode.ConfigurationTarget): Promise<boolean> {
     const updatedPaths = [...Settings.paths];
     const current = updatedPaths[index];
 
@@ -146,21 +169,12 @@ export class Settings {
       updatedPaths[index] = { ...current, ...updates };
     }
 
-    return Settings.setSettings('paths', updatedPaths);
+    return Settings.setSettings('paths', updatedPaths, target);
   }
 
   static async updatePathIcon(index: number, expectedPaths: string, icon: string | null): Promise<boolean> {
-    let target: vscode.ConfigurationTarget | undefined;
-    if (Settings.hasWorkspacePathSetting) {
-      target = vscode.ConfigurationTarget.Workspace;
-    } else {
-      if (Settings._sessionTarget === undefined) {
-        const choice = await getSettingSaveTarget();
-        if (choice === undefined) return false;
-        Settings._sessionTarget = choice;
-      }
-      target = Settings.hasWorkspacePathSetting ? vscode.ConfigurationTarget.Workspace : Settings._sessionTarget;
-    }
+    const target = await Settings.resolveWriteTarget('paths');
+    if (target === undefined) return false;
 
     const paths = [...Settings.paths];
     if (JSON.stringify(paths) !== expectedPaths || index < 0 || index >= paths.length) {

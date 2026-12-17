@@ -4,7 +4,21 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
-## [20.3.0]
+## [21.0.0] - 2026-12-17
+
+### Settings
+
+- Added `secondaryExplorer.saveTarget` to control where changes made in the Secondary Explorer
+  (paths, tags, smart folders, icons and options) are saved:
+  - `always` asks for User (Global) or Workspace every time.
+  - `once` (default) asks once per session and reuses the choice, as before.
+  - `global` and `workspace` never ask and always save to that location.
+- A setting the workspace already defines is still updated in the workspace. Without an open
+  workspace, changes are saved to User settings without asking.
+- With `always`, tag changes ask once per edit instead of once per tag and path.
+- The save location prompt now says "Where should this change be saved?" and points to the new setting.
+
+## [20.3.0] - 2026-12-17
 
 ### Workspaces
 

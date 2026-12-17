@@ -40,8 +40,9 @@ export function getSettingSaveTarget(): Promise<vscode.ConfigurationTarget | und
         'Secondary Explorer Settings',
         {
           modal: true,
-          detail: `Where should new settings be saved for this session?
-              You won't be prompted again if the setting is already available in your workspace.`,
+          detail: `Where should this change be saved?
+              You can skip this prompt with the "secondaryExplorer.saveTarget" setting.
+              Settings already defined in your workspace are always updated there.`,
         },
         'User (Global)',
         'Workspace',

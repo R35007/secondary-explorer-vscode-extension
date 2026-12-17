@@ -176,6 +176,7 @@ Secondary Explorer uses the `secondaryExplorer.*` settings namespace.
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `secondaryExplorer.paths`                                | Defines the roots shown in the view. Each item can be a simple string path or a richer object.                     |
 | `secondaryExplorer.useAbsolutePath`                      | Adds paths as absolute values instead of workspace-relative variables when possible.                               |
+| `secondaryExplorer.saveTarget`                           | Where changes are saved: `always` ask, ask `once` per session, or always use `global` or `workspace` without asking. |
 | `secondaryExplorer.deleteBehavior`                       | Controls deletion with `alwaysAsk`, `recycleBin`, or `permanent`.                                                  |
 | `secondaryExplorer.groupByTags`                          | Groups items into tag folders based on `secondaryExplorer.tags`.                                                   |
 | `secondaryExplorer.tags`                                 | Maps each tag name to the paths (files or folders) it is assigned to.                                              |
@@ -377,7 +378,7 @@ The **Saved Workspaces** view below the explorer stores named snapshots of your 
   skipped and logged to the SecondaryExplorer output channel. `${userHome}` paths
   remain supported. The saved workspace is not changed. If no local folders remain,
   a warning is shown and no window is opened.
-- Values are written where other Secondary Explorer settings go: the workspace if it already defines the setting, otherwise the User or Workspace choice you make once per session.
+- Values are written where other Secondary Explorer settings go: the workspace if it already defines the setting, otherwise the location chosen by `secondaryExplorer.saveTarget`.
 
 #### Importing workspaces
 
