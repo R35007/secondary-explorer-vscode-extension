@@ -6,6 +6,11 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [21.0.0] - 2026-12-17
 
+### Saved workspaces schema
+
+- Added a JSON schema for `SecondaryExplorer/workspaces.json`, so editing the saved workspaces file gives completions,
+  descriptions and validation for `paths`, `tags` and the view settings stored with each workspace.
+
 ### Filtered folders
 
 - Every root folder has an **Edit Filters** filter icon. It opens a quick pick for include globs, then one for exclude

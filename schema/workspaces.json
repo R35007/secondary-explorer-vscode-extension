@@ -1,0 +1,960 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Secondary Explorer saved workspaces",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "description": "File format version.",
+      "default": 1
+    },
+    "workspaces": {
+      "type": "array",
+      "description": "Saved workspaces. Each one stores paths, tags and view settings.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique id of the workspace."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name shown in the Workspaces view."
+          },
+          "savedAt": {
+            "type": "string",
+            "description": "ISO date of the last save."
+          },
+          "source": {
+            "type": "object",
+            "description": "The .code-workspace file this entry was imported from.",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "import",
+                  "sync"
+                ]
+              }
+            }
+          },
+          "paths": {
+            "type": "array",
+            "description": "List of groups to show in Secondary Explorer. Each item can be a string path or an object with basePath, name, description, tooltip, include, and exclude. Add `smart` to show the files that match a query (recently modified, Git changes, text search, large files) instead of a folder. Tags are managed separately in `secondaryExplorer.tags`.",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "examples": [
+                    [
+                      "${workspaceFolders[0]}",
+                      "${workspaceFolders[1]: Source}/src",
+                      "${workspaceFolder}",
+                      "${workspaceFolder: Source}/src"
+                    ]
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "basePath": {
+                      "type": "string",
+                      "default": "${workspaceFolder}",
+                      "examples": [
+                        "${workspaceFolders[0]}",
+                        "${workspaceFolders[1]: Source}/src",
+                        "${workspaceFolder}",
+                        "${workspaceFolder: Source}/src",
+                        "${userHome}",
+                        "${userHome: User Home}"
+                      ],
+                      "markdownDescription": "Base folder path. Supports ${workspaceFolder} and ${userHome}. If omitted, uses current workspace folder."
+                    },
+                    "include": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "default": "*"
+                        },
+                        {
+                          "type": "array",
+                          "default": [
+                            "*"
+                          ],
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ],
+                      "examples": [
+                        [
+                          "*.{md,markdown,txt}"
+                        ],
+                        [
+                          "*.png",
+                          "*.jpg",
+                          "*.svg"
+                        ],
+                        [
+                          "*.test.{js,ts}",
+                          "*.spec.{js,ts}"
+                        ]
+                      ],
+                      "additionalItems": true,
+                      "markdownDescription": "Glob pattern(s) to include. Examples: *.md. Defaults to *"
+                    },
+                    "exclude": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "default": "node_modules"
+                        },
+                        {
+                          "type": "array",
+                          "default": [
+                            "node_modules",
+                            "dist",
+                            "build",
+                            "out"
+                          ],
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ],
+                      "examples": [
+                        [
+                          "node_modules",
+                          "dist",
+                          "build",
+                          "out"
+                        ]
+                      ],
+                      "additionalItems": true,
+                      "markdownDescription": "Glob pattern(s) to ignore or exclude. Defaults to node_modules, dist, build, out"
+                    },
+                    "name": {
+                      "type": "string",
+                      "examples": [
+                        "${workspaceFolderName}",
+                        "${workspaceFolderBasename}"
+                      ],
+                      "description": "Optional name for this group. Defaults to folder name."
+                    },
+                    "description": {
+                      "type": "string",
+                      "default": "",
+                      "examples": [
+                        "${workspaceFolder}"
+                      ],
+                      "description": "Provide description of the root directory"
+                    },
+                    "tooltip": {
+                      "type": "string",
+                      "default": "",
+                      "description": "Provide tooltip for the root directory"
+                    },
+                    "fileDisplayName": {
+                      "type": "string",
+                      "examples": [
+                        "${dirname}_${name}${dotExt}",
+                        "${dirname.toUpperCase()} ${name}${dotExt}",
+                        "${fileIndex + 1}. ${name}"
+                      ],
+                      "markdownDescription": "How nested files of this group are labelled in the tree. Only the label changes; files are never renamed. Leave unset to show the file name. Not applied to the group itself. The pattern is a template string whose `${...}` parts are JavaScript expressions. Variables: `dirname` (parent folder name), `name` (file name without extension), `ext` (extension without the dot), `dotExt` (extension with the dot), `fileIndex` (position among the sibling files, from 0), `folderIndex` (position of the containing folder among its sibling folders, from 0) and `depth` (folders between the group and the file, from 0). A pattern that fails or is empty falls back to the file name."
+                    },
+                    "folderDisplayName": {
+                      "type": "string",
+                      "examples": [
+                        "${name} (${depth})",
+                        "${folderIndex + 1}. ${name}"
+                      ],
+                      "markdownDescription": "How nested folders of this group are labelled in the tree. Only the label changes; folders are never renamed. Leave unset to show the folder name. Not applied to the group itself. Variables: `dirname` (parent folder name), `name` (folder name), `folderIndex` (position among the sibling folders, from 0) and `depth` (from 0). File-only variables (`ext`, `dotExt`, `fileIndex`) are empty. A pattern that fails or is empty falls back to the folder name."
+                    },
+                    "hidden": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "Whether this group is initially hidden in the explorer."
+                    },
+                    "showEmptyDirectories": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "default": null,
+                      "examples": [
+                        true,
+                        false,
+                        null
+                      ],
+                      "description": "Set to true to show empty directories in this group. Can be set to null to use global `#secondaryExplorer.showEmptyDirectories#` setting."
+                    },
+                    "sortOrderPattern": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      },
+                      "examples": [
+                        [
+                          "*.instructions.md",
+                          "*.prompt.md",
+                          "*.agent.md",
+                          "*.chatmode.md",
+                          "*.md"
+                        ],
+                        null
+                      ],
+                      "default": null,
+                      "description": "Optional pattern to control sorting order of items in this group. Can be set to null to use global `#secondaryExplorer.itemsSortOrderPattern#` sorting order."
+                    },
+                    "itemDetails": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null,
+                      "examples": [
+                        "${size} · ${modified}",
+                        "${modified} - ${size}",
+                        "${size}",
+                        "${modified}",
+                        "${ext} · ${size} · ${modifiedDate}",
+                        ""
+                      ],
+                      "description": "Template for the details shown next to the items of this group. Variables: `${size}`, `${bytes}`, `${modified}`, `${modifiedDate}`, `${modifiedTime}`, `${modifiedDateTime}`, `${created}`, `${createdDate}`, `${createdTime}`, `${createdDateTime}`, `${type}` and `${ext}`. Add any text around them, e.g. `${size} - ${modified}`. Variables without a value (e.g. the size of a folder) are left out. Use an empty string to show nothing. Can be set to null to use global `#secondaryExplorer.itemDetails#` setting."
+                    },
+                    "itemsSortBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "name",
+                        "modified",
+                        "size",
+                        "type",
+                        null
+                      ],
+                      "enumDescriptions": [
+                        "Alphabetical.",
+                        "Newest first.",
+                        "Largest first. Folders have no size and are ordered by name.",
+                        "Grouped by file extension, then by name.",
+                        "Use the global `#secondaryExplorer.itemsSortBy#` setting."
+                      ],
+                      "default": null,
+                      "description": "How to order the items of this group. Applied after `sortOrderPattern`. Can be set to null to use global `#secondaryExplorer.itemsSortBy#` setting."
+                    },
+                    "viewAsList": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "default": null,
+                      "examples": [
+                        true,
+                        false,
+                        null
+                      ],
+                      "description": "Set to true to show items in this group as a flat list instead of a tree. Can be set to null to use global `#secondaryExplorer.viewAsList#` setting."
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9._-]+$",
+                      "markdownDescription": "Optional stable identifier of a smart folder. Tags and settings of a smart folder follow this id, so it keeps its tags when you rename or reorder it. Only used together with `smart`."
+                    },
+                    "smart": {
+                      "markdownDescription": "Turns this entry into a **smart folder**: its children are the files that match a query instead of the contents of `basePath`. `basePath` is the folder that is searched. `include` and `exclude` are applied to the results; `viewAsList` (per entry or global) switches between a tree of the matched files and a flat list with relative-path descriptions, and `sortOrderPattern` orders the tree. `showEmptyDirectories` is ignored. Only `recentlyCreated`, `olderThan` and `missingCompanion` accept `respectGitignore`.",
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "title": "Recently modified",
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "recentlyModified",
+                              "description": "Files modified within a time window, newest first."
+                            },
+                            "since": {
+                              "type": "string",
+                              "default": "24h",
+                              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[hHdD]\\s*$",
+                              "examples": [
+                                "1h",
+                                "24h",
+                                "7d"
+                              ],
+                              "markdownDescription": "How far back to look: a number followed by `h` (hours) or `d` (days). Defaults to `24h`."
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000,
+                              "default": 50,
+                              "description": "Maximum number of files to show. Defaults to 50."
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "title": "Recently opened",
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "recentlyOpened",
+                              "description": "Files recently opened through Secondary Explorer that are inside `basePath`, most recent first."
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000,
+                              "default": 50,
+                              "description": "Maximum number of files to show. Defaults to 50."
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "title": "Git: unstaged changes",
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "gitUnStagedChanges",
+                              "description": "Working-tree changes, untracked and merge-conflict files, read from the built-in Git extension."
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "title": "Git: staged changes",
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "gitStagedChanges",
+                              "description": "Changes staged in the Git index, read from the built-in Git extension."
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "title": "Contains text",
+                          "required": [
+                            "kind",
+                            "pattern"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "contains",
+                              "description": "Text files whose content matches a pattern. Binary and very large files are skipped."
+                            },
+                            "pattern": {
+                              "type": "string",
+                              "minLength": 1,
+                              "examples": [
+                                "TODO|FIXME"
+                              ],
+                              "markdownDescription": "The text or regular expression to look for."
+                            },
+                            "isRegex": {
+                              "type": "boolean",
+                              "default": true,
+                              "description": "Treat `pattern` as a regular expression. When false, it is matched as plain text."
+                            },
+                            "caseSensitive": {
+                              "type": "boolean",
+                              "default": false,
+                              "description": "Match upper and lower case differently."
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000,
+                              "default": 200,
+                              "description": "Maximum number of files to show. Defaults to 200."
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "title": "Larger than",
+                          "required": [
+                            "kind",
+                            "size"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "largerThan",
+                              "description": "Files above a size threshold, largest first."
+                            },
+                            "size": {
+                              "type": "string",
+                              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kK][bB]|[mM][bB]|[gG][bB])\\s*$",
+                              "examples": [
+                                "500KB",
+                                "10MB",
+                                "1GB"
+                              ],
+                              "markdownDescription": "The minimum size: a number followed by `KB`, `MB` or `GB`."
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000,
+                              "default": 200,
+                              "description": "Maximum number of files to show. Defaults to 200."
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "title": "Git: merge conflicts",
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "gitConflicts",
+                              "description": "Files with unresolved merge conflicts, read from the built-in Git extension. They are not listed under unstaged changes."
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "title": "Recently created",
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "recentlyCreated",
+                              "description": "Files created within a recent time window, newest first."
+                            },
+                            "since": {
+                              "type": "string",
+                              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*[hHdD]\\s*$",
+                              "default": "24h",
+                              "markdownDescription": "How far back to look: a number followed by `h` (hours) or `d` (days), e.g. `24h` or `7d`."
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000,
+                              "default": 50,
+                              "description": "Maximum number of files to show. Defaults to 50."
+                            },
+                            "respectGitignore": {
+                              "type": "boolean",
+                              "default": false,
+                              "markdownDescription": "Skip files ignored by `.gitignore`."
+                            },
+                            "useGitHistory": {
+                              "type": "boolean",
+                              "default": false,
+                              "markdownDescription": "Confirm creation dates against the date the file was first committed to Git. Useful where file creation time is unreliable (e.g. after a clone or checkout)."
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "title": "Older than",
+                          "required": [
+                            "kind",
+                            "days"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "olderThan",
+                              "description": "Files not modified for a number of days, oldest first."
+                            },
+                            "days": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "description": "Minimum number of days since the file was last modified."
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000,
+                              "default": 200,
+                              "description": "Maximum number of files to show. Defaults to 200."
+                            },
+                            "respectGitignore": {
+                              "type": "boolean",
+                              "default": false,
+                              "markdownDescription": "Skip files ignored by `.gitignore`."
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "title": "Missing companion file",
+                          "required": [
+                            "kind",
+                            "source",
+                            "companion"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "missingCompanion",
+                              "description": "Source files that have no companion file (such as a test or stories file) in the same folder."
+                            },
+                            "source": {
+                              "type": "string",
+                              "minLength": 1,
+                              "examples": [
+                                "**/*.{ts,tsx}"
+                              ],
+                              "markdownDescription": "Glob matching the source files to check."
+                            },
+                            "companion": {
+                              "type": "string",
+                              "pattern": "^[^/\\\\]*\\{name\\}[^/\\\\]*$",
+                              "examples": [
+                                "{name}.test.{ext}",
+                                "{name}.stories.{ext}"
+                              ],
+                              "markdownDescription": "Companion file name template, looked up in the same folder as the source file. Must contain `{name}` (file name without its last extension); `{ext}` is the last extension without the dot."
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000,
+                              "default": 200,
+                              "description": "Maximum number of files to show. Defaults to 200."
+                            },
+                            "respectGitignore": {
+                              "type": "boolean",
+                              "default": false,
+                              "markdownDescription": "Skip files ignored by `.gitignore`."
+                            }
+                          }
+                        }
+                      ],
+                      "defaultSnippets": [
+                        {
+                          "label": "Recently modified",
+                          "body": {
+                            "kind": "recentlyModified",
+                            "since": "24h",
+                            "limit": 50
+                          }
+                        },
+                        {
+                          "label": "Recently opened",
+                          "body": {
+                            "kind": "recentlyOpened",
+                            "limit": 50
+                          }
+                        },
+                        {
+                          "label": "Git: unstaged changes",
+                          "body": {
+                            "kind": "gitUnStagedChanges"
+                          }
+                        },
+                        {
+                          "label": "Git: staged changes",
+                          "body": {
+                            "kind": "gitStagedChanges"
+                          }
+                        },
+                        {
+                          "label": "Contains text",
+                          "body": {
+                            "kind": "contains",
+                            "pattern": "${1:TODO|FIXME}"
+                          }
+                        },
+                        {
+                          "label": "Larger than",
+                          "body": {
+                            "kind": "largerThan",
+                            "size": "${1:10MB}"
+                          }
+                        },
+                        {
+                          "label": "Git: merge conflicts",
+                          "body": {
+                            "kind": "gitConflicts"
+                          }
+                        },
+                        {
+                          "label": "Recently created",
+                          "body": {
+                            "kind": "recentlyCreated",
+                            "since": "24h"
+                          }
+                        },
+                        {
+                          "label": "Older than (days)",
+                          "body": {
+                            "kind": "olderThan",
+                            "days": 90
+                          }
+                        },
+                        {
+                          "label": "Missing companion file",
+                          "body": {
+                            "kind": "missingCompanion",
+                            "source": "**/*.{ts,tsx}",
+                            "companion": "{name}.test.{ext}"
+                          }
+                        }
+                      ]
+                    },
+                    "icon": {
+                      "type": "string",
+                      "default": "",
+                      "examples": [
+                        "folder",
+                        "root-folder",
+                        "star",
+                        "book",
+                        "file-directory",
+                        "C:/path/to/icon.svg"
+                      ],
+                      "description": "Icon for this root file or folder. Use a ThemeIcon ID, an emoji identifier selected through Change icon, or an absolute path to a custom SVG/PNG file. Supports variable interpolation."
+                    }
+                  },
+                  "examples": [
+                    "${workspaceFolder}",
+                    "${workspaceFolder: Source}/src",
+                    "${workspaceFolders[1]}",
+                    "${workspaceFolders[1]: Source}/src",
+                    "${userHome}",
+                    "${userHome: User Home}",
+                    {
+                      "basePath": "${workspaceFolder}",
+                      "name": "All Workspace Files",
+                      "description": "${workspaceFolder}",
+                      "hidden": false,
+                      "include": [
+                        "**/*"
+                      ],
+                      "exclude": [
+                        "node_modules",
+                        "dist",
+                        "build",
+                        "out",
+                        ".vscode-test"
+                      ],
+                      "showEmptyDirectories": false,
+                      "viewAsList": false,
+                      "sortOrderPattern": [
+                        "*.instructions.md",
+                        "*.prompt.md",
+                        "*.agent.md",
+                        "*.chatmode.md"
+                      ]
+                    },
+                    {
+                      "basePath": "${workspaceFolders[1]}",
+                      "name": "Workspace Docs",
+                      "description": "Documents",
+                      "tooltip": "Shows only markdown and text files",
+                      "hidden": false,
+                      "include": [
+                        "*.{md,markdown,txt}"
+                      ],
+                      "showEmptyDirectories": false,
+                      "viewAsList": true,
+                      "sortOrderPattern": [
+                        "*.instructions.md",
+                        "*.prompt.md",
+                        "*.agent.md",
+                        "*.chatmode.md"
+                      ]
+                    },
+                    {
+                      "basePath": "${userHome}/mac/path/to/images",
+                      "name": "Workspace Images",
+                      "hidden": false,
+                      "include": [
+                        "**/*.{png,jpg,jpeg,gif,svg,webp,avif,bmp,tiff,ico,icns,heic,heif}"
+                      ],
+                      "showEmptyDirectories": true,
+                      "viewAsList": false
+                    },
+                    {
+                      "basePath": "${workspaceFolder}",
+                      "name": "Workspace Tests",
+                      "hidden": false,
+                      "include": [
+                        "*.test.{js,ts,tsx,jsx}",
+                        "*.spec.{js,ts,tsx,jsx}"
+                      ]
+                    },
+                    {
+                      "basePath": "${workspaceFolder}",
+                      "name": "Today's Work",
+                      "icon": "history",
+                      "smart": {
+                        "kind": "recentlyModified",
+                        "since": "24h",
+                        "limit": 50
+                      },
+                      "exclude": [
+                        "node_modules",
+                        "dist"
+                      ]
+                    },
+                    {
+                      "basePath": "${workspaceFolder}",
+                      "name": "TODOs",
+                      "icon": "checklist",
+                      "smart": {
+                        "kind": "contains",
+                        "pattern": "TODO|FIXME"
+                      }
+                    }
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "examples": [
+              [
+                "${workspaceFolder}",
+                "${workspaceFolder: Source}/src",
+                "${workspaceFolders[1]}",
+                "${workspaceFolders[1]: Source}/src",
+                "${userHome}",
+                "${userHome: User Home}",
+                {
+                  "basePath": "${workspaceFolder}",
+                  "name": "All Workspace Files",
+                  "description": "${workspaceFolder}",
+                  "hidden": false,
+                  "include": [
+                    "**/*"
+                  ],
+                  "exclude": [
+                    "node_modules",
+                    "dist",
+                    "build",
+                    "out",
+                    ".vscode-test"
+                  ],
+                  "showEmptyDirectories": false,
+                  "viewAsList": false,
+                  "sortOrderPattern": [
+                    "*.instructions.md",
+                    "*.prompt.md",
+                    "*.agent.md",
+                    "*.chatmode.md"
+                  ]
+                },
+                {
+                  "basePath": "${workspaceFolders[1]}",
+                  "name": "Workspace Docs",
+                  "description": "Documents",
+                  "tooltip": "Shows only markdown and text files",
+                  "hidden": false,
+                  "include": [
+                    "*.{md,markdown,txt}"
+                  ],
+                  "showEmptyDirectories": false,
+                  "viewAsList": true,
+                  "sortOrderPattern": [
+                    "*.instructions.md",
+                    "*.prompt.md",
+                    "*.agent.md",
+                    "*.chatmode.md"
+                  ]
+                },
+                {
+                  "basePath": "${userHome}/mac/path/to/images",
+                  "name": "Workspace Images",
+                  "hidden": false,
+                  "include": [
+                    "**/*.{png,jpg,jpeg,gif,svg,webp,avif,bmp,tiff,ico,icns,heic,heif}"
+                  ],
+                  "showEmptyDirectories": true,
+                  "viewAsList": false
+                },
+                {
+                  "basePath": "${workspaceFolder}",
+                  "name": "Workspace Tests",
+                  "hidden": false,
+                  "include": [
+                    "*.test.{js,ts,tsx,jsx}",
+                    "*.spec.{js,ts,tsx,jsx}"
+                  ]
+                }
+              ]
+            ],
+            "default": []
+          },
+          "tags": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "default": {
+              "⭐ Favorite": [],
+              "🎯 Focused": [],
+              "🔴 Important": [],
+              "🟡 In Progress": [],
+              "🟢 Completed": []
+            },
+            "examples": [
+              {
+                "Chat": [
+                  "${userHome}/.vscode/extensions/publisher.extension-1.0.0/resources"
+                ],
+                "🔴 Important": [
+                  "${userHome}/notes/todo.md",
+                  "${workspaceFolder}/.vscode/settings.json"
+                ]
+              }
+            ],
+            "markdownDescription": "Tags and the files or folders assigned to them. Each key is a tag name and each value is a list of paths. Any file or folder can be tagged, not only the paths listed in `#secondaryExplorer.paths#`. Supports `${userHome}`, `${workspaceFolder}` and `${workspaceFolders[n]}`. Tags without items are hidden in the view when `#secondaryExplorer.groupByTags#` is enabled."
+          },
+          "settings": {
+            "type": "object",
+            "description": "View settings stored with the workspace.",
+            "properties": {
+              "groupByTags": {
+                "type": "boolean",
+                "default": true,
+                "description": "Organize the root level by tags. When enabled, items are grouped into virtual folders based on the paths assigned to each tag in secondaryExplorer.tags."
+              },
+              "viewAsList": {
+                "type": "boolean",
+                "default": false,
+                "description": "Set to true to show all items in the explorer as a flat list instead of a tree. By default, items are shown in a tree structure that reflects their folder hierarchy."
+              },
+              "showEmptyDirectories": {
+                "type": "boolean",
+                "default": false,
+                "description": "Set to true to show empty directories in the explorer. By default, empty directories are hidden to reduce clutter."
+              },
+              "showUntaggedAtRoot": {
+                "type": "boolean",
+                "default": false,
+                "description": "If enabled, root paths without tags will be shown at the root level instead of being grouped under 'no tags'."
+              },
+              "addFoldersOnly": {
+                "type": "boolean",
+                "default": false,
+                "description": "When enabled, adding a file to the Secondary Explorer will add its parent folder instead."
+              },
+              "rootPathSortOrder": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "filesFirst",
+                  "foldersFirst",
+                  "mixed"
+                ],
+                "enumDescriptions": [
+                  "Default sorting order (sorted by secondaryExplorer.paths order).",
+                  "Files are shown before folders, all sorted alphabetically.",
+                  "Folders are shown before files, all sorted alphabetically.",
+                  "Mixed sorting order (folders and files mixed based on name, sorted alphabetically)."
+                ],
+                "default": "default",
+                "description": "Controls the sorting order of items in the explorer."
+              },
+              "itemsSortBy": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "modified",
+                  "size",
+                  "type"
+                ],
+                "enumDescriptions": [
+                  "Alphabetical.",
+                  "Newest first.",
+                  "Largest first. Folders have no size and are ordered by name.",
+                  "Grouped by file extension, then by name."
+                ],
+                "default": "name",
+                "markdownDescription": "How to order items. Applied after `#secondaryExplorer.itemsSortOrderPattern#`. For `modified`, `size` and `type`, folders and files are grouped according to `#secondaryExplorer.rootPathSortOrder#`. A root's own `itemsSortBy` takes precedence over this setting."
+              },
+              "itemsSortOrderPattern": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "additionalItems": true,
+                "default": [],
+                "examples": [
+                  [
+                    "*.png",
+                    "*.jpg",
+                    "*.svg"
+                  ]
+                ],
+                "description": "Controls the sorting order of items in the explorer."
+              },
+              "itemDetails": {
+                "type": "string",
+                "default": "${size} - ${modified}",
+                "examples": [
+                  "${size} · ${modified}",
+                  "${modified} - ${size}",
+                  "${size}",
+                  "${modified}",
+                  "${ext} · ${size} · ${modifiedDate}",
+                  ""
+                ],
+                "description": "Template for the details shown next to items (a root's own description is always kept). Variables: `${size}`, `${bytes}`, `${modified}`, `${modifiedDate}`, `${modifiedTime}`, `${modifiedDateTime}`, `${created}`, `${createdDate}`, `${createdTime}`, `${createdDateTime}`, `${type}` and `${ext}`. Add any text around them, e.g. `${size} - ${modified}`. Variables without a value (e.g. the size of a folder) are left out. An empty template normally shows nothing; see `secondaryExplorer.itemDetailsVisibility`. A root's own `itemDetails` takes precedence over this setting."
+              },
+              "itemDetailsVisibility": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "show",
+                  "hide"
+                ],
+                "enumDescriptions": [
+                  "Show the configured template, or nothing if it is empty.",
+                  "Show the configured template, or the default size and modified template if it is empty.",
+                  "Hide the global item details without changing the configured template."
+                ],
+                "default": "hide",
+                "description": "Controls global item details without changing the `secondaryExplorer.itemDetails` template. Per-root templates are not affected."
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  }
+}

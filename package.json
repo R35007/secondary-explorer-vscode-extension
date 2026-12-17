@@ -1507,6 +1507,12 @@
         "when": "secondaryExplorer.isActivated && secondaryExplorer.hasConfiguredPaths && !secondaryExplorer.hasValidPaths"
       }
     ],
+    "jsonValidation": [
+      {
+        "fileMatch": "**/SecondaryExplorer/workspaces.json",
+        "url": "./schema/workspaces.json"
+      }
+    ],
     "menus": {
       "commandPalette": [
         {
