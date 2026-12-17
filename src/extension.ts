@@ -91,23 +91,21 @@ export async function activate(context: vscode.ExtensionContext) {
     registerPathWatchers(context, provider, provider.allPaths);
   }
 
-  // Dynamically set view title if only one folder
+  // Dynamically set the view title: the saved workspace name, the folder name for a single root, or a generic workspace title
   function updateViewTitle() {
     const [only] = provider.allPaths;
-    if (provider.hasSingleRoot) {
-      const stat = fsx.statSync(only.basePath);
-      if (stat.isDirectory()) {
-        treeView.description = only.basePath;
-        treeView.title = only.name || path.basename(only.basePath);
-        return;
-      }
-    }
-    treeView.description = undefined;
-    treeView.title = 'Secondary Explorer';
+    const single = provider.hasSingleRoot && fsx.statSync(only.basePath).isDirectory();
+    const saved = SavedWorkspaces.activeId ? SavedWorkspaces.get(SavedWorkspaces.activeId) : undefined;
+
+    treeView.description = single ? only.basePath : undefined;
+    if (saved) treeView.title = saved.name;
+    else if (single) treeView.title = only.name || path.basename(only.basePath);
+    else treeView.title = provider.allPaths.length > 1 ? 'Untitled (Workspace)' : 'Secondary Explorer';
   }
 
   updateViewTitle();
   context.subscriptions.push(
+    SavedWorkspaces.onDidChange(updateViewTitle),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration('secondaryExplorer.paths') ||

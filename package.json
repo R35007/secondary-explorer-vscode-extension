@@ -1242,7 +1242,7 @@
         "secondaryExplorer.groupByTags": {
           "order": 4,
           "type": "boolean",
-          "default": false,
+          "default": true,
           "description": "Organize the root level by tags. When enabled, items are grouped into virtual folders based on the paths assigned to each tag in secondaryExplorer.tags."
         },
         "secondaryExplorer.viewAsList": {
@@ -1646,16 +1646,16 @@
       "explorer/context": [
         {
           "command": "secondary-explorer.revealInSecondaryExplorer",
-          "group": "navigation@98"
+          "group": "1_secondaryExplorer@1"
         },
         {
           "command": "secondary-explorer.addToSecondaryExplorer",
-          "group": "navigation@99"
+          "group": "1_secondaryExplorer@2"
         },
         {
           "command": "secondary-explorer.editPathTags",
           "when": "resourceScheme == file",
-          "group": "navigation@100"
+          "group": "1_secondaryExplorer@3"
         }
       ],
       "editor/title/context": [

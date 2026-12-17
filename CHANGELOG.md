@@ -6,6 +6,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [20.3.0]
 
+### Workspaces
+
+- The view title shows the name of the chosen saved workspace and keeps it when paths or settings
+  change afterwards. Without a chosen workspace, several roots are titled `Untitled (Workspace)`;
+  a single folder keeps its folder name.
+
 ### Properties
 
 - Added a `Properties` entry to the right-click menu of roots, files and folders. It runs the
@@ -14,6 +20,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Tags
 
+- `secondaryExplorer.groupByTags` now defaults to `true`.
 - Added `Manage Tags...` to the VS Code Explorer context menu for local files and folders,
   including multiple selections. Tag assignments are saved in `secondaryExplorer.tags`.
 
@@ -21,6 +28,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 - Search shows `recently opened` beside the first recent result, like VS Code's file search.
 - Moved `New File` and `New Folder` to the top of the Secondary Explorer context menu.
+- The VS Code Explorer context menu entries (Reveal, Add, Manage Tags) now live in a
+  separate group, set apart by separators.
 
 ## [20.2.0] - 2026-12-16
 
