@@ -11,6 +11,7 @@ import { isInside, relativeTo } from '../smart/pathUtil';
 import { isSmartKey } from '../smart/smartKey';
 import type { SmartService } from '../smart/SmartService';
 import { Tags } from '../Tags';
+import { computeFileDisplayNames, hasDisplayName } from '../utils/displayName';
 import { log, normalizePath, pathKey, safePromise, setContext } from '../utils';
 import { compareEntries, formatSize, ItemDetails, ItemsSortBy, resolveGrouping, SortEntry, usesRelativeTime } from '../utils/details';
 import type { QuickFilter } from '../utils/quickFilter';
@@ -30,6 +31,9 @@ import {
 } from '../utils/hoverPreview';
 
 const THUMBNAIL_WIDTH = 240;
+
+const countFiles = (items: FSItem[]): number =>
+  items.reduce((total, item) => total + (item.nestedChildren ? countFiles(item.nestedChildren) : item.isMessage ? 0 : 1), 0);
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -120,9 +124,10 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     return FSItem.createMessage(`No files match "${this.#sessionFilter?.glob}"`, 'info', parent);
   }
 
-  /** True when the folder holds at least one file that passes the include, exclude and session filters. */
+  /** True when the folder holds at least one file that passes the include, exclude and session filters, by real or displayed name. */
   private async hasMatchingFile(dir: string, element: FSItem) {
     const filter = this.#sessionFilter;
+    const pattern = hasDisplayName(element.fileDisplayName) ? element.fileDisplayName : undefined;
     const stream = fg.stream(element.include ?? ['**/*'], {
       cwd: dir,
       dot: true,
@@ -130,14 +135,18 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       absolute: true,
       ignore: element.exclude ?? [],
     });
+    const unmatched: string[] = [];
     try {
       for await (const file of stream) {
         if (!filter || filter.matches(String(file))) return true;
+        if (pattern) unmatched.push(String(file));
       }
-      return false;
     } finally {
       (stream as unknown as { destroy?: () => void }).destroy?.();
     }
+    if (!pattern || !filter || !unmatched.length) return false;
+    const displayNames = computeFileDisplayNames(this.rootBaseOf(element), unmatched, pattern);
+    return [...displayNames.values()].some((label) => filter.matchesLabel(label));
   }
 
   loadPaths() {
@@ -313,12 +322,12 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     const decorated = items.map((item) => ({
       item,
       entry: {
-        label: String(item.label),
+        label: item.realName,
         isDirectory: item.type === 'folder',
         size: item.size,
         mtimeMs: item.mtimeMs,
         path: item.basePath,
-        rank: patterns.length ? rank(String(item.label)) : 0,
+        rank: patterns.length ? rank(item.realName) : 0,
       } satisfies SortEntry,
     }));
     decorated.sort((a, b) => compareEntries(a.entry, b.entry, { sortBy, grouping }));
@@ -364,6 +373,8 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     if (stat.isFile()) return [];
 
     const filter = this.#sessionFilter;
+    // Files that only match the filter by their display name must still be listed before it is known
+    const byLabel = !!filter && hasDisplayName(element.fileDisplayName);
     const sortBy = element.itemsSortBy ?? Settings.itemsSortBy;
     const now = Date.now();
 
@@ -378,7 +389,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
         stats: true,
       });
       const items = matchedFiles
-        .filter((child) => !filter || filter.matches(child.path))
+        .filter((child) => !filter || byLabel || filter.matches(child.path))
         .map(
           (child) =>
             new FSItem(
@@ -393,7 +404,8 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
               element,
             ),
         );
-      return this.applyDetails(this.getSortedItemsByPattern(items, element.sortOrderPattern, sortBy), now);
+      this.applyDetails(this.getSortedItemsByPattern(items, element.sortOrderPattern, sortBy), now);
+      return this.finishDisplayNames(items, element, byLabel ? filter : undefined);
     }
 
     // immediate children (files + dirs)
@@ -416,7 +428,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       // exclude priority (already applied, but double-check)
       if (element.exclude?.length && micromatch.isMatch(child, element.exclude, { dot: true })) continue;
       if (stats.isFile() && element.include?.length && !micromatch.isMatch(child, element.include, { dot: true })) continue;
-      if (stats.isFile() && filter && !filter.matches(child)) continue;
+      if (stats.isFile() && filter && !byLabel && !filter.matches(child)) continue;
 
       const showEmptyDirectories = element.showEmptyDirectories ?? Settings.showEmptyDirectories;
 
@@ -442,7 +454,45 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       );
     }
 
-    return this.applyFileNesting(this.applyDetails(this.getSortedItemsByPattern(items, element.sortOrderPattern, sortBy), now));
+    this.applyDetails(this.getSortedItemsByPattern(items, element.sortOrderPattern, sortBy), now);
+    return this.applyFileNesting(this.finishDisplayNames(items, element, byLabel ? filter : undefined));
+  }
+
+  private rootBaseOf(item: FSItem) {
+    let base = '';
+    for (let current: FSItem | undefined = item; current; current = current.parent) {
+      if (current.basePath) base = current.basePath;
+      if (current.isRoot) break;
+    }
+    return base;
+  }
+
+  /**
+   * Applies the custom display names to sorted sibling rows. Indices follow the sorted order and depth counts the folders
+   * between the root and the row; a row outside the root (smart results) has depth 0. Without a pattern nothing changes.
+   */
+  private applyDisplayNames(items: FSItem[], base: string, parentFolderIndex: number) {
+    const first = items[0];
+    if (!first || (!hasDisplayName(first.fileDisplayName) && !hasDisplayName(first.folderDisplayName))) return;
+
+    let fileIndex = 0;
+    let folderIndex = 0;
+    for (const item of items) {
+      const isFolder = item.type === 'folder';
+      if (isFolder) item.folderIndex = folderIndex;
+      const depth = isInside(base, item.basePath) ? Math.max(0, relativeTo(base, item.basePath).split('/').length - 1) : 0;
+      item.applyDisplayName({ fileIndex, folderIndex: isFolder ? folderIndex : parentFolderIndex, depth });
+      if (isFolder) folderIndex++;
+      else fileIndex++;
+    }
+  }
+
+  /** Applies the display names; with `labelFilter`, drops files that match it neither by real name nor by display name. */
+  private finishDisplayNames(items: FSItem[], element: FSItem, labelFilter?: QuickFilter) {
+    const unmatched = labelFilter ? new Set(items.filter((item) => item.type === 'file' && !labelFilter.matches(item.basePath))) : undefined;
+    this.applyDisplayNames(items, this.rootBaseOf(element), element.folderIndex);
+    if (!labelFilter || !unmatched?.size) return items;
+    return items.filter((item) => !unmatched.has(item) || labelFilter.matchesLabel(String(item.label)));
   }
 
   private applyFileNesting(items: FSItem[]): FSItem[] {
@@ -520,25 +570,32 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     if (outcome.status === 'unavailable') return [message(outcome.reason, 'warning')];
 
     const filter = this.#sessionFilter;
-    const results = filter ? outcome.results.filter((result) => filter.matches(result.filePath)) : outcome.results;
+    // Files that only match the filter by their display name are dropped after the display names are applied
+    const labelFilter = filter && hasDisplayName(root.fileDisplayName) ? filter : undefined;
+    const results = filter && !labelFilter ? outcome.results.filter((result) => filter.matches(result.filePath)) : outcome.results;
+
+    const asList = root.viewAsList ?? Settings.viewAsList;
+    const items = asList ? this.buildSmartList(results, element, root, labelFilter) : this.buildSmartTree(results, element, root, labelFilter);
+    const shown = labelFilter ? countFiles(items) : results.length;
 
     const configured = typeof root.description === 'string';
     const base = configured ? (root.description as string) : describeSmart(root.smart);
-    const description = configured ? base : `${base} · ${results.length}${outcome.truncated ? '+' : ''}`;
+    const description = configured ? base : `${base} · ${shown}${outcome.truncated ? '+' : ''}`;
     if (element.description !== description) {
       element.description = description;
       this.refresh(element);
     }
 
-    const asList = root.viewAsList ?? Settings.viewAsList;
-    const items = asList
-      ? results.map((result) => FSItem.createSmartChild(result, element))
-      : this.buildSmartTree(results, element, root);
-    if (asList) this.applyDetails(items, Date.now(), root.itemDetails);
-    if (!results.length) items.push(message(filter ? `No files match "${filter.glob}"` : 'No matching files', 'info'));
+    if (!shown) items.push(message(filter ? `No files match "${filter.glob}"` : 'No matching files', 'info'));
     outcome.notes.forEach((note) => items.push(message(note, 'warning')));
     if (outcome.truncated) items.push(message(`Showing the first ${outcome.results.length} results`, 'info'));
     return items;
+  }
+
+  private buildSmartList(results: { filePath: string; detail?: string }[], rootItem: FSItem, root: NormalizedPaths, labelFilter?: QuickFilter) {
+    const items = results.map((result) => FSItem.createSmartChild(result, rootItem));
+    this.applyDetails(items, Date.now(), root.itemDetails);
+    return this.finishDisplayNames(items, rootItem, labelFilter);
   }
 
   /**
@@ -546,7 +603,12 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
    * descendants (`nestedChildren`), so the tree never lists files that did not match the query.
    * Files outside the base path (e.g. recently opened or Git results) stay at the top level.
    */
-  private buildSmartTree(results: { filePath: string; detail?: string }[], rootItem: FSItem, root: NormalizedPaths): FSItem[] {
+  private buildSmartTree(
+    results: { filePath: string; detail?: string }[],
+    rootItem: FSItem,
+    root: NormalizedPaths,
+    labelFilter?: QuickFilter,
+  ): FSItem[] {
     const top: FSItem[] = [];
     const folders = new Map<string, FSItem>();
 
@@ -562,6 +624,8 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
           name: relDirParts[relDirParts.length - 1],
           include: root.include,
           exclude: root.exclude,
+          fileDisplayName: root.fileDisplayName,
+          folderDisplayName: root.folderDisplayName,
         },
         parent,
       );
@@ -591,13 +655,26 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
     const sortBy = root.itemsSortBy ?? Settings.itemsSortBy;
     const now = Date.now();
-    const sort = (items: FSItem[]) => {
+    const unmatched = new Set<FSItem>();
+    const sort = (items: FSItem[], parentFolderIndex: number) => {
       this.getSortedItemsByPattern(items, root.sortOrderPattern, sortBy);
       this.applyDetails(items, now, root.itemDetails);
-      items.forEach((item) => item.nestedChildren && sort(item.nestedChildren));
+      if (labelFilter) items.forEach((item) => !item.nestedChildren && !labelFilter.matches(item.basePath) && unmatched.add(item));
+      this.applyDisplayNames(items, root.basePath, parentFolderIndex);
+      items.forEach((item) => item.nestedChildren && sort(item.nestedChildren, item.folderIndex));
     };
-    sort(top);
-    return top;
+    sort(top, rootItem.folderIndex);
+    if (!labelFilter || !unmatched.size) return top;
+
+    const prune = (items: FSItem[]): FSItem[] =>
+      items.filter((item) => {
+        if (item.nestedChildren) {
+          item.nestedChildren = prune(item.nestedChildren);
+          return item.nestedChildren.length > 0;
+        }
+        return !unmatched.has(item) || labelFilter.matchesLabel(String(item.label));
+      });
+    return prune(top);
   }
 
   private createSmartRoot(root: NormalizedPaths, parent?: FSItem) {

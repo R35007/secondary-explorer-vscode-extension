@@ -9,6 +9,12 @@ const compile = (glob: string) => {
 };
 
 describe('compileQuickFilter', () => {
+  it('matches a displayed label only for a glob without a slash', () => {
+    assert.equal(compile('review_*').matchesLabel('review_SKILL.md'), true);
+    assert.equal(compile('review_*').matchesLabel('other.md'), false);
+    assert.equal(compile('docs/*.md').matchesLabel('docs/a.md'), false);
+  });
+
   it('matches a glob without a slash against the file name at any depth', () => {
     const filter = compile('*.md');
     assert.equal(filter.matches('C:\\docs\\guide\\README.md'), true);

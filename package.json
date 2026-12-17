@@ -557,6 +557,23 @@
                     "default": "",
                     "description": "Provide tooltip for the root directory"
                   },
+                  "fileDisplayName": {
+                    "type": "string",
+                    "examples": [
+                      "${dirname}_${name}${dotExt}",
+                      "${dirname.toUpperCase()} ${name}${dotExt}",
+                      "${fileIndex + 1}. ${name}"
+                    ],
+                    "markdownDescription": "How nested files of this group are labelled in the tree. Only the label changes; files are never renamed. Leave unset to show the file name. Not applied to the group itself. The pattern is a template string whose `${...}` parts are JavaScript expressions. Variables: `dirname` (parent folder name), `name` (file name without extension), `ext` (extension without the dot), `dotExt` (extension with the dot), `fileIndex` (position among the sibling files, from 0), `folderIndex` (position of the containing folder among its sibling folders, from 0) and `depth` (folders between the group and the file, from 0). A pattern that fails or is empty falls back to the file name."
+                  },
+                  "folderDisplayName": {
+                    "type": "string",
+                    "examples": [
+                      "${name} (${depth})",
+                      "${folderIndex + 1}. ${name}"
+                    ],
+                    "markdownDescription": "How nested folders of this group are labelled in the tree. Only the label changes; folders are never renamed. Leave unset to show the folder name. Not applied to the group itself. Variables: `dirname` (parent folder name), `name` (folder name), `folderIndex` (position among the sibling folders, from 0) and `depth` (from 0). File-only variables (`ext`, `dotExt`, `fileIndex`) are empty. A pattern that fails or is empty falls back to the folder name."
+                  },
                   "hidden": {
                     "type": "boolean",
                     "default": false,

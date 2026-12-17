@@ -213,6 +213,8 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 | `sortOrderPattern`     | Per-root custom item order                       |
 | `itemDetails`          | Per-root override for item details               |
 | `itemsSortBy`          | Per-root override for how items are sorted       |
+| `fileDisplayName`      | Pattern for how nested files are labelled        |
+| `folderDisplayName`    | Pattern for how nested folders are labelled      |
 | `smart`                | Query that makes the root a smart folder         |
 | `id`                   | Stable id of a smart folder (used for its tags)  |
 
@@ -345,6 +347,36 @@ first), or `type` (by extension, then name). Ties and missing values fall back t
 - With `name`, folders are listed first. With the other sorts, folders and files are grouped by
   `secondaryExplorer.rootPathSortOrder`.
 - A matching `sortOrderPattern` keeps its group in front, and `itemsSortBy` orders the items inside each group.
+
+### Display names
+
+`fileDisplayName` and `folderDisplayName` change only how the files and folders inside a root are labelled. Nothing is renamed on disk, and the root itself keeps its `name`. Leave them unset to show the real names. They also apply inside smart folders.
+
+```jsonc
+{
+  "basePath": "${userHome}/.copilot/skills",
+  "name": "Skills",
+  "include": ["SKILL.md"],
+  "fileDisplayName": "${dirname}_${name}${dotExt}" // skills/review/SKILL.md is shown as "review_SKILL.md"
+}
+```
+
+The pattern is a template string. Each `${...}` can hold any JavaScript expression, such as `${dirname.toUpperCase()}` or `${fileIndex + 1}`.
+
+| Variable        | Meaning                                                                          | Folder pattern |
+| --------------- | -------------------------------------------------------------------------------- | -------------- |
+| `${dirname}`    | Parent folder name (the root's folder name for direct children)                  | yes            |
+| `${name}`       | Name without extension (the whole name for folders)                              | yes            |
+| `${ext}`        | Extension without the dot                                                        | empty          |
+| `${dotExt}`     | Extension with the dot; empty when there is none                                 | empty          |
+| `${fileIndex}`  | Position among the sibling files, from 0                                         | empty          |
+| `${folderIndex}`| Position among the sibling folders, from 0 (for a file: that of its parent folder) | yes          |
+| `${depth}`      | Folders between the root and the item, from 0                                    | yes            |
+
+- Variable names are case-sensitive. Variables that do not apply are empty, so they never cause an error.
+- A pattern that fails or resolves to an empty text logs a warning in the output channel and the real name is shown.
+- Sorting and renaming use the real name. The quick filter and **Search Files** match both the real name and the displayed text of files (in Search Files the displayed text shows next to the file). When search or filtering runs without a tree, `${fileIndex}`, `${folderIndex}` follow name order, so they can differ from a custom sort.
+- In smart folders, `${dirname}` is the real parent folder and `${depth}` is counted from the folder's `basePath` (0 for files outside it).
 
 ### Saved workspaces
 

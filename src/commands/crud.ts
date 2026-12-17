@@ -569,7 +569,7 @@ function getEditCommands(treeView: vscode.TreeView<FSItem>, undoManager: UndoMan
 
       const oldPath = treeViewItem.basePath;
       const parentDir = path.dirname(oldPath);
-      const labelStr = typeof treeViewItem.label === 'string' ? treeViewItem.label : (treeViewItem.label?.label ?? '');
+      const labelStr = treeViewItem.realName;
 
       const value = await vscode.window.showInputBox({
         title: `Rename "${labelStr}"`,
@@ -653,7 +653,7 @@ function getEditCommands(treeView: vscode.TreeView<FSItem>, undoManager: UndoMan
         return;
       }
 
-      const names = itemsToDelete.map((s) => (typeof s.label === 'string' ? s.label : (s.label?.label ?? s.basePath)));
+      const names = itemsToDelete.map((s) => s.realName);
 
       let confirm: 'Delete (Move to Recycle Bin)' | 'Delete Permanently' | undefined = undefined;
       let deleteBehavior = Settings.deleteBehavior;

@@ -11,6 +11,9 @@ import { Tags } from './Tags';
 import { getFormattedPatternPaths, getSeparators, log, normalizePath, pathKey } from './utils';
 import { describeItem, formatSize, ItemDetails, ItemsSortBy, resolveCreatedMs } from './utils/details';
 import { getEmojiAssetUri } from './utils/emoji';
+import { buildDisplayVars, DisplayPosition, evaluateDisplayName, hasDisplayName } from './utils/displayName';
+
+const reportedDisplayErrors = new Set<string>();
 
 export type SmartMessageLevel = 'info' | 'warning' | 'error';
 
@@ -34,6 +37,8 @@ export type FSItemProps = {
   itemDetails?: ItemDetails;
   itemsSortBy?: ItemsSortBy;
   icon?: string;
+  fileDisplayName?: string;
+  folderDisplayName?: string;
   /** Stats the caller already has; saves the constructor a file system call. Never inherited by children. */
   stats?: ItemStats;
 };
@@ -58,6 +63,10 @@ export class FSItem extends vscode.TreeItem {
   sortOrderPattern?: string[];
   itemDetails?: ItemDetails;
   itemsSortBy?: ItemsSortBy;
+  fileDisplayName?: string;
+  folderDisplayName?: string;
+  /** Position among the sibling folders, set when display names are applied; files use their parent's. */
+  folderIndex = 0;
   /** Only these numbers are kept from the file stats to limit memory use. */
   size?: number;
   mtimeMs?: number;
@@ -87,6 +96,11 @@ export class FSItem extends vscode.TreeItem {
     return this.smartKey ?? this.basePath;
   }
 
+  /** The name on disk. `label` may show a custom display name instead, so logic must not rely on it. */
+  get realName() {
+    return this.basePath ? path.basename(this.basePath) : String(this.label);
+  }
+
   constructor(
     {
       tag,
@@ -105,6 +119,8 @@ export class FSItem extends vscode.TreeItem {
       itemDetails,
       itemsSortBy,
       icon,
+      fileDisplayName,
+      folderDisplayName,
       stats,
     }: FSItemProps,
     parent?: FSItem,
@@ -221,7 +237,8 @@ export class FSItem extends vscode.TreeItem {
     this.sortOrderPattern = sortOrderPattern;
     this.itemDetails = itemDetails;
     this.itemsSortBy = itemsSortBy;
-    this.size = itemStats?.size;
+    this.fileDisplayName = fileDisplayName;
+    this.folderDisplayName = folderDisplayName;
     this.mtimeMs = itemStats?.mtimeMs;
     this.createdMs = itemStats ? resolveCreatedMs(itemStats) : undefined;
     if (isFile) {
@@ -243,7 +260,7 @@ export class FSItem extends vscode.TreeItem {
 
     const details = describeItem(
       template,
-      { isDirectory: this.type === 'folder', name: String(this.label), size: this.size, mtimeMs: this.mtimeMs, createdMs: this.createdMs },
+      { isDirectory: this.type === 'folder', name: this.realName, size: this.size, mtimeMs: this.mtimeMs, createdMs: this.createdMs },
       now,
       locale,
     );
@@ -255,6 +272,25 @@ export class FSItem extends vscode.TreeItem {
       if (this.createdMs !== undefined) lines.push(`Created: ${new Date(this.createdMs).toLocaleString()}`);
       if (this.type === 'file' && this.size !== undefined) lines.push(`Size: ${formatSize(this.size)} (${this.size.toLocaleString()} bytes)`);
       this.tooltip = lines.join('\n');
+    }
+  }
+
+  /**
+   * Replaces the label with the root's `fileDisplayName` / `folderDisplayName` pattern. Only the label changes, never the
+   * file. A pattern that fails keeps the real name and is reported once.
+   */
+  applyDisplayName(position: DisplayPosition) {
+    if (this.isRoot || this.isTag || this.isMessage) return;
+    const pattern = this.type === 'folder' ? this.folderDisplayName : this.fileDisplayName;
+    if (!hasDisplayName(pattern)) return;
+    try {
+      this.label = evaluateDisplayName(pattern, buildDisplayVars(this.type, this.basePath, position));
+    } catch (err) {
+      const message = `Cannot apply the ${this.type} display name "${pattern}": ${err instanceof Error ? err.message : String(err)}. Showing the real name.`;
+      if (!reportedDisplayErrors.has(message)) {
+        reportedDisplayErrors.add(message);
+        log(message);
+      }
     }
   }
 
@@ -280,6 +316,8 @@ export class FSItem extends vscode.TreeItem {
         include: root.include,
         exclude: root.exclude,
         viewAsList: root.viewAsList,
+        fileDisplayName: root.fileDisplayName,
+        folderDisplayName: root.folderDisplayName,
         icon: root.icon || (root.smart ? smartKindIcon(root.smart.kind) : 'warning'),
         description: typeof root.description === 'string' ? root.description : summary,
       },
@@ -299,7 +337,14 @@ export class FSItem extends vscode.TreeItem {
   /** Builds a result row of a smart root: a file with its relative folder as the description. */
   static createSmartChild(result: { filePath: string; detail?: string }, root: FSItem): FSItem {
     const child = new FSItem(
-      { basePath: result.filePath, name: path.basename(result.filePath), include: root.include, exclude: root.exclude },
+      {
+        basePath: result.filePath,
+        name: path.basename(result.filePath),
+        include: root.include,
+        exclude: root.exclude,
+        fileDisplayName: root.fileDisplayName,
+        folderDisplayName: root.folderDisplayName,
+      },
       root,
     );
     const relDir = path.dirname(relativeTo(root.basePath, result.filePath));

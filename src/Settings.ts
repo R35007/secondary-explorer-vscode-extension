@@ -16,6 +16,7 @@ import { HoverPreviewMode, isHoverPreviewMode } from './utils/hoverPreview';
 import { DEFAULT_ITEM_DETAILS, isItemDetails, isItemsSortBy, ItemDetails, ItemsSortBy, RootPathSortOrder } from './utils/details';
 import { parseSmart, smartKindLabel } from './smart/parse';
 import { assignSmartKeys } from './smart/smartKey';
+import { hasDisplayName } from './utils/displayName';
 import type { ResolvedSmart, SmartConfig } from './smart/types';
 
 export type UserPaths = {
@@ -35,6 +36,10 @@ export type UserPaths = {
   itemDetails?: ItemDetails | null;
   itemsSortBy?: ItemsSortBy | null;
   icon?: string;
+  /** Pattern for how nested files are labelled, e.g. `${dirname}_${name}${dotExt}`. Display only; unset shows the file name. */
+  fileDisplayName?: string;
+  /** Pattern for how nested folders are labelled. Display only; unset shows the folder name. */
+  folderDisplayName?: string;
 };
 
 export type NormalizedPaths = {
@@ -58,6 +63,8 @@ export type NormalizedPaths = {
   itemDetails?: ItemDetails;
   itemsSortBy?: ItemsSortBy;
   icon?: string;
+  fileDisplayName?: string;
+  folderDisplayName?: string;
 };
 
 /** A configured root that cannot be shown because its path is missing or cannot be resolved. */
@@ -401,6 +408,8 @@ export class Settings {
           icon: p.icon ? interpolate(p.icon, interpolateObject) : undefined,
           itemDetails: parseOverride(p.itemDetails, isItemDetails, 'itemDetails', basePath),
           itemsSortBy: parseOverride(p.itemsSortBy, isItemsSortBy, 'itemsSortBy', basePath),
+          fileDisplayName: hasDisplayName(p.fileDisplayName) ? p.fileDisplayName : undefined,
+          folderDisplayName: hasDisplayName(p.folderDisplayName) ? p.folderDisplayName : undefined,
           include: getFormattedPatternPaths(([] as string[]).concat(p.include || defaultInclude)),
           exclude: getFormattedPatternPaths(([] as string[]).concat(p.exclude || defaultExclude)),
         };

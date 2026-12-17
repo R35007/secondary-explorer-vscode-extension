@@ -7,6 +7,7 @@ import { Commands, isCaseInsensitiveFileSystem, isWindows } from '../constants';
 import { RecentFiles } from '../RecentFiles';
 import { NormalizedPaths, Settings } from '../Settings';
 import { exists, log, normalizePath } from '../utils';
+import { computeFileDisplayNames, hasDisplayName } from '../utils/displayName';
 
 const MAX_RESULTS = 300;
 const MAX_SCANNED_FILES = 50000;
@@ -17,6 +18,8 @@ type FileEntry = {
   location: string;
   // Custom name from `secondaryExplorer.paths`, only set when the configured basePath is a file
   alias?: string;
+  // How the tree labels the file when the root sets `fileDisplayName`
+  displayName?: string;
   isRecent: boolean;
   recentIndex: number;
 };
@@ -47,15 +50,37 @@ function getRoots(): Root[] {
   });
 }
 
-function createEntry(filePath: string, roots: Root[], recentIndex = -1): FileEntry {
+function findOwner(key: string, roots: Root[]): Root | undefined {
+  return roots.filter((r) => !r.isFile && isInsideRoot(key, r.key)).sort((a, b) => b.key.length - a.key.length)[0];
+}
+
+/** Display names for files under roots that configure `fileDisplayName`, keyed by file key. */
+function computeDisplayNames(files: string[], roots: Root[]): Map<string, string> {
+  const byOwner = new Map<Root, string[]>();
+  for (const file of files) {
+    const owner = findOwner(toKey(file), roots);
+    if (!owner || !hasDisplayName(owner.config.fileDisplayName)) continue;
+    byOwner.set(owner, [...(byOwner.get(owner) ?? []), file]);
+  }
+  const result = new Map<string, string>();
+  for (const [owner, ownerFiles] of byOwner) {
+    for (const [file, displayName] of computeFileDisplayNames(owner.config.basePath, ownerFiles, owner.config.fileDisplayName as string)) {
+      if (displayName !== path.basename(file)) result.set(toKey(file), displayName);
+    }
+  }
+  return result;
+}
+
+function createEntry(filePath: string, roots: Root[], recentIndex = -1, displayNames?: Map<string, string>): FileEntry {
   const key = toKey(filePath);
   const fileRoot = roots.find((r) => r.isFile && r.key === key);
-  const owner = roots.filter((r) => !r.isFile && isInsideRoot(key, r.key)).sort((a, b) => b.key.length - a.key.length)[0];
+  const owner = findOwner(key, roots);
   const dir = path.dirname(filePath);
   const location = owner ? toSlashes(path.relative(path.dirname(owner.config.basePath), dir)) || toSlashes(dir) : toSlashes(dir);
   const name = path.basename(filePath);
   const alias = fileRoot && fileRoot.config.name && fileRoot.config.name !== name ? fileRoot.config.name : undefined;
-  return { filePath, name, location, alias, isRecent: recentIndex >= 0, recentIndex };
+  const displayName = (displayNames ?? computeDisplayNames([filePath], roots)).get(key);
+  return { filePath, name, location, alias, displayName, isRecent: recentIndex >= 0, recentIndex };
 }
 
 /** Same semantics as the tree: an exclude match on the file or any parent folder wins over include. */
@@ -131,18 +156,20 @@ function rank(entry: FileEntry, query: string): number {
   const fullPath = `${entry.location}/${name}`.toLowerCase();
   const stem = path.parse(name).name;
   const alias = entry.alias?.toLowerCase();
+  const display = entry.displayName?.toLowerCase();
+  const displayStem = display ? path.parse(display).name : undefined;
 
-  if (name === query || stem === query || alias === query) return 0;
-  if (name.startsWith(query) || alias?.startsWith(query)) return 1;
-  if (name.includes(query) || alias?.includes(query)) return 2;
+  if (name === query || stem === query || alias === query || display === query || displayStem === query) return 0;
+  if (name.startsWith(query) || alias?.startsWith(query) || display?.startsWith(query)) return 1;
+  if (name.includes(query) || alias?.includes(query) || display?.includes(query)) return 2;
   if (fullPath.includes(query)) return 3;
-  if (isSubsequence(query, name) || (alias && isSubsequence(query, alias))) return 4;
+  if (isSubsequence(query, name) || (alias && isSubsequence(query, alias)) || (display && isSubsequence(query, display))) return 4;
   if (isSubsequence(query, fullPath)) return 5;
   return -1;
 }
 
 function toItem(entry: FileEntry): FileQuickPickItem {
-  const details = [entry.alias, entry.location].filter(Boolean);
+  const details = [entry.alias, entry.displayName, entry.location].filter(Boolean);
   return {
     label: entry.name,
     description: details.join('  ·  '),
@@ -182,7 +209,8 @@ export function getSearchCommands() {
       scanStarted = true;
       quickPick.busy = true;
       void scanFiles(roots).then((files) => {
-        scannedEntries = files.map((f) => createEntry(f, roots));
+        const displayNames = computeDisplayNames(files, roots);
+        scannedEntries = files.map((f) => createEntry(f, roots, -1, displayNames));
         if (disposed) return;
         quickPick.busy = false;
         quickPick.items = buildItems();

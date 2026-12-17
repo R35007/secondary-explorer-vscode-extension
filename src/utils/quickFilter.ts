@@ -6,6 +6,8 @@ export type QuickFilter = {
   readonly glob: string;
   /** True when the absolute path of a file matches the filter. */
   matches(filePath: string): boolean;
+  /** True when a displayed label matches. Only globs without `/` can match a label. */
+  matchesLabel(label: string): boolean;
 };
 
 /**
@@ -23,7 +25,13 @@ export function compileQuickFilter(input: string): { filter: QuickFilter; error?
 
   try {
     const isMatch = micromatch.matcher(pattern, options);
-    return { filter: { glob, matches: (filePath) => isMatch(filePath.replace(/\\/g, '/')) } };
+    return {
+      filter: {
+        glob,
+        matches: (filePath) => isMatch(filePath.replace(/\\/g, '/')),
+        matchesLabel: (label) => byName && isMatch(label),
+      },
+    };
   } catch (err) {
     return { error: `Invalid glob: ${err instanceof Error ? err.message : String(err)}` };
   }

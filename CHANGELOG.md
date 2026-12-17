@@ -6,6 +6,26 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [21.0.0] - 2026-12-17
 
+### Display names
+
+- Added `fileDisplayName` and `folderDisplayName` to `secondaryExplorer.paths` entries. They change only how
+  nested files and folders are labelled (nothing is renamed) and also apply to smart folders. Patterns are
+  template strings with the variables `dirname`, `name`, `ext`, `dotExt`, `fileIndex`, `folderIndex` and `depth`.
+  Without a pattern the real names are shown as before. The quick filter and Search Files match both the real
+  name and the displayed name.
+
+  ```jsonc
+  {
+    "basePath": "${userHome}/.copilot/skills",
+    "name": "Skills",
+    "include": ["SKILL.md"],
+    // skills/review/SKILL.md is shown as "review_SKILL.md"
+    "fileDisplayName": "${dirname}_${name}${dotExt}",
+    // folders are shown as "1. review", "2. test", ...
+    "folderDisplayName": "${folderIndex + 1}. ${name}"
+  }
+  ```
+
 ### Settings
 
 - Added `secondaryExplorer.saveTarget` to control where changes made in the Secondary Explorer
