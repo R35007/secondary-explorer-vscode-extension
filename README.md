@@ -96,6 +96,10 @@ You can start in any of these ways:
 
 If no paths are configured yet, the view shows a welcome action so you can add one immediately.
 
+To tag local files or folders without adding them as roots, right-click them in the VS Code Explorer and choose
+`Manage Tags...`. Select or create tags in the picker; the assignments are saved in `secondaryExplorer.tags`.
+Tagged paths appear under their tags when grouping is enabled.
+
 ## Keyboard Shortcuts
 
 These shortcuts apply when the Secondary Explorer view is focused.

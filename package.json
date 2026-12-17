@@ -1651,6 +1651,11 @@
         {
           "command": "secondary-explorer.addToSecondaryExplorer",
           "group": "navigation@99"
+        },
+        {
+          "command": "secondary-explorer.editPathTags",
+          "when": "resourceScheme == file",
+          "group": "navigation@100"
         }
       ],
       "editor/title/context": [

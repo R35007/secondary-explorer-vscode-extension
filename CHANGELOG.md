@@ -9,7 +9,18 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 ### Properties
 
 - Added a `Properties` entry to the right-click menu of roots, files and folders. It runs the
-  `properties.show` command and is shown only when the `Thinker.properties` extension is installed.
+  `properties.show` command and is shown only for a single file or folder when the
+  `Thinker.properties` extension is installed.
+
+### Tags
+
+- Added `Manage Tags...` to the VS Code Explorer context menu for local files and folders,
+  including multiple selections. Tag assignments are saved in `secondaryExplorer.tags`.
+
+### Search and context menus
+
+- Search shows `recently opened` beside the first recent result, like VS Code's file search.
+- Moved `New File` and `New Folder` to the top of the Secondary Explorer context menu.
 
 ## [20.2.0] - 2026-12-16
 

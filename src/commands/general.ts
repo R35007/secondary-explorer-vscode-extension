@@ -8,7 +8,7 @@ import { Settings, UserPaths } from '../Settings';
 import { buildRegex, parseCompanion, parseSince, parseSize, parseSource, smartKindIcon, smartKindLabel } from '../smart/parse';
 import { DEFAULT_LIMIT, DEFAULT_LIMIT_RECENT, MAX_LIMIT, SMART_KINDS, SmartConfig, SmartKind } from '../smart/types';
 import { Tags } from '../Tags';
-import { getSelectedItems, getSettingSaveTarget, isPathInside, log, pathKey, pickPaths, pickTags, resolveVariables } from '../utils';
+import { getSelectedItems, getSettingSaveTarget, isPathInside, log, normalizePath, pathKey, pickPaths, pickTags, resolveVariables } from '../utils';
 import { pickRootIcon } from './iconPicker';
 
 const SMART_KIND_DESCRIPTIONS: Record<SmartKind, string> = {
@@ -414,18 +414,30 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     }
   };
 
-  const editPathTags = async (item?: FSItem) => {
+  const editPathTags = async (item?: FSItem | vscode.Uri, selectedUris?: vscode.Uri[]) => {
     try {
       log('Edit tags');
-      const selected = getSelectedItems(treeView).filter((i) => !i.isTag && !i.isMessage && i.tagKey);
-      const inSelection = !!item && selected.some((s) => pathKey(s.tagKey) === pathKey(item.tagKey));
-      const targets = item && !item.isTag && !item.isMessage && item.tagKey && !inSelection ? [item] : selected;
-      if (!targets.length) {
+      let targetPaths: string[];
+      if (item && 'scheme' in item) {
+        const inSelection = selectedUris?.some((uri) => uri && uri.scheme === item.scheme && pathKey(uri.fsPath) === pathKey(item.fsPath));
+        const uris = inSelection && selectedUris ? selectedUris : [item];
+        if (uris.some((uri) => !uri || uri.scheme !== 'file')) {
+          log('Cannot manage tags for non-file resources');
+          void vscode.window.showWarningMessage('Secondary Explorer can only tag local files and folders.');
+          return;
+        }
+        targetPaths = [...new Map(uris.map((uri) => [pathKey(uri.fsPath), normalizePath(uri.fsPath)])).values()];
+      } else {
+        const selected = getSelectedItems(treeView).filter((i) => !i.isTag && !i.isMessage && i.tagKey);
+        const inSelection = !!item && selected.some((s) => pathKey(s.tagKey) === pathKey(item.tagKey));
+        const targets = item && !item.isTag && !item.isMessage && item.tagKey && !inSelection ? [item] : selected;
+        targetPaths = targets.map((t) => t.tagKey);
+      }
+      if (!targetPaths.length) {
         log('No file or folder selected');
         return;
       }
 
-      const targetPaths = targets.map((t) => t.tagKey);
       const commonTags = Tags.getCommonTags(targetPaths);
       const updatedTags = await pickTags(Tags.getTagNames(), commonTags);
       if (!updatedTags) {
@@ -438,6 +450,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       }
     } catch (err) {
       log(`Failed to edit tags in Secondary Explorer: ${String(err)}`);
+      void vscode.window.showErrorMessage(`Could not manage tags: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
