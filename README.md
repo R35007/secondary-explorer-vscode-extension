@@ -13,6 +13,7 @@ Secondary Explorer adds a dedicated file browser to VS Code for folders and file
 - 📁 **Secondary Explorer View**: Manage folders and files in a dedicated sidebar outside the default Explorer.
 - 🏷️ **Tagging, Grouping, and Custom Display**: Organize roots with tags, custom names, descriptions, tooltips, and icons.
 - 🔮 **Smart Folders**: Roots defined by a query: recently modified or opened files, Git changes, files containing text, or large files.
+- 🧲 **Filtered Folders**: Click the filter icon on any folder and pick include patterns (such as `*.md` and `*.test.tsx`) and exclude patterns to show only the matching files.
 - 💾 **Saved Workspaces**: Save paths, tags and view settings under a name and switch between them from a view below the explorer.
 - 🔀 **Flexible Views and Filtering**: Switch between tree and list modes, apply include and exclude patterns, and control empty-directory visibility.
 - 🗄️ **File and Folder Operations**: Create, open, rename, delete, cut, copy, paste, drag and drop, and undo supported actions.
@@ -439,8 +440,17 @@ The **Saved Workspaces** view below the explorer stores named snapshots of your 
   }
   ```
 
-### Smart folders
+### Filtered folders
 
+A filtered folder is a normal `secondaryExplorer.paths` entry with an `include` list, so only the matching files (and the folders that contain them) are shown:
+
+```jsonc
+{ "basePath": "${workspaceFolder}", "include": ["*.md", "*.test.tsx"] }
+```
+
+Click the filter icon (**Edit Filters**) on a root folder. Type a glob and press `Enter` to add it to the include list; added patterns stay checked and you can uncheck one to drop it. Press `Enter` on an empty box (or **OK**) to continue to a second list for the exclude patterns, which works the same way and starts with the defaults (`node_modules`, `dist`, `build`, `out`). A glob without `/` matches the file name anywhere under the folder. A folder with filters gets a filter icon of its own (its tooltip lists the patterns). Run **Edit Filters** again to change the patterns; an empty include list shows everything, and leaving the exclude list at the defaults keeps the setting unchanged.
+
+### Smart folders
 Add a `smart` property to a `secondaryExplorer.paths` entry to show the files that match a query instead of the contents of a folder. `basePath` is the folder that is searched, and `include` and `exclude` filter the results. A smart folder uses its own icon, shows the matches as a tree of folders (or a flat list with the relative folder as the description when list mode is on, globally or via `Toggle View Mode` on the folder), and shows the match count next to its name. `showEmptyDirectories` is ignored. Use `Add Smart Folder...` in the view's `...` menu to pick a kind, answer a few prompts and add it to your settings. Smart folders can be tagged, hidden, removed and given another icon like any root. Use `Edit Smart Folder Options` (the pencil next to the refresh icon, or the context menu) to change the options of a kind through the same prompts; the name, folder and options the prompts do not cover (such as `caseSensitive` or `respectGitignore`) are kept. Use `Refresh Smart Folder` (inline or context menu) or `Refresh` to re-run a query.
 
 | `kind`               | Parameters                                                                                                        | Shows                                                                                                              |

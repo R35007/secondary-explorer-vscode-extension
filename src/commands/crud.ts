@@ -372,7 +372,8 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
         )?.basePath || treeViewItem.basePath;
 
       const relativePath = path.relative(nearestRootPath, treeViewItem.basePath) || path.basename(nearestRootPath);
-      const copyText = treeViewItem.contextValue === 'root' ? relativePath : `${path.basename(nearestRootPath)}/${relativePath}`;
+      const isPlainRoot = ['root', 'rootFile', 'filteredRoot'].includes(treeViewItem.contextValue ?? '');
+      const copyText = isPlainRoot ? relativePath : `${path.basename(nearestRootPath)}/${relativePath}`;
 
       await vscode.env.clipboard.writeText(copyText.replace(/[\/\\]/g, copyRelativePathSeparator));
       vscode.window.setStatusBarMessage('Relative path copied to clipboard', 1500);

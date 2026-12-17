@@ -39,6 +39,8 @@ export type FSItemProps = {
   icon?: string;
   fileDisplayName?: string;
   folderDisplayName?: string;
+  /** Summary of the include/exclude patterns of a filtered root; only used for roots. */
+  filterSummary?: string;
   /** Stats the caller already has; saves the constructor a file system call. Never inherited by children. */
   stats?: ItemStats;
 };
@@ -121,6 +123,7 @@ export class FSItem extends vscode.TreeItem {
       icon,
       fileDisplayName,
       folderDisplayName,
+      filterSummary,
       stats,
     }: FSItemProps,
     parent?: FSItem,
@@ -197,11 +200,13 @@ export class FSItem extends vscode.TreeItem {
     this.resourceUri = vscode.Uri.file(normalizedBasePath);
     // Chained through the parent so the same path under another root or tag group gets its own id
     this.id = `${parent?.id ?? ''}/${isRoot ? `root:${rootIndex}:` : ''}${pathKey(normalizedBasePath)}`;
+    const filters = isRoot && !isFile ? filterSummary : undefined;
     this.description = isRoot ? description : undefined;
-    this.tooltip = isRoot ? tooltip || `Root: ${itemLabel}` : normalizedBasePath;
-    if (isRoot && (icon || !isFile)) {
-      if (icon?.startsWith('emoji:')) {
-        const match = /^emoji:([a-f0-9]+(?:-[a-f0-9]+)*)$/.exec(icon);
+    this.tooltip = isRoot ? tooltip || [`Root: ${itemLabel}`, filters].filter(Boolean).join('\n') : normalizedBasePath;
+    const rootIcon = icon || (filters ? 'filter' : undefined);
+    if (isRoot && (rootIcon || !isFile)) {
+      if (rootIcon?.startsWith('emoji:')) {
+        const match = /^emoji:([a-f0-9]+(?:-[a-f0-9]+)*)$/.exec(rootIcon);
         const extension = vscode.extensions.getExtension('Thinker.secondary-explorer');
         const uri = match && extension ? getEmojiAssetUri(extension.extensionUri, match[1]) : undefined;
         if (match && uri && fsx.existsSync(uri.fsPath)) {
@@ -209,17 +214,17 @@ export class FSItem extends vscode.TreeItem {
           const emoji = String.fromCodePoint(...match[1].split('-').map((codepoint) => parseInt(codepoint, 16)));
           this.accessibilityInformation = { label: `${itemLabel}, ${emoji}` };
         } else {
-          log(`Unable to load emoji icon: ${icon}`);
+          log(`Unable to load emoji icon: ${rootIcon}`);
           if (!isFile) this.iconPath = new vscode.ThemeIcon('root-folder');
         }
-      } else if (icon && path.isAbsolute(icon)) {
-        this.iconPath = vscode.Uri.file(icon);
+      } else if (rootIcon && path.isAbsolute(rootIcon)) {
+        this.iconPath = vscode.Uri.file(rootIcon);
       } else {
-        this.iconPath = new vscode.ThemeIcon(icon || 'root-folder');
+        this.iconPath = new vscode.ThemeIcon(rootIcon || 'root-folder');
       }
     }
     // used as a viewItem in the package.json
-    this.contextValue = tag ? 'tag' : isRoot ? 'root' : isFile ? 'file' : 'folder';
+    this.contextValue = tag ? 'tag' : isRoot ? (isFile ? 'rootFile' : filters ? 'filteredRoot' : 'root') : isFile ? 'file' : 'folder';
 
     this.parent = parent;
     this.rootIndex = rootIndex;

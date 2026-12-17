@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { FSItem } from '../FSItem';
+import { normalizePatterns, validatePattern } from './filteredFolder';
 import { normalizePath } from './path';
 
 export function getSelectedItems(treeView: vscode.TreeView<FSItem>) {
@@ -116,6 +117,80 @@ export async function pickTags(existingTags: string[], preSelectedTags: string[]
       });
 
       resolve(Array.from(uniqueMap.values()));
+      quickPick.hide();
+    });
+
+    quickPick.onDidHide(() => {
+      if (!resolved) resolve(undefined);
+      quickPick.dispose();
+    });
+
+    quickPick.show();
+  });
+}
+
+export interface PickPatternsOptions {
+  title: string;
+  /** Patterns that start in the list, all checked. */
+  initial?: string[];
+  /** Allow confirming with no pattern, e.g. to clear a filter. */
+  allowEmpty?: boolean;
+}
+
+/**
+ * Lets the user build a list of glob patterns: type one and press Enter to add it, uncheck one to drop it,
+ * press Enter on an empty input (or OK) to confirm. Resolves undefined when cancelled.
+ */
+export function pickPatterns({ title, initial = [], allowEmpty = false }: PickPatternsOptions): Promise<string[] | undefined> {
+  const quickPick = vscode.window.createQuickPick<vscode.QuickPickItem>();
+  quickPick.canSelectMany = true;
+  quickPick.ignoreFocusOut = true;
+  quickPick.title = title;
+  const basePlaceholder = 'Type a glob such as *.md or **/*.test.tsx, then press Enter to add it';
+  const confirmHint = allowEmpty ? 'Press Enter on an empty box to confirm' : 'Press Enter on an empty box to continue';
+  const hintFor = (count: number) => (count || allowEmpty ? `${basePlaceholder}. ${confirmHint}` : basePlaceholder);
+
+  let patterns = normalizePatterns(initial);
+  let checked = new Set(patterns);
+  let updating = false;
+
+  const refresh = () => {
+    updating = true;
+    const items = patterns.map((label) => ({ label, alwaysShow: true }));
+    quickPick.items = items;
+    quickPick.selectedItems = items.filter((item) => checked.has(item.label));
+    quickPick.placeholder = hintFor(checked.size);
+    updating = false;
+  };
+  refresh();
+
+  quickPick.onDidChangeSelection((selection) => {
+    if (!updating) checked = new Set(selection.map((item) => item.label));
+  });
+
+  return new Promise<string[] | undefined>((resolve) => {
+    let resolved = false;
+
+    quickPick.onDidAccept(() => {
+      const typed = quickPick.value.trim();
+      if (typed) {
+        const error = validatePattern(typed);
+        if (error) {
+          void vscode.window.showWarningMessage(error);
+          return;
+        }
+        if (!patterns.includes(typed)) patterns = [...patterns, typed];
+        checked.add(typed);
+        quickPick.value = '';
+        refresh();
+        return;
+      }
+      if (!checked.size && !allowEmpty) {
+        void vscode.window.showWarningMessage('Add at least one pattern before continuing.');
+        return;
+      }
+      resolved = true;
+      resolve(patterns.filter((p) => checked.has(p)));
       quickPick.hide();
     });
 

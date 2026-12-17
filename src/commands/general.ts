@@ -1,14 +1,15 @@
 import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { Commands, NO_TAGS } from '../constants';
+import { Commands, defaultExclude, NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { Settings, UserPaths } from '../Settings';
 import { buildRegex, parseCompanion, parseSince, parseSize, parseSource, smartKindIcon, smartKindLabel } from '../smart/parse';
 import { DEFAULT_LIMIT, DEFAULT_LIMIT_RECENT, MAX_LIMIT, SMART_KINDS, SmartConfig, SmartKind } from '../smart/types';
 import { Tags } from '../Tags';
-import { getSelectedItems, isPathInside, log, normalizePath, pathKey, pickPaths, pickTags, resolveVariables } from '../utils';
+import { isDefaultExclude, normalizePatterns } from '../utils/filteredFolder';
+import { getSelectedItems, isPathInside, log, normalizePath, pathKey, pickPatterns, pickPaths, pickTags, resolveVariables } from '../utils';
 import { pickRootIcon } from './iconPicker';
 
 const SMART_KIND_DESCRIPTIONS: Record<SmartKind, string> = {
@@ -457,6 +458,28 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     if (target?.smartKey) provider.smart.forceRoot(target.smartKey);
   };
 
+  const pickBaseFolder = async (title: string, target: vscode.ConfigurationTarget): Promise<string | undefined> => {
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    const folderItems: { label: string; description?: string; basePath?: string }[] = folders.map((folder, i) => ({
+      label: `$(root-folder) ${folder.name}`,
+      description: folder.uri.fsPath,
+      basePath: i === 0 ? '${workspaceFolder}' : `\${workspaceFolders[${i}]}`,
+    }));
+    folderItems.push({ label: '$(folder-opened) Browse...', description: 'Choose another folder' });
+    const pickedFolder = await vscode.window.showQuickPick(folderItems, { title, placeHolder: 'Select the folder to search in' });
+    if (!pickedFolder) return undefined;
+    if (pickedFolder.basePath) return pickedFolder.basePath;
+
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFolders: true,
+      canSelectFiles: false,
+      canSelectMany: false,
+      defaultUri: folders[0]?.uri,
+    });
+    if (!picked?.[0]) return undefined;
+    return resolveVariables(picked[0].fsPath, target === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
+  };
+
   const smartFolderFlow = async (editing?: { rootIndex: number; current: SmartConfig }) => {
     const title = editing ? 'Edit Smart Folder' : 'Add Smart Folder';
     const cur = (editing?.current ?? {}) as Record<string, any>;
@@ -466,7 +489,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       if (editing) {
         kind = editing.current.kind;
       } else {
-        const kindItems = SMART_KINDS.map((k) => ({
+        const kindItems: { label: string; description: string; smartKind: SmartKind }[] = SMART_KINDS.map((k) => ({
           label: `$(${smartKindIcon(k)}) ${smartKindLabel({ kind: k })}`,
           description: SMART_KIND_DESCRIPTIONS[k],
           smartKind: k,
@@ -610,33 +633,9 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         log('Cancelled');
         return;
       }
-      const hasWorkspaceTarget = () => target === vscode.ConfigurationTarget.Workspace;
 
-      const folders = vscode.workspace.workspaceFolders ?? [];
-      const folderItems: { label: string; description?: string; basePath?: string }[] = folders.map((folder, i) => ({
-        label: `$(root-folder) ${folder.name}`,
-        description: folder.uri.fsPath,
-        basePath: i === 0 ? '${workspaceFolder}' : `\${workspaceFolders[${i}]}`,
-      }));
-      folderItems.push({ label: '$(folder-opened) Browse...', description: 'Choose another folder' });
-      const pickedFolder = await vscode.window.showQuickPick(folderItems, {
-        title: 'Add Smart Folder',
-        placeHolder: 'Select the folder to search in',
-      });
-      if (!pickedFolder) return;
-
-      let basePath = pickedFolder.basePath;
-      if (!basePath) {
-        const picked = await vscode.window.showOpenDialog({
-          canSelectFolders: true,
-          canSelectFiles: false,
-          canSelectMany: false,
-          defaultUri: folders[0]?.uri,
-        });
-        if (!picked?.[0]) return;
-        basePath = resolveVariables(picked[0].fsPath, hasWorkspaceTarget(), Settings.useAbsolutePath);
-      }
-
+      const basePath = await pickBaseFolder(title, target);
+      if (!basePath) return;
       const defaultName = smartKindLabel(smart);
       const name = await ask('Name of the smart folder', defaultName, () => undefined);
       if (name === undefined) return;
@@ -664,6 +663,70 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     await smartFolderFlow({ rootIndex: target.rootIndex, current });
   };
 
+  const editFilteredFolder = async (item?: FSItem) => {
+    const target = item ?? getSelectedItems(treeView).at(-1);
+    if (!target?.isRoot || target.rootIndex < 0) return;
+    try {
+      const paths = [...Settings.paths];
+      const entry = paths[target.rootIndex];
+      if (!entry || (typeof entry === 'object' && entry.smart)) return;
+      const base: UserPaths = typeof entry === 'string' ? { basePath: entry } : entry;
+      const toList = (value: string | string[] | undefined) => normalizePatterns(([] as string[]).concat(value ?? []));
+      const currentInclude = toList(base.include);
+      const currentExclude = toList(base.exclude);
+
+      const include = await pickPatterns({ title: 'Edit Filters: include patterns', initial: currentInclude, allowEmpty: true });
+      if (!include) return;
+      const exclude = await pickPatterns({
+        title: 'Edit Filters: exclude patterns',
+        initial: currentExclude.length ? currentExclude : defaultExclude,
+        allowEmpty: true,
+      });
+      if (!exclude) return;
+
+      const { include: _include, exclude: _exclude, ...rest } = base;
+      const updated: UserPaths = {
+        ...rest,
+        ...(include.length ? { include } : {}),
+        ...(exclude.length && !isDefaultExclude(exclude) ? { exclude } : {}),
+      };
+      // an emptied exclude list means "exclude nothing", which differs from leaving the default in place
+      if (!exclude.length) updated.exclude = [];
+      // a plain string entry stays a string when no filter was set
+      const unchanged = typeof entry === 'string' ? Object.keys(updated).length === 1 : JSON.stringify(updated) === JSON.stringify(entry);
+      if (unchanged) return;
+      paths[target.rootIndex] = updated;
+      if (await Settings.setSettings('paths', paths)) log(`Updated filters of "${target.basePath}"`);
+    } catch (err) {
+      log(`Failed to edit filters: ${String(err)}`);
+      void vscode.window.showErrorMessage(`Could not edit filters: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const editRootName = async (item?: FSItem) => {
+    const target = item ?? getSelectedItems(treeView).at(-1);
+    if (!target?.isRoot || target.rootIndex < 0 || target.smartKey) return;
+    try {
+      const entry = Settings.paths[target.rootIndex];
+      const rawName = typeof entry === 'object' && entry ? entry.name : undefined;
+      const current = rawName ?? Settings.allParsedPaths.find((p) => p.rootIndex === target.rootIndex)?.name ?? '';
+      const input = await vscode.window.showInputBox({
+        title: 'Edit Name',
+        prompt: 'Name shown for this path. Leave empty to use the folder or file name. Variables such as ${workspaceFolderName} are supported.',
+        value: current,
+        valueSelection: [0, current.length],
+        ignoreFocusOut: true,
+      });
+      if (input === undefined) return;
+      const name = input.trim() || undefined;
+      if (name === (rawName?.trim() || undefined)) return;
+      if (await Settings.updatePathConfig(target.rootIndex, { name })) log(`Renamed "${current}" to "${name ?? '(default)'}"`);
+    } catch (err) {
+      log(`Failed to edit name: ${String(err)}`);
+      void vscode.window.showErrorMessage(`Could not edit name: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const generalCommands = {
     [Commands.Refresh]: () => {
       provider.loadPaths();
@@ -673,6 +736,8 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     },
     [Commands.RefreshSmartRoot]: refreshSmartRoot,
     [Commands.EditSmartFolder]: editSmartFolder,
+    [Commands.EditFilteredFolder]: editFilteredFolder,
+    [Commands.EditRootName]: editRootName,
     [Commands.OpenSettings]: openSettings,
     [Commands.PickAndAddToSecondaryExplorer]: pickAndAddToSecondaryExplorer,
     [Commands.AddSmartFolder]: addSmartFolder,

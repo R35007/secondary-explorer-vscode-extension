@@ -6,6 +6,15 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [21.0.0] - 2026-12-17
 
+### Filtered folders
+
+- Every root folder has an **Edit Filters** filter icon. It opens a quick pick for include globs, then one for exclude
+  globs, and saves them as `include` and `exclude` on the `paths` entry so only the matching files are shown.
+- Folders with filters get a filter icon of their own (the tooltip lists the patterns).
+- The view title `...` menu is grouped into Add, View and More sections separated by lines.
+- Added **Edit Name** to the context menu of root folders and files. It asks for a name and saves it as `name` on the
+  `paths` entry; an empty name goes back to the folder or file name.
+
 ### Display names
 
 - Added `fileDisplayName` and `folderDisplayName` to `secondaryExplorer.paths` entries. They change only how

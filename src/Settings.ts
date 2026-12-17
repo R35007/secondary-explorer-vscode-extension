@@ -17,6 +17,7 @@ import { DEFAULT_ITEM_DETAILS, isItemDetails, isItemsSortBy, ItemDetails, ItemsS
 import { parseSmart, smartKindLabel } from './smart/parse';
 import { assignSmartKeys } from './smart/smartKey';
 import { hasDisplayName } from './utils/displayName';
+import { describeFilters, isFilteredEntry, normalizePatterns } from './utils/filteredFolder';
 import type { ResolvedSmart, SmartConfig } from './smart/types';
 
 export type UserPaths = {
@@ -54,6 +55,8 @@ export type NormalizedPaths = {
   smart?: ResolvedSmart;
   /** Set when the `smart` setting could not be parsed; the root renders an error message instead of results. */
   smartError?: string;
+  /** Set for a folder with its own include patterns or custom exclude list; holds a short summary of them. */
+  filterSummary?: string;
   description?: string | boolean | undefined;
   tooltip?: string | vscode.MarkdownString | undefined;
   hidden?: boolean;
@@ -394,6 +397,9 @@ export class Settings {
           }
         }
 
+        const rawList = (value: string | string[] | undefined) => normalizePatterns(([] as string[]).concat(value ?? []));
+        const filterSummary = !smartKey && isFilteredEntry(p) ? describeFilters(rawList(p.include), rawList(p.exclude)) : undefined;
+
         return {
           ...pathProps,
           ...smartFields,
@@ -412,6 +418,7 @@ export class Settings {
           folderDisplayName: hasDisplayName(p.folderDisplayName) ? p.folderDisplayName : undefined,
           include: getFormattedPatternPaths(([] as string[]).concat(p.include || defaultInclude)),
           exclude: getFormattedPatternPaths(([] as string[]).concat(p.exclude || defaultExclude)),
+          filterSummary,
         };
       } catch (err) {
         log(`Something went wrong!: ${String(err)}`);
