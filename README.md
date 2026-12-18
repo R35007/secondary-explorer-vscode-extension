@@ -219,6 +219,7 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 | `folderDisplayName`    | Pattern for how nested folders are labelled      |
 | `smart`                | Query that makes the root a smart folder         |
 | `id`                   | Stable id of a smart folder (used for its tags)  |
+| `worktree`             | Marks a Git repository root as a worktree folder |
 
 ### Example configuration
 
@@ -503,6 +504,9 @@ Add a `smart` property to a `secondaryExplorer.paths` entry to show the files th
 - `recentlyModified`, `recentlyCreated` and `olderThan` depend on the current time, so use `Refresh Smart Folder` to re-evaluate them when no file has changed.
 - Smart folders refresh automatically (debounced) when files, Git state, or the recently opened list change.
 - Add an optional `id` to keep the tags of a smart folder when you rename or reorder it.
+
+### Worktree folders
+Choose **Worktree** in `Add Smart Folder...` and pick the root folder of a Git repository (any other folder is rejected). It is added as a normal folder (`"worktree": true` on the `paths` entry) with the current branch as its description, so file operations, tags and filters work as usual. Click the **Switch Worktree** icon on the folder (or use its context menu) to list the repository's worktrees with their branch and folder; the current one is marked. Choosing one rewrites the folder's `basePath` to that worktree. The list also offers **Add worktree...** (create one from an existing or new branch) and **Prune stale worktrees**, and each worktree except the main one and the one the folder currently shows has a trash button that deletes it after a confirmation (the branch is kept; if git refuses because of local changes you are asked whether to force it). Bare and prunable worktrees are hidden. The branch updates when a branch is checked out or worktrees change. Tags are stored per path, so they do not follow the folder to another worktree.
 
 ## Notes and Limitations
 

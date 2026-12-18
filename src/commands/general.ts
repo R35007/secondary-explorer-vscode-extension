@@ -9,7 +9,8 @@ import { buildRegex, parseCompanion, parseSince, parseSize, parseSource, smartKi
 import { DEFAULT_LIMIT, DEFAULT_LIMIT_RECENT, MAX_LIMIT, SMART_KINDS, SmartConfig, SmartKind } from '../smart/types';
 import { Tags } from '../Tags';
 import { isDefaultExclude, normalizePatterns } from '../utils/filteredFolder';
-import { getSelectedItems, isPathInside, log, normalizePath, pathKey, pickPatterns, pickPaths, pickTags, resolveVariables } from '../utils';
+import { addWorktree, getRepoRoot, isRepoRoot, listFreeBranches, listWorktrees, pruneWorktrees, removeWorktree, type Worktree } from '../utils/worktree';
+import { getSelectedItems, isPathInside, log, normalizePath, pathKey, pickPatterns, pickPaths, pickTags, resolveVariables, safePromise } from '../utils';
 import { pickRootIcon } from './iconPicker';
 
 const SMART_KIND_DESCRIPTIONS: Record<SmartKind, string> = {
@@ -458,17 +459,22 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     if (target?.smartKey) provider.smart.forceRoot(target.smartKey);
   };
 
-  const pickBaseFolder = async (title: string, target: vscode.ConfigurationTarget): Promise<string | undefined> => {
+  const pickBaseFolder = async (
+    title: string,
+    target: vscode.ConfigurationTarget,
+    placeHolder = 'Select the folder to search in',
+  ): Promise<{ basePath: string; fsPath: string } | undefined> => {
     const folders = vscode.workspace.workspaceFolders ?? [];
-    const folderItems: { label: string; description?: string; basePath?: string }[] = folders.map((folder, i) => ({
+    const folderItems: { label: string; description?: string; basePath?: string; fsPath?: string }[] = folders.map((folder, i) => ({
       label: `$(root-folder) ${folder.name}`,
       description: folder.uri.fsPath,
       basePath: i === 0 ? '${workspaceFolder}' : `\${workspaceFolders[${i}]}`,
+      fsPath: folder.uri.fsPath,
     }));
     folderItems.push({ label: '$(folder-opened) Browse...', description: 'Choose another folder' });
-    const pickedFolder = await vscode.window.showQuickPick(folderItems, { title, placeHolder: 'Select the folder to search in' });
+    const pickedFolder = await vscode.window.showQuickPick(folderItems, { title, placeHolder });
     if (!pickedFolder) return undefined;
-    if (pickedFolder.basePath) return pickedFolder.basePath;
+    if (pickedFolder.basePath && pickedFolder.fsPath) return { basePath: pickedFolder.basePath, fsPath: pickedFolder.fsPath };
 
     const picked = await vscode.window.showOpenDialog({
       canSelectFolders: true,
@@ -477,7 +483,193 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       defaultUri: folders[0]?.uri,
     });
     if (!picked?.[0]) return undefined;
-    return resolveVariables(picked[0].fsPath, target === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
+    return {
+      basePath: resolveVariables(picked[0].fsPath, target === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath),
+      fsPath: picked[0].fsPath,
+    };
+  };
+
+  const addWorktreeFolder = async (title: string) => {
+    const target = await Settings.resolveWriteTarget('paths');
+    if (target === undefined) {
+      log('Cancelled');
+      return;
+    }
+    const picked = await pickBaseFolder(title, target, 'Select the root folder of a Git repository');
+    if (!picked) return;
+    if (!(await isRepoRoot(picked.fsPath))) {
+      void vscode.window.showErrorMessage(`"${picked.fsPath}" is not the root folder of a Git repository. Select the folder that contains .git.`);
+      return;
+    }
+    const entry: UserPaths = { basePath: picked.basePath, name: path.basename(picked.fsPath), worktree: true };
+    if (!(await Settings.setSettings('paths', [...Settings.paths, entry], target))) return;
+    log(`Added worktree folder "${entry.name}"`);
+  };
+
+  /** Creates a worktree for the repository of `dir`; returns its folder, or undefined when cancelled. */
+  const createWorktree = async (dir: string): Promise<string | undefined> => {
+    const title = 'Add Worktree';
+    const newBranchItem = '$(add) Create new branch...';
+    const free = await listFreeBranches(dir);
+    const pickedBranch = await vscode.window.showQuickPick([newBranchItem, ...free], {
+      title,
+      placeHolder: 'Select a branch that is not checked out, or create a new one',
+    });
+    if (!pickedBranch) return undefined;
+    const createBranch = pickedBranch === newBranchItem;
+    const branch = createBranch
+      ? (
+          await vscode.window.showInputBox({
+            title,
+            prompt: 'Name of the new branch',
+            ignoreFocusOut: true,
+            validateInput: (v) => (/^[^\s~^:?*[\\]+$/.test(v.trim()) ? undefined : 'Enter a valid branch name without spaces.'),
+          })
+        )?.trim()
+      : pickedBranch;
+    if (!branch) return undefined;
+
+    const repoRoot = await getRepoRoot(dir);
+    const suggested = path.join(path.dirname(repoRoot), `${path.basename(repoRoot)}-${branch.replace(/[\\/]/g, '-')}`);
+    const folder = (
+      await vscode.window.showInputBox({
+        title,
+        prompt: 'Folder of the new worktree',
+        value: suggested,
+        valueSelection: [suggested.length - branch.length, suggested.length],
+        ignoreFocusOut: true,
+        validateInput: (v) => {
+          if (!v.trim()) return 'Enter a folder.';
+          return path.isAbsolute(v.trim()) && !fsx.existsSync(v.trim()) ? undefined : 'Enter an absolute path of a folder that does not exist yet.';
+        },
+      })
+    )?.trim();
+    if (!folder) return undefined;
+    await addWorktree(dir, folder, branch, createBranch);
+    log(`Added worktree "${branch}" at ${folder}`);
+    return folder;
+  };
+
+  const deleteWorktree = async (current: string, worktree: Worktree) => {
+    const name = path.basename(worktree.path);
+    const confirmed = await vscode.window.showWarningMessage(
+      `Delete worktree "${name}"?`,
+      { modal: true, detail: `The folder ${worktree.path} will be removed from disk. The branch is kept.` },
+      'Delete',
+    );
+    if (confirmed !== 'Delete') return;
+
+    const remove = (force: boolean) =>
+      Promise.resolve(
+        vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title: `Deleting worktree "${name}"...` },
+          () => safePromise(removeWorktree(current, worktree.path, force)),
+        ),
+      );
+
+    const [, error] = await remove(false);
+    if (!error) {
+      log(`Deleted worktree "${worktree.path}"`);
+      void vscode.window.showInformationMessage(`Deleted worktree "${name}".`);
+      return;
+    }
+    // Git refuses when the worktree has local changes or is locked; offer to force it unless it is locked
+    if (worktree.locked) {
+      void vscode.window.showErrorMessage(`Could not delete worktree "${name}": ${error.message}`);
+      return;
+    }
+    const force = await vscode.window.showWarningMessage(
+      `Could not delete worktree "${name}"`,
+      { modal: true, detail: `${error.message}\n\nForce delete and discard any local changes?` },
+      'Force Delete',
+    );
+    if (force !== 'Force Delete') return;
+    const [, forceError] = await remove(true);
+    if (forceError) {
+      log(`Failed to delete worktree: ${forceError.message}`);
+      void vscode.window.showErrorMessage(`Could not delete worktree "${name}": ${forceError.message}`);
+    } else {
+      log(`Force deleted worktree "${worktree.path}"`);
+      void vscode.window.showInformationMessage(`Deleted worktree "${name}".`);
+    }
+  };
+
+  const switchWorktree = async (item?: FSItem) => {
+    const target = item ?? getSelectedItems(treeView).at(-1);
+    if (!target?.isRoot || target.rootIndex < 0) return;
+    const entry = Settings.paths[target.rootIndex];
+    if (typeof entry !== 'object' || !entry?.worktree) return;
+
+    try {
+      const current = target.basePath;
+      const addItem = '$(add) Add worktree...';
+      const pruneItem = '$(trash) Prune stale worktrees';
+      const deleteButton: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('trash'), tooltip: 'Delete worktree' };
+      type WorktreeItem = vscode.QuickPickItem & { worktree?: Worktree };
+      let chosen: string | undefined;
+
+      // The picker is shown again after pruning or deleting so the list reflects the change
+      while (!chosen) {
+        const worktrees = await listWorktrees(current);
+        const items: WorktreeItem[] = worktrees.map((w) => {
+          const isCurrent = pathKey(w.path) === pathKey(current);
+          const branch = w.branch ?? `(detached) ${w.head ?? ''}`.trim();
+          return {
+            label: `${isCurrent ? '$(check)' : '$(folder)'} ${path.basename(w.path)}`,
+            description: w.path,
+            detail: `$(git-branch) ${branch}${w.locked ? ' (locked)' : ''}`,
+            // The main worktree and the one this folder shows cannot be deleted
+            buttons: isCurrent || w.main ? undefined : [deleteButton],
+            worktree: w,
+          };
+        });
+        items.push({ label: '', kind: vscode.QuickPickItemKind.Separator }, { label: addItem }, { label: pruneItem });
+
+        const result = await new Promise<{ picked?: WorktreeItem; toDelete?: Worktree }>((resolve) => {
+          const quickPick = vscode.window.createQuickPick<WorktreeItem>();
+          quickPick.title = `Switch Worktree: ${target.label}`;
+          quickPick.placeholder = 'Select a worktree';
+          quickPick.items = items;
+          quickPick.onDidAccept(() => {
+            resolve({ picked: quickPick.selectedItems[0] });
+            quickPick.hide();
+          });
+          quickPick.onDidTriggerItemButton((e) => {
+            resolve({ toDelete: e.item.worktree });
+            quickPick.hide();
+          });
+          quickPick.onDidHide(() => {
+            resolve({});
+            quickPick.dispose();
+          });
+          quickPick.show();
+        });
+
+        if (result.toDelete) {
+          await deleteWorktree(current, result.toDelete);
+          continue;
+        }
+        const picked = result.picked;
+        if (!picked) return;
+        if (picked.label === pruneItem) {
+          await pruneWorktrees(current);
+          continue;
+        }
+        chosen = picked.label === addItem ? await createWorktree(current) : picked.worktree?.path;
+        if (!chosen) return;
+      }
+
+      if (pathKey(chosen) === pathKey(current)) return;
+      const writeTarget = await Settings.resolveWriteTarget('paths');
+      if (writeTarget === undefined) return;
+      const basePath = resolveVariables(chosen, writeTarget === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
+      if (await Settings.updatePathConfig(target.rootIndex, { basePath }, writeTarget)) {
+        log(`Switched worktree to "${chosen}"`);
+      }
+    } catch (err) {
+      log(`Failed to switch worktree: ${String(err)}`);
+      void vscode.window.showErrorMessage(`Could not switch worktree: ${err instanceof Error ? err.message : String(err)}`);
+    }
   };
 
   const smartFolderFlow = async (editing?: { rootIndex: number; current: SmartConfig }) => {
@@ -489,13 +681,20 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       if (editing) {
         kind = editing.current.kind;
       } else {
-        const kindItems: { label: string; description: string; smartKind: SmartKind }[] = SMART_KINDS.map((k) => ({
-          label: `$(${smartKindIcon(k)}) ${smartKindLabel({ kind: k })}`,
-          description: SMART_KIND_DESCRIPTIONS[k],
-          smartKind: k,
-        }));
+        const kindItems: { label: string; description: string; smartKind?: SmartKind }[] = [
+          { label: '$(repo) Worktree', description: 'A Git repository folder you can switch between its worktrees' },
+          ...SMART_KINDS.map((k) => ({
+            label: `$(${smartKindIcon(k)}) ${smartKindLabel({ kind: k })}`,
+            description: SMART_KIND_DESCRIPTIONS[k],
+            smartKind: k,
+          })),
+        ];
         const pickedKind = await vscode.window.showQuickPick(kindItems, { title, placeHolder: 'Select the kind of smart folder' });
         if (!pickedKind) return;
+        if (!pickedKind.smartKind) {
+          await addWorktreeFolder(title);
+          return;
+        }
         kind = pickedKind.smartKind;
       }
 
@@ -634,7 +833,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         return;
       }
 
-      const basePath = await pickBaseFolder(title, target);
+      const basePath = (await pickBaseFolder(title, target))?.basePath;
       if (!basePath) return;
       const defaultName = smartKindLabel(smart);
       const name = await ask('Name of the smart folder', defaultName, () => undefined);
@@ -737,6 +936,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     [Commands.RefreshSmartRoot]: refreshSmartRoot,
     [Commands.EditSmartFolder]: editSmartFolder,
     [Commands.EditFilteredFolder]: editFilteredFolder,
+    [Commands.SwitchWorktree]: switchWorktree,
     [Commands.EditRootName]: editRootName,
     [Commands.OpenSettings]: openSettings,
     [Commands.PickAndAddToSecondaryExplorer]: pickAndAddToSecondaryExplorer,

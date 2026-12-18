@@ -3,6 +3,7 @@ export enum Commands {
   RefreshSmartRoot = 'secondary-explorer.refreshSmartRoot',
   EditSmartFolder = 'secondary-explorer.editSmartFolder',
   EditFilteredFolder = 'secondary-explorer.editFilteredFolder',
+  SwitchWorktree = 'secondary-explorer.switchWorktree',
   EditRootName = 'secondary-explorer.editRootName',
   OpenSettings = 'secondary-explorer.openSettings',
   PickAndAddToSecondaryExplorer = 'secondary-explorer.pickAndAddToSecondaryExplorer',

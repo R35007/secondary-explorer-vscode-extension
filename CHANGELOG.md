@@ -13,6 +13,15 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   Nothing is written to `workspaces.json` until you save it, and **Add to Secondary Explorer** then adds to it. You are
   asked first if the current paths are unsaved.
 - **Open in Current Window** for `.code-workspace` files, which also get an inline icon to open them in a new window.
+- **Worktree** option in **Add Smart Folder...**. Pick a Git repository root to add it as a folder that shows its branch.
+  Use the **Switch Worktree** icon on the folder to pick another worktree, add one, prune stale ones, or delete one (with
+  confirmation). Tags do not follow the folder to another worktree.
+
+  ```json
+  "secondaryExplorer.paths": [
+    { "basePath": "C:/projects/my-repo", "name": "my-repo", "worktree": true }
+  ]
+  ```
 
 ## [21.0.0] - 2026-12-17
 

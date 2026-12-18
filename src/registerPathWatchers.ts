@@ -5,12 +5,18 @@ import { TreeDataProvider } from './providers/TreeDataProvider';
 import { NormalizedPaths, Settings } from './Settings';
 import { Tags } from './Tags';
 import { log, pathKey } from './utils';
+import { resolveCommonGitDir, resolveGitDir } from './utils/worktree';
 
 let activeWatchers: vscode.FileSystemWatcher[] = [];
 let cleanupRegistered = false;
 let refreshTimer: NodeJS.Timeout | undefined;
 let structureChanged = false;
 const changedFiles = new Set<string>();
+
+function commonGitWorktrees(basePath: string) {
+  const common = resolveCommonGitDir(basePath);
+  return common ? { base: common, glob: 'worktrees/**' } : undefined;
+}
 
 // Builds and installs fire thousands of events; one refresh after the burst is enough
 const REFRESH_DEBOUNCE_MS = 150;
@@ -71,6 +77,24 @@ export function registerPathWatchers(context: vscode.ExtensionContext, provider:
     watched.add(key);
     watch(entry.basePath, '**/*');
   });
+
+  // The branch shown on a worktree root and the list of worktrees live in the Git folder, outside the watched root
+  const watchedGit = new Set<string>();
+  parsedPaths
+    .filter((entry) => entry.worktree && !entry.smartKey)
+    .forEach((entry) => {
+      const gitDir = resolveGitDir(entry.basePath);
+      const targets = [gitDir && { base: gitDir, glob: 'HEAD' }, commonGitWorktrees(entry.basePath)];
+      targets.forEach((target) => {
+        if (!target || watchedGit.has(`${pathKey(target.base)}|${target.glob}`)) return;
+        watchedGit.add(`${pathKey(target.base)}|${target.glob}`);
+        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(target.base, target.glob));
+        watcher.onDidCreate(() => scheduleRefresh(provider));
+        watcher.onDidChange(() => scheduleRefresh(provider));
+        watcher.onDidDelete(() => scheduleRefresh(provider));
+        activeWatchers.push(watcher);
+      });
+    });
 
   // Tagged paths outside every root are not covered by the root watchers
   const outsideRoots = Tags.getAllTaggedPaths().filter((p) => !Settings.getContainingRoot(p, parsedPaths));

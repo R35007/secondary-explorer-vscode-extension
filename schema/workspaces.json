@@ -269,6 +269,11 @@
                       ],
                       "description": "Set to true to show items in this group as a flat list instead of a tree. Can be set to null to use global `#secondaryExplorer.viewAsList#` setting."
                     },
+                    "worktree": {
+                      "type": "boolean",
+                      "default": true,
+                      "markdownDescription": "Turns this entry into a **worktree folder**: a normal folder (`basePath`) that can be switched between the Git worktrees of its repository with the switch icon on its row. Switching updates `basePath`. Set `basePath` to the root folder of a Git repository. Ignored when `smart` is set."
+                    },
                     "id": {
                       "type": "string",
                       "pattern": "^[A-Za-z0-9._-]+$",
@@ -735,6 +740,11 @@
                         "kind": "contains",
                         "pattern": "TODO|FIXME"
                       }
+                    },
+                    {
+                      "basePath": "${workspaceFolder}",
+                      "name": "My Repo",
+                      "worktree": true
                     }
                   ],
                   "additionalProperties": false

@@ -26,6 +26,8 @@ export type UserPaths = {
   /** Stable identifier of a smart folder; keeps its tags when the name changes. */
   id?: string;
   smart?: SmartConfig;
+  /** A Git repository folder that can be switched between the worktrees of its repository. `basePath` is the current worktree. */
+  worktree?: boolean;
   description?: string | boolean | undefined;
   tooltip?: string | vscode.MarkdownString | undefined;
   include?: string | string[];
@@ -55,6 +57,7 @@ export type NormalizedPaths = {
   smart?: ResolvedSmart;
   /** Set when the `smart` setting could not be parsed; the root renders an error message instead of results. */
   smartError?: string;
+  worktree?: boolean;
   /** Set for a folder with its own include patterns or custom exclude list; holds a short summary of them. */
   filterSummary?: string;
   description?: string | boolean | undefined;

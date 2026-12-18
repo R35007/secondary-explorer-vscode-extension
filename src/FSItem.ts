@@ -12,6 +12,7 @@ import { getFormattedPatternPaths, getSeparators, log, normalizePath, pathKey } 
 import { describeItem, formatSize, ItemDetails, ItemsSortBy, resolveCreatedMs } from './utils/details';
 import { isCodeWorkspaceFile } from './utils/codeWorkspace';
 import { getEmojiAssetUri } from './utils/emoji';
+import { readCurrentBranch } from './utils/worktree';
 import { buildDisplayVars, DisplayPosition, evaluateDisplayName, hasDisplayName } from './utils/displayName';
 
 const reportedDisplayErrors = new Set<string>();
@@ -42,6 +43,8 @@ export type FSItemProps = {
   folderDisplayName?: string;
   /** Summary of the include/exclude patterns of a filtered root; only used for roots. */
   filterSummary?: string;
+  /** True for a root that can be switched between Git worktrees; only used for roots. */
+  worktree?: boolean;
   /** Stats the caller already has; saves the constructor a file system call. Never inherited by children. */
   stats?: ItemStats;
 };
@@ -125,6 +128,7 @@ export class FSItem extends vscode.TreeItem {
       fileDisplayName,
       folderDisplayName,
       filterSummary,
+      worktree,
       stats,
     }: FSItemProps,
     parent?: FSItem,
@@ -202,9 +206,13 @@ export class FSItem extends vscode.TreeItem {
     // Chained through the parent so the same path under another root or tag group gets its own id
     this.id = `${parent?.id ?? ''}/${isRoot ? `root:${rootIndex}:` : ''}${pathKey(normalizedBasePath)}`;
     const filters = isRoot && !isFile ? filterSummary : undefined;
-    this.description = isRoot ? description : undefined;
-    this.tooltip = isRoot ? tooltip || [`Root: ${itemLabel}`, filters].filter(Boolean).join('\n') : normalizedBasePath;
-    const rootIcon = icon || (filters ? 'filter' : undefined);
+    const isWorktreeRoot = !!worktree && isRoot && !isFile;
+    const branch = isWorktreeRoot && description === undefined ? readCurrentBranch(normalizedBasePath) : undefined;
+    this.description = isRoot ? (branch ?? description) : undefined;
+    this.tooltip = isRoot
+      ? tooltip || [`Root: ${itemLabel}`, isWorktreeRoot ? `Worktree: ${normalizedBasePath}` : undefined, filters].filter(Boolean).join('\n')
+      : normalizedBasePath;
+    const rootIcon = icon || (filters ? 'filter' : isWorktreeRoot ? 'repo' : undefined);
     if (isRoot && (rootIcon || !isFile)) {
       if (rootIcon?.startsWith('emoji:')) {
         const match = /^emoji:([a-f0-9]+(?:-[a-f0-9]+)*)$/.exec(rootIcon);
@@ -225,7 +233,19 @@ export class FSItem extends vscode.TreeItem {
       }
     }
     // used as a viewItem in the package.json
-    this.contextValue = tag ? 'tag' : isRoot ? (isFile ? 'rootFile' : filters ? 'filteredRoot' : 'root') : isFile ? 'file' : 'folder';
+    this.contextValue = tag
+      ? 'tag'
+      : isRoot
+        ? isFile
+          ? 'rootFile'
+          : isWorktreeRoot
+            ? 'worktreeRoot'
+            : filters
+              ? 'filteredRoot'
+              : 'root'
+        : isFile
+          ? 'file'
+          : 'folder';
     if (isFile && isCodeWorkspaceFile(normalizedBasePath)) this.contextValue += '.workspace';
 
     this.parent = parent;
