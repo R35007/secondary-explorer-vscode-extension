@@ -707,7 +707,7 @@
                   "worktree": {
                     "type": "boolean",
                     "default": true,
-                    "markdownDescription": "Turns this entry into a **worktree folder**: a normal folder (`basePath`) that can be switched between the Git worktrees of its repository with the switch icon on its row. Switching updates `basePath`. Set `basePath` to the root folder of a Git repository. Ignored when `smart` is set."
+                    "markdownDescription": "Turns this entry into a **worktree folder**: a normal folder (`basePath`) that can be switched between the Git worktrees of its repository with the switch icon on its row. Switching updates `basePath`. This is on by default for the root folder of a Git repository; set it to `false` to turn it off. Ignored when `smart` is set."
                   },
                   "id": {
                     "type": "string",

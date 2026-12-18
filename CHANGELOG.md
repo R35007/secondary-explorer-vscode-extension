@@ -13,8 +13,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   Nothing is written to `workspaces.json` until you save it, and **Add to Secondary Explorer** then adds to it. You are
   asked first if the current paths are unsaved.
 - **Open in Current Window** for `.code-workspace` files, which also get an inline icon to open them in a new window.
-- **Worktree folders**. A Git repository root added to the explorer gets `"worktree": true` automatically and shows its
-  branch. Use the **Switch Worktree** icon on the folder to pick another worktree, add one, prune stale ones, or delete
+- **Worktree folders**. A Git repository root added to the explorer shows its branch and always gets the **Switch
+  Worktree** icon, even before the repository has any other worktree (set `"worktree": false` to turn it off). With no
+  other worktree yet, the icon asks whether to add one. Use it to pick another worktree, add one, prune stale ones, or delete
   one (with confirmation). Tags do not follow the folder to another worktree. When the view has a single folder (so no
   root row is shown), the **Switch Worktree** and **Open in New Window** icons appear in the view title instead.
 

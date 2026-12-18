@@ -577,7 +577,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
 
   const switchWorktreeOf = async (root: { rootIndex: number; basePath: string; label: string }) => {
     const entry = Settings.paths[root.rootIndex];
-    if (typeof entry !== 'object' || !entry?.worktree) return;
+    if (typeof entry === 'object' && entry?.worktree === false) return;
 
     try {
       const current = root.basePath;
@@ -590,6 +590,17 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       // The picker is shown again after pruning or deleting so the list reflects the change
       while (!chosen) {
         const worktrees = await listWorktrees(current);
+        if (worktrees.length <= 1) {
+          const answer = await vscode.window.showInformationMessage(
+            `"${root.label}" has no other worktrees yet.`,
+            { modal: true, detail: 'Add a worktree to switch between them from this folder.' },
+            'Add Worktree',
+          );
+          if (answer !== 'Add Worktree') return;
+          chosen = await createWorktree(current);
+          if (!chosen) return;
+          break;
+        }
         const items: WorktreeItem[] = worktrees.map((w) => {
           const isCurrent = pathKey(w.path) === pathKey(current);
           const branch = w.branch ?? `(detached) ${w.head ?? ''}`.trim();

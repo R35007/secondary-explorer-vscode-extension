@@ -69,6 +69,11 @@ export async function isRepoRoot(dir: string): Promise<boolean> {
   }
 }
 
+/** Whether `dir` has its own `.git` entry, which makes it the root of a repository or of a linked worktree. */
+export function hasGitEntry(dir: string): boolean {
+  return fsx.existsSync(path.join(dir, '.git'));
+}
+
 /** A `paths` entry for `folder`: a worktree folder when it is the root of a Git repository, otherwise `entry` unchanged. */
 export async function toPathEntry<T extends string>(folder: string, entry: T): Promise<T | { basePath: T; worktree: true }> {
   return (await isRepoRoot(folder)) ? { basePath: entry, worktree: true } : entry;

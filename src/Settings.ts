@@ -18,6 +18,7 @@ import { parseSmart, smartKindLabel } from './smart/parse';
 import { assignSmartKeys } from './smart/smartKey';
 import { hasDisplayName } from './utils/displayName';
 import { describeFilters, isFilteredEntry, normalizePatterns } from './utils/filteredFolder';
+import { hasGitEntry } from './utils/worktree';
 import type { ResolvedSmart, SmartConfig } from './smart/types';
 
 export type UserPaths = {
@@ -375,6 +376,7 @@ export class Settings {
             name: folderName || path.basename(basePath),
             include: getFormattedPatternPaths(defaultInclude),
             exclude: getFormattedPatternPaths(defaultExclude),
+            worktree: hasGitEntry(basePath),
           };
         }
         const { tags: _legacyTags, smart: rawSmart, id: rawId, ...pathProps } = p as UserPaths & { tags?: unknown };
@@ -422,6 +424,8 @@ export class Settings {
           include: getFormattedPatternPaths(([] as string[]).concat(p.include || defaultInclude)),
           exclude: getFormattedPatternPaths(([] as string[]).concat(p.exclude || defaultExclude)),
           filterSummary,
+          // A repository root always gets the switch worktree icon unless the entry sets "worktree": false
+          worktree: smartKey ? undefined : (p.worktree ?? hasGitEntry(basePath)),
         };
       } catch (err) {
         log(`Something went wrong!: ${String(err)}`);

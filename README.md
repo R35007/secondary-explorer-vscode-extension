@@ -220,7 +220,7 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 | `folderDisplayName`    | Pattern for how nested folders are labelled      |
 | `smart`                | Query that makes the root a smart folder         |
 | `id`                   | Stable id of a smart folder (used for its tags)  |
-| `worktree`             | Marks a Git repository root as a worktree folder |
+| `worktree`             | On by default for a Git repository root; `false` turns the Switch Worktree icon off |
 
 ### Example configuration
 
@@ -507,7 +507,7 @@ Add a `smart` property to a `secondaryExplorer.paths` entry to show the files th
 - Add an optional `id` to keep the tags of a smart folder when you rename or reorder it.
 
 ### Worktree folders
-A Git repository root added to the explorer (through **Add to Secondary Explorer**, **Browse and Add** or **Open in Secondary Explorer**) gets `"worktree": true` on its `paths` entry automatically; other folders are added as before. It stays a normal folder with the current branch as its description, so file operations, tags and filters work as usual. You can also set `"worktree": true` by hand on any repository root entry. Click the **Switch Worktree** icon on the folder (or use its context menu; with a single folder there is no root row, so the icon is in the view title next to **Refresh**) to list the repository's worktrees with their branch and folder; the current one is marked. Choosing one rewrites the folder's `basePath` to that worktree. The list also offers **Add worktree...** (create one from an existing or new branch) and **Prune stale worktrees**, and each worktree except the main one and the one the folder currently shows has a trash button that deletes it after a confirmation (the branch is kept; if git refuses because of local changes you are asked whether to force it). Bare and prunable worktrees are hidden. The branch updates when a branch is checked out or worktrees change. Tags are stored per path, so they do not follow the folder to another worktree.
+A Git repository root in the explorer always shows the **Switch Worktree** icon and the current branch, with no setting needed (add `"worktree": false` to its `paths` entry to turn it off). It stays a normal folder, so file operations, tags and filters work as usual. Click the **Switch Worktree** icon on the folder (or use its context menu; with a single folder there is no root row, so the icon is in the view title next to **Refresh**) to list the repository's worktrees with their branch and folder; the current one is marked. When the repository has no other worktree yet, a dialog says so and offers **Add Worktree** or Cancel. Choosing one rewrites the folder's `basePath` to that worktree. The list also offers **Add worktree...** (create one from an existing or new branch) and **Prune stale worktrees**, and each worktree except the main one and the one the folder currently shows has a trash button that deletes it after a confirmation (the branch is kept; if git refuses because of local changes you are asked whether to force it). Bare and prunable worktrees are hidden. The branch updates when a branch is checked out or worktrees change. Tags are stored per path, so they do not follow the folder to another worktree.
 
 ## Notes and Limitations
 
