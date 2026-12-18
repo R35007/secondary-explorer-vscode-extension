@@ -47,20 +47,22 @@ export class GitIgnoredDecorations implements vscode.FileDecorationProvider, vsc
 
     await Promise.all([...repositories].map(async ([repo, group]) => {
       this.watchRepository(repo);
+      let ignored = new Set<string>();
       try {
-        const ignored = await this.checkIgnored(repo, group.map((item) => item.basePath));
-        for (const item of group) {
-          if (!ignored.has(pathKey(item.basePath))) continue;
-          const dimmed = await this.isDimmable(item, folders);
-          const uri = vscode.Uri.file(item.basePath);
-          // The built-in Git extension dims ignored paths by their file URI, so rows that must stay normal get a URI it does not know
-          item.resourceUri = dimmed ? uri.with({ fragment: IGNORED_FRAGMENT }) : uri.with({ scheme: PLAIN_SCHEME });
-        }
+        ignored = await this.checkIgnored(repo, group.map((item) => item.basePath));
       } catch (error) {
         if (!this.#reportedError) {
           this.#reportedError = true;
           log(`Unable to check Git ignored files: ${String(error)}`);
         }
+      }
+      for (const item of group) {
+        // Git never lists its own folder in .gitignore, but it is not project content either
+        if (!ignored.has(pathKey(item.basePath)) && path.basename(item.basePath) !== '.git') continue;
+        const dimmed = await this.isDimmable(item, folders);
+        const uri = vscode.Uri.file(item.basePath);
+        // The built-in Git extension dims ignored paths by their file URI, so rows that must stay normal get a URI it does not know
+        item.resourceUri = dimmed ? uri.with({ fragment: IGNORED_FRAGMENT }) : uri.with({ scheme: PLAIN_SCHEME });
       }
     }));
   }

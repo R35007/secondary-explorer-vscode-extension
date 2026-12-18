@@ -25,8 +25,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   ```
 
 - **Git ignored files are greyed out.** Inside a root that is in a Git repository, files and folders ignored by the
-  repository's `.gitignore` are shown dimmed. Nothing is hidden. A folder added directly (for example `node_modules`) is
-  never greyed out, nor are its children.
+  repository's `.gitignore` are shown dimmed, and so is the repository's `.git` folder even though `.gitignore` never lists
+  it. Nothing is hidden. A folder added directly (for example `node_modules`) is never greyed out, nor are its children.
 
 ### Changed
 
