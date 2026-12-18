@@ -4,6 +4,16 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [22.0.0] - 2026-12-18
+
+### Added
+
+- **Open in Secondary Explorer** in the file explorer context menu, next to **Add to Secondary Explorer**. It replaces the
+  current paths, tags and view settings with only the selected file or folder as a new unsaved (untitled) workspace.
+  Nothing is written to `workspaces.json` until you save it, and **Add to Secondary Explorer** then adds to it. You are
+  asked first if the current paths are unsaved.
+- **Open in Current Window** for `.code-workspace` files, which also get an inline icon to open them in a new window.
+
 ## [21.0.0] - 2026-12-17
 
 ### Saved workspaces schema

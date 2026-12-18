@@ -5,7 +5,7 @@ import { Commands, WORKSPACE_FOLDER_PATHS_SETTING } from '../constants';
 import { SavedWorkspaces } from '../SavedWorkspaces';
 import { Settings } from '../Settings';
 import { WorkspaceFolderSync } from '../WorkspaceFolderSync';
-import { log, pathKey, resolveTagPath, safePromise, showLog } from '../utils';
+import { log, pathKey, resolveTagPath, resolveVariables, safePromise, showLog } from '../utils';
 import { appendPaths, matchesCurrent, SavedWorkspace, validateWorkspaceName } from '../utils/savedWorkspaces';
 import { loadWorkspaceFiles } from '../utils/workspaceDiscovery';
 
@@ -60,7 +60,7 @@ export function getWorkspaceCommands() {
   };
 
   /** Resolves unsaved changes first. Returns false when the user cancels or saving fails. */
-  const confirmLeavingCurrent = async (target: SavedWorkspace): Promise<boolean> => {
+  const confirmLeavingCurrent = async (replacedBy: string): Promise<boolean> => {
     const current = SavedWorkspaces.capture();
     if (SavedWorkspaces.isEmptyState(current) || SavedWorkspaces.list().some((w) => matchesCurrent(w, current))) return true;
 
@@ -70,7 +70,7 @@ export function getWorkspaceCommands() {
       active ? `The current paths differ from the saved workspace "${active.name}".` : 'The current paths are not saved as a workspace.',
       {
         modal: true,
-        detail: `Loading "${target.name}" replaces the current paths, tags and view settings.`,
+        detail: `${replacedBy} replaces the current paths, tags and view settings.`,
       },
       ...(saveToActive ? [saveToActive] : []),
       'Save as New…',
@@ -96,8 +96,42 @@ export function getWorkspaceCommands() {
     const workspace = await pickWorkspace('Select a saved workspace to load', given);
     if (!workspace) return;
     if (SavedWorkspaces.activeId === workspace.id && matchesCurrent(workspace, SavedWorkspaces.capture())) return;
-    if (!(await confirmLeavingCurrent(workspace))) return;
+    if (!(await confirmLeavingCurrent(`Loading "${workspace.name}"`))) return;
     await SavedWorkspaces.apply(workspace.id);
+  };
+
+  /** Replaces the explorer with a new unsaved workspace that holds only the given file or folder. */
+  const openInSecondaryExplorer = async (uri?: vscode.Uri) => {
+    try {
+      log('Open in Secondary Explorer');
+      if (!uri?.fsPath) {
+        log('No file or folder selected');
+        return;
+      }
+      if (!(await confirmLeavingCurrent('Opening this path'))) return;
+
+      const target = await Settings.resolveWriteTarget('paths');
+      if (target === undefined) {
+        log('Cancelled');
+        return;
+      }
+
+      const isFile = (await fsx.stat(uri.fsPath)).isFile();
+      const entry = resolveVariables(
+        Settings.addFoldersOnly && isFile ? path.dirname(uri.fsPath) : uri.fsPath,
+        target === vscode.ConfigurationTarget.Workspace,
+        Settings.useAbsolutePath,
+      );
+      if (!entry) {
+        log('No valid path to open');
+        return;
+      }
+
+      if (await SavedWorkspaces.startUntitled(entry, target)) log(`Opened untitled workspace with: ${entry}`);
+    } catch (err) {
+      log(`Failed to open in Secondary Explorer: ${String(err)}`);
+      vscode.window.showErrorMessage(`Secondary Explorer: could not open the path. ${String(err)}`);
+    }
   };
 
   const renameSavedWorkspace = async (given?: SavedWorkspace) => {
@@ -352,6 +386,7 @@ export function getWorkspaceCommands() {
     [Commands.SaveWorkspaceAs]: saveWorkspace,
     [Commands.UpdateSavedWorkspace]: updateSavedWorkspace,
     [Commands.LoadSavedWorkspace]: loadSavedWorkspace,
+    [Commands.OpenInSecondaryExplorer]: openInSecondaryExplorer,
     [Commands.OpenSavedWorkspaceInCurrentWindow]: openSavedWorkspaceInCurrentWindow,
     [Commands.OpenSavedWorkspaceInNewWindow]: openSavedWorkspaceInNewWindow,
     [Commands.RenameSavedWorkspace]: renameSavedWorkspace,

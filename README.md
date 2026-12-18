@@ -40,6 +40,7 @@ Secondary Explorer supports the file tasks you need most without leaving the edi
 - Create files and folders, then open them normally or to the side.
 - Rename, delete, cut, copy, paste, drag and drop, and undo supported changes.
 - Open the integrated terminal at the selected location or open a folder in a new window.
+- Open a `.code-workspace` file in a new window using its inline icon, or right-click it and choose **Open in Current Window**.
 - Reveal items in the OS file explorer, the native Explorer, or Secondary Explorer itself.
 - Show `Properties` for a single file or folder from the context menu when the [Properties](https://marketplace.visualstudio.com/items?itemName=Thinker.properties) extension is installed.
 - Copy absolute or relative paths, add folders to the workspace, and copy or move content to the workspace root.

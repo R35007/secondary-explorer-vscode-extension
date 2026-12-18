@@ -11,6 +11,7 @@ import { Settings } from '../Settings';
 import { Tags } from '../Tags';
 import { UndoManager } from '../UndoManager';
 import { exists, getSelectedItems, getSeparators, getUniqueDestPath, isPathInside, log, normalizePath } from '../utils';
+import { isCodeWorkspaceFile } from '../utils/codeWorkspace';
 import { getBulkRenameCommands } from './bulkRename';
 import { getUndoCommands } from './undo';
 
@@ -138,7 +139,7 @@ function getOpenCommands(treeView: vscode.TreeView<FSItem>) {
       let targetUri: vscode.Uri;
 
       if (treeViewItem.type === 'file') {
-        if (treeViewItem.basePath.endsWith('.code-workspace')) {
+        if (isCodeWorkspaceFile(treeViewItem.basePath)) {
           // Open the workspace file itself
           targetUri = vscode.Uri.file(treeViewItem.basePath);
         } else {
@@ -160,11 +161,30 @@ function getOpenCommands(treeView: vscode.TreeView<FSItem>) {
     }
   };
 
+  const openWorkspaceInCurrentWindow = async (item?: FSItem) => {
+    const treeViewItem = item || getSelectedItems(treeView).at(-1);
+    if (!treeViewItem || treeViewItem.type !== 'file' || !isCodeWorkspaceFile(treeViewItem.basePath)) {
+      log('Cannot open workspace: no workspace file selected');
+      return;
+    }
+
+    try {
+      await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(treeViewItem.basePath), {
+        forceReuseWindow: true,
+      });
+      log(`Opened workspace in current window: ${treeViewItem.basePath}`);
+    } catch (err) {
+      log(`Failed to open workspace in current window: ${String(err)}`);
+      vscode.window.showErrorMessage(`Secondary Explorer: could not open workspace. ${String(err)}`);
+    }
+  };
+
   return {
     [Commands.OpenFile]: openFile,
     [Commands.OpenToTheSide]: openToTheSide,
     [Commands.OpenInTerminal]: openInTerminal,
     [Commands.OpenFolderInNewWindow]: openFolderInNewWindow,
+    [Commands.OpenWorkspaceInCurrentWindow]: openWorkspaceInCurrentWindow,
   };
 }
 
@@ -372,7 +392,7 @@ function getClipboardCommands(treeView: vscode.TreeView<FSItem>, provider: TreeD
         )?.basePath || treeViewItem.basePath;
 
       const relativePath = path.relative(nearestRootPath, treeViewItem.basePath) || path.basename(nearestRootPath);
-      const isPlainRoot = ['root', 'rootFile', 'filteredRoot'].includes(treeViewItem.contextValue ?? '');
+      const isPlainRoot = ['root', 'rootFile', 'rootFile.workspace', 'filteredRoot'].includes(treeViewItem.contextValue ?? '');
       const copyText = isPlainRoot ? relativePath : `${path.basename(nearestRootPath)}/${relativePath}`;
 
       await vscode.env.clipboard.writeText(copyText.replace(/[\/\\]/g, copyRelativePathSeparator));

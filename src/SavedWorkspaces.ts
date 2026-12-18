@@ -215,6 +215,33 @@ export class SavedWorkspaces {
     return true;
   }
 
+  /**
+   * Starts a new unsaved (untitled) workspace: the saved entry is deselected, the paths, tags and view settings
+   * are reset and `entry` becomes the only path. The result lives in the VS Code settings only until it is saved.
+   */
+  static async startUntitled(entry: string, target: vscode.ConfigurationTarget): Promise<boolean> {
+    SavedWorkspaces.cancelAutoSave();
+    SavedWorkspaces.applying = true;
+    try {
+      // Deselect first so none of the writes below are saved into the previous entry
+      await SavedWorkspaces.setActive(undefined);
+      await Settings.setSettings('paths', [entry], target);
+      if (!(await Tags.replaceAll({}, target))) return false;
+      for (const key of WORKSPACE_SETTING_KEYS) {
+        const { globalValue, workspaceValue } = Settings.inspectScoped(key);
+        if (globalValue !== undefined) await Settings.writeScoped(key, undefined, vscode.ConfigurationTarget.Global);
+        if (workspaceValue !== undefined) await Settings.writeScoped(key, undefined, vscode.ConfigurationTarget.Workspace);
+      }
+      return true;
+    } catch (err) {
+      log(`Saved workspaces: failed to start an untitled workspace: ${String(err)}`);
+      vscode.window.showErrorMessage(`Secondary Explorer: could not open the path. ${String(err)}`);
+      return false;
+    } finally {
+      SavedWorkspaces.applying = false;
+    }
+  }
+
   /** Makes the settings match the active entry, because the saved workspaces file wins over the settings. */
   static async syncActiveToSettings(): Promise<void> {
     const id = SavedWorkspaces.activeId;

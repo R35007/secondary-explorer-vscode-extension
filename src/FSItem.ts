@@ -10,6 +10,7 @@ import type { ResolvedSmart } from './smart/types';
 import { Tags } from './Tags';
 import { getFormattedPatternPaths, getSeparators, log, normalizePath, pathKey } from './utils';
 import { describeItem, formatSize, ItemDetails, ItemsSortBy, resolveCreatedMs } from './utils/details';
+import { isCodeWorkspaceFile } from './utils/codeWorkspace';
 import { getEmojiAssetUri } from './utils/emoji';
 import { buildDisplayVars, DisplayPosition, evaluateDisplayName, hasDisplayName } from './utils/displayName';
 
@@ -225,6 +226,7 @@ export class FSItem extends vscode.TreeItem {
     }
     // used as a viewItem in the package.json
     this.contextValue = tag ? 'tag' : isRoot ? (isFile ? 'rootFile' : filters ? 'filteredRoot' : 'root') : isFile ? 'file' : 'folder';
+    if (isFile && isCodeWorkspaceFile(normalizedBasePath)) this.contextValue += '.workspace';
 
     this.parent = parent;
     this.rootIndex = rootIndex;
