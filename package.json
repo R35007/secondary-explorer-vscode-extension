@@ -65,7 +65,8 @@
       {
         "command": "secondary-explorer.loadSavedWorkspace",
         "category": "Secondary Explorer",
-        "title": "Load Saved Workspace…"
+        "title": "Load Saved Workspace…",
+        "icon": "$(folder-opened)"
       },
       {
         "command": "secondary-explorer.openSavedWorkspaceInCurrentWindow",
@@ -103,10 +104,58 @@
         "icon": "$(cloud-download)"
       },
       {
-        "command": "secondary-explorer.watchWorkspaceFolder",
+        "command": "secondary-explorer.openSavedPath",
         "category": "Secondary Explorer",
-        "title": "Watch Workspace Files or Folders…",
-        "icon": "$(folder-active)"
+        "title": "Open in Secondary Explorer"
+      },
+      {
+        "command": "secondary-explorer.addSavedPathToExplorer",
+        "category": "Secondary Explorer",
+        "title": "Add to Secondary Explorer",
+        "icon": "$(add)"
+      },
+      {
+        "command": "secondary-explorer.addSavedPathToVSCodeWorkspace",
+        "category": "Secondary Explorer",
+        "title": "Add Folder to Workspace..."
+      },
+      {
+        "command": "secondary-explorer.revealSavedPathInOS",
+        "category": "Secondary Explorer",
+        "title": "Reveal in File Explorer"
+      },
+      {
+        "command": "secondary-explorer.openSavedPathInNewWindow",
+        "category": "Secondary Explorer",
+        "title": "Open in New Window",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "secondary-explorer.openSavedPathInCurrentWindow",
+        "category": "Secondary Explorer",
+        "title": "Open in Current Window"
+      },
+      {
+        "command": "secondary-explorer.openSavedPathInTerminal",
+        "category": "Secondary Explorer",
+        "title": "Open in Integrated Terminal"
+      },
+      {
+        "command": "secondary-explorer.removeSavedPath",
+        "category": "Secondary Explorer",
+        "title": "Remove from Workspace",
+        "icon": "$(close)"
+      },
+      {
+        "command": "secondary-explorer.editSavedPath",
+        "category": "Secondary Explorer",
+        "title": "Edit Path",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "secondary-explorer.renameSavedPath",
+        "category": "Secondary Explorer",
+        "title": "Rename"
       },
       {
         "command": "secondary-explorer.importWorkspaceFolders",
@@ -370,7 +419,7 @@
       {
         "command": "secondary-explorer.excludeSelected",
         "category": "Secondary Explorer",
-        "title": "Exclude Selected File(s) / Folder(s)",
+        "title": "Exclude From Explorer",
         "icon": "$(exclude)"
       },
       {
@@ -1478,23 +1527,6 @@
           ],
           "default": "off",
           "markdownDescription": "Rich previews in the tooltip of files and folders. They are built only when you hover an item, so they do not slow down the tree."
-        },
-        "secondaryExplorer.workspaceFolderPaths": {
-          "order": 16,
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [],
-          "scope": "machine",
-          "markdownDescription": "Folders or `.code-workspace` files to watch. Workspace files in folders and their subfolders are added to **Saved Workspaces** and updated when changed. Deleting a file keeps its saved workspace. Supports `~` and `${userHome}`."
-        },
-        "secondaryExplorer.workspaceFolderPath": {
-          "order": 17,
-          "type": "string",
-          "default": "",
-          "scope": "machine",
-          "markdownDeprecationMessage": "Use `secondaryExplorer.workspaceFolderPaths` instead. This setting is used only when the new setting has not been configured."
         }
       }
     },
@@ -1549,6 +1581,16 @@
     ],
     "menus": {
       "commandPalette": [
+        { "command": "secondary-explorer.openSavedPath", "when": "false" },
+        { "command": "secondary-explorer.addSavedPathToExplorer", "when": "false" },
+        { "command": "secondary-explorer.addSavedPathToVSCodeWorkspace", "when": "false" },
+        { "command": "secondary-explorer.revealSavedPathInOS", "when": "false" },
+        { "command": "secondary-explorer.openSavedPathInNewWindow", "when": "false" },
+        { "command": "secondary-explorer.openSavedPathInCurrentWindow", "when": "false" },
+        { "command": "secondary-explorer.openSavedPathInTerminal", "when": "false" },
+        { "command": "secondary-explorer.removeSavedPath", "when": "false" },
+        { "command": "secondary-explorer.editSavedPath", "when": "false" },
+        { "command": "secondary-explorer.renameSavedPath", "when": "false" },
         {
           "command": "secondary-explorer.switchWorktree",
           "when": "false"
@@ -1760,7 +1802,8 @@
       ],
       "explorer/context": [
         {
-          "command": "secondary-explorer.revealInSecondaryExplorer",
+          "command": "secondary-explorer.openInSecondaryExplorer",
+          "when": "resourceScheme == file",
           "group": "1_secondaryExplorer@1"
         },
         {
@@ -1768,8 +1811,7 @@
           "group": "1_secondaryExplorer@2"
         },
         {
-          "command": "secondary-explorer.openInSecondaryExplorer",
-          "when": "resourceScheme == file",
+          "command": "secondary-explorer.revealInSecondaryExplorer",
           "group": "1_secondaryExplorer@3"
         },
         {
@@ -1803,11 +1845,6 @@
           "command": "secondary-explorer.importWorkspaceFiles",
           "when": "view == secondaryExplorerWorkspacesView",
           "group": "navigation@3"
-        },
-        {
-          "command": "secondary-explorer.watchWorkspaceFolder",
-          "when": "view == secondaryExplorerWorkspacesView",
-          "group": "navigation@4"
         },
         {
           "command": "secondary-explorer.searchFiles",
@@ -1932,6 +1969,66 @@
       ],
       "view/item/context": [
         {
+          "command": "secondary-explorer.loadSavedWorkspace",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^savedWorkspace/",
+          "group": "inline@0"
+        },
+        {
+          "command": "secondary-explorer.loadSavedWorkspace",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^savedWorkspace/",
+          "group": "navigation@0"
+        },
+        {
+          "command": "secondary-explorer.openSavedPath",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^workspacePath/",
+          "group": "1_secondaryExplorer@1"
+        },
+        {
+          "command": "secondary-explorer.addSavedPathToExplorer",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /\\.notInExplorer(\\.|$)/",
+          "group": "1_secondaryExplorer@2"
+        },
+        {
+          "command": "secondary-explorer.revealSavedPathInOS",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^workspacePath\\.(folder|file)(\\.|$)/",
+          "group": "2_reveal@1"
+        },
+        {
+          "command": "secondary-explorer.openSavedPathInCurrentWindow",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^workspacePath\\.(folder|file)(\\.|$)/",
+          "group": "3_open@1"
+        },
+        {
+          "command": "secondary-explorer.addSavedPathToVSCodeWorkspace",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /\\.notInVSCode(\\.|$)/",
+          "group": "3_open@2"
+        },
+        {
+          "command": "secondary-explorer.openSavedPathInTerminal",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^workspacePath\\.folder(\\.|$)/",
+          "group": "3_open@3"
+        },
+        {
+          "command": "secondary-explorer.openSavedPathInNewWindow",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^workspacePath\\.folder(\\.|$)/",
+          "group": "inline@2"
+        },
+        {
+          "command": "secondary-explorer.removeSavedPath",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^workspacePath/",
+          "group": "inline@3"
+        },
+        {
+          "command": "secondary-explorer.editSavedPath",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^workspacePath\\.(missing|unresolved)(\\.|$)/",
+          "group": "inline@1"
+        },
+        {
+          "command": "secondary-explorer.renameSavedPath",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^workspacePath/",
+          "group": "4_edit@1"
+        },
+        {
           "command": "secondary-explorer.openSavedWorkspaceInCurrentWindow",
           "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^savedWorkspace/",
           "group": "navigation@1"
@@ -1948,7 +2045,7 @@
         },
         {
           "command": "secondary-explorer.deleteSavedWorkspace",
-          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /(^|\\.)removable(\\.|$)/",
+          "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^savedWorkspace/",
           "group": "navigation@4"
         },
         {
@@ -1993,23 +2090,28 @@
         },
         {
           "command": "secondary-explorer.openWorkspaceInCurrentWindow",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(rootFile|file)\\.workspace$/",
-          "group": "0_navigation@10"
+          "when": "view == secondaryExplorerView && viewItem =~ /^(rootFile|file)(\\.workspace)?$/",
+          "group": "3_open@1"
         },
         {
           "command": "secondary-explorer.revealInFileExplorer",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
-          "group": "0_navigation@11"
+          "group": "2_reveal@1"
         },
         {
           "command": "secondary-explorer.revealInExplorerView",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
-          "group": "0_navigation@12"
+          "group": "2_reveal@2"
+        },
+        {
+          "command": "secondary-explorer.openWorkspaceInCurrentWindow",
+                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|filteredRoot|worktreeRoot|folder)$/",
+          "group": "3_open@1"
         },
         {
           "command": "secondary-explorer.openInTerminal",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
-          "group": "0_navigation@13"
+          "group": "3_open@3"
         },
         {
           "command": "secondary-explorer.openFolderInNewWindow",
@@ -2019,12 +2121,17 @@
         {
           "command": "secondary-explorer.addSelectedToWorkspace",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
-          "group": "0_navigation@13"
+          "group": "3_open@2"
+        },
+        {
+          "command": "secondary-explorer.openInSecondaryExplorer",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
+          "group": "1_secondaryExplorer@1"
         },
         {
           "command": "secondary-explorer.addToSecondaryExplorer",
-          "when": "view == secondaryExplorerView && viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder",
-          "group": "0_navigation@99"
+          "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
+          "group": "1_secondaryExplorer@2"
         },
         {
           "command": "secondary-explorer.createFile",
@@ -2039,77 +2146,77 @@
         {
           "command": "secondary-explorer.cutEntry",
           "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
-          "group": "2_clipboard@1"
+          "group": "4_clipboard@1"
         },
         {
           "command": "secondary-explorer.copyEntry",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
-          "group": "2_clipboard@2"
+          "group": "4_clipboard@2"
         },
         {
           "command": "secondary-explorer.pasteEntry",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
-          "group": "2_clipboard@3"
+          "group": "4_clipboard@3"
         },
         {
           "command": "secondary-explorer.copyPath",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
-          "group": "3_copy@1"
+          "group": "5_copy@1"
         },
         {
           "command": "secondary-explorer.copyRelativePath",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
-          "group": "3_copy@2"
+          "group": "5_copy@2"
         },
         {
           "command": "secondary-explorer.copyToWorkspaceRoot",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
-          "group": "3_copy@3"
+          "group": "5_copy@3"
         },
         {
           "command": "secondary-explorer.moveToWorkspaceRoot",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
-          "group": "3_copy@4"
+          "group": "5_copy@4"
         },
         {
           "command": "secondary-explorer.showProperties",
           "when": "view == secondaryExplorerView && secondaryExplorer.hasPropertiesExtension &&           !listMultiSelection && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|file(\\.workspace)?|folder)$/",
-          "group": "6_properties@1"
+          "group": "8_properties@1"
         },
         {
           "command": "secondary-explorer.toggleViewMode",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|smartRoot)$/",
-          "group": "4_editing@1"
+          "group": "6_view@1"
         },
         {
           "command": "secondary-explorer.toggleEmptyDirectories",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot)$/",
-          "group": "4_editing@2"
+          "group": "6_view@2"
         },
         {
           "command": "secondary-explorer.editRootName",
           "when": "view == secondaryExplorerView &&           !listMultiSelection && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot)$/",
-          "group": "5_editing@1"
+          "group": "7_editing@1"
         },
         {
           "command": "secondary-explorer.renameEntry",
           "when": "view == secondaryExplorerView && !listMultiSelection && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
-          "group": "5_editing@1"
+          "group": "7_editing@1"
         },
         {
           "command": "secondary-explorer.bulkRenameEntry",
           "when": "view == secondaryExplorerView && listMultiSelection && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
-          "group": "5_editing@1"
+          "group": "7_editing@1"
         },
         {
           "command": "secondary-explorer.deleteEntry",
           "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
-          "group": "5_editing@2"
+          "group": "7_editing@2"
         },
         {
           "command": "secondary-explorer.excludeSelected",
           "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
-          "group": "5_editing@3"
+          "group": "7_editing@3"
         },
         {
           "command": "secondary-explorer.assignTagToPaths",
@@ -2124,22 +2231,22 @@
         {
           "command": "secondary-explorer.editPathTags",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|smartRoot|file(\\.workspace)?|folder)$/",
-          "group": "5_editing@4"
+          "group": "7_editing@4"
         },
         {
           "command": "secondary-explorer.changeRootIcon",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|smartRoot)$/",
-          "group": "5_editing@5"
+          "group": "7_editing@5"
         },
         {
           "command": "secondary-explorer.hidePath",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|smartRoot|invalidRoot)$/",
-          "group": "5_editing@6"
+          "group": "7_editing@6"
         },
         {
           "command": "secondary-explorer.removePath",
                     "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|smartRoot|invalidRoot)$/",
-          "group": "5_editing@7"
+          "group": "7_editing@7"
         },
         {
           "command": "secondary-explorer.updateInvalidPath",

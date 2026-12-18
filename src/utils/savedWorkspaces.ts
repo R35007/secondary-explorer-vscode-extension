@@ -27,7 +27,7 @@ export type WorkspaceSnapshot = {
 /** The `.code-workspace` file an entry was imported from, so later imports and syncs update the same entry. */
 export type WorkspaceSource = {
   path: string;
-  origin: 'import' | 'sync';
+  origin: 'import';
 };
 
 export type SavedWorkspace = WorkspaceSnapshot & {
@@ -114,7 +114,8 @@ function normalizeSettings(raw: unknown): WorkspaceSnapshot['settings'] {
 
 function normalizeSource(raw: unknown): WorkspaceSource | undefined {
   if (!isRecord(raw) || typeof raw.path !== 'string' || !raw.path.trim()) return undefined;
-  return { path: raw.path, origin: raw.origin === 'sync' ? 'sync' : 'import' };
+  // Older files may hold other origin values, they all mean an imported file now
+  return { path: raw.path, origin: 'import' };
 }
 
 /**
@@ -186,14 +187,12 @@ function uniqueName(workspaces: readonly SavedWorkspace[], base: string): string
  * Applies imported `.code-workspace` files to the saved list. A file that was imported before updates its
  * entry's paths only (the user's name, tags and settings stay), anything else becomes a new entry.
  * `keyOf` compares file paths, so the caller decides about case and separators.
- * With `updateExisting` false, a file that was imported before is left untouched, so edits made in the saved list win.
  */
 export function mergeImported(
   existing: readonly SavedWorkspace[],
   incoming: readonly IncomingWorkspace[],
   keyOf: (file: string) => string,
   now = new Date().toISOString(),
-  updateExisting = true,
 ): MergeResult {
   let next = [...existing];
   let added = 0;
@@ -214,7 +213,7 @@ export function mergeImported(
         source: { path: item.file, origin: item.origin },
       });
       added++;
-    } else if (!updateExisting || stableStringify(next[index].paths) === stableStringify(item.paths)) {
+    } else if (stableStringify(next[index].paths) === stableStringify(item.paths)) {
       unchanged++;
     } else {
       next = next.map((w, i) => (i === index ? { ...w, paths: item.paths, savedAt: now } : w));
@@ -247,6 +246,38 @@ export function appendPaths(
     next.push(entry);
   }
   return { next, added: next.length - current.length, duplicates };
+}
+
+/**
+ * Removes the path at `index` of a saved workspace. Returns undefined when the workspace is gone or the entry at `index`
+ * is no longer `entry`, so a list that changed in the meantime (file reload) is never edited by a stale index.
+ */
+export function removePathAt(workspaces: readonly SavedWorkspace[], id: string, index: number, entry: unknown): SavedWorkspace[] | undefined {
+  return changePathAt(workspaces, id, index, entry, (paths) => paths.filter((_, i) => i !== index));
+}
+
+/** Replaces the path at `index` with `replacement`. Returns undefined under the same conditions as `removePathAt`. */
+export function replacePathAt(workspaces: readonly SavedWorkspace[], id: string, index: number, entry: unknown, replacement: unknown): SavedWorkspace[] | undefined {
+  return changePathAt(workspaces, id, index, entry, (paths) => paths.map((p, i) => (i === index ? replacement : p)));
+}
+
+function changePathAt(workspaces: readonly SavedWorkspace[], id: string, index: number, entry: unknown, change: (paths: unknown[]) => unknown[]): SavedWorkspace[] | undefined {
+  const target = workspaces.find((w) => w.id === id);
+  if (!target || index < 0 || index >= target.paths.length || stableStringify(target.paths[index]) !== stableStringify(entry)) return undefined;
+  return workspaces.map((w) => (w.id === id ? { ...w, savedAt: new Date().toISOString(), paths: change(w.paths) } : w));
+}
+
+/** The entry with a new location, keeping every other property. */
+export function withEntryPath(entry: unknown, newPath: string): unknown {
+  return typeof entry === 'string' ? newPath : { ...(entry as Record<string, unknown>), basePath: newPath };
+}
+
+/** The entry with a new display name. An empty name removes the name, and a plain string entry becomes an object only when it needs one. */
+export function withEntryName(entry: unknown, name: string): unknown {
+  const trimmed = name.trim();
+  if (typeof entry === 'string') return trimmed ? { basePath: entry, name: trimmed } : entry;
+  const { name: _previous, ...rest } = entry as Record<string, unknown>;
+  return trimmed ? { ...rest, name: trimmed } : rest;
 }
 
 export function serializeSavedWorkspaces(workspaces: readonly SavedWorkspace[]): string {

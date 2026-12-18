@@ -7,9 +7,13 @@ import {
   matchesCurrent,
   mergeImported,
   parseSavedWorkspaces,
+  removePathAt,
+  replacePathAt,
   SavedWorkspace,
   serializeSavedWorkspaces,
   validateWorkspaceName,
+  withEntryName,
+  withEntryPath,
 } from '../utils/savedWorkspaces';
 
 const workspace = (name: string, id = name): SavedWorkspace => ({
@@ -111,24 +115,42 @@ describe('saved workspaces', () => {
       assert.deepEqual(changed.next[0].paths, ['/b']);
     });
 
-    it('keeps the saved paths of a known file when updating is turned off', () => {
-      const first = mergeImported([], [incoming('/w/app.code-workspace')], key, 't1').next;
-      const result = mergeImported(first, [incoming('/w/app.code-workspace', ['/b'])], key, 't2', false);
-      assert.deepEqual([result.added, result.updated, result.unchanged], [0, 0, 1]);
-      assert.deepEqual(result.next[0].paths, ['/a']);
-
-      const added = mergeImported(first, [incoming('/w/other.code-workspace')], key, 't2', false);
-      assert.equal(added.added, 1);
-    });
-
     it('keeps the source through the file format', () => {
       const { next } = mergeImported([], [incoming('/w/app.code-workspace')], key);
       assert.deepEqual(parseSavedWorkspaces(serializeSavedWorkspaces(next)).workspaces[0].source, next[0].source);
     });
 
+    it('reads the legacy sync origin as an import', () => {
+      const text = JSON.stringify({ workspaces: [{ name: 'A', paths: [], source: { path: '/x', origin: 'sync' } }] });
+      assert.deepEqual(parseSavedWorkspaces(text).workspaces[0].source, { path: '/x', origin: 'import' });
+    });
+
     it('does not count the source when comparing snapshots', () => {
-      const withSource = { ...workspace('A'), source: { path: '/x', origin: 'sync' as const } };
+      const withSource = { ...workspace('A'), source: { path: '/x', origin: 'import' as const } };
       assert.equal(isSameSnapshot(withSource, workspace('A')), true);
+    });
+
+    it('removes a path by index only while the entry still matches', () => {
+      const saved = { ...workspace('A', 'a'), paths: ['/a', { basePath: '/b', name: 'B' }, '/c'] };
+      const removed = removePathAt([saved, workspace('B')], 'a', 1, { name: 'B', basePath: '/b' });
+      assert.deepEqual(removed?.[0].paths, ['/a', '/c']);
+      assert.equal(removed?.[1].name, 'B');
+      assert.equal(removePathAt([saved], 'a', 1, '/a'), undefined);
+      assert.equal(removePathAt([saved], 'a', 3, '/c'), undefined);
+      assert.equal(removePathAt([saved], 'missing', 0, '/a'), undefined);
+    });
+
+    it('replaces, relocates and renames a path entry', () => {
+      const saved = { ...workspace('A', 'a'), paths: ['/a', { basePath: '/b', name: 'B', tags: ['t'] }] };
+      const replaced = replacePathAt([saved], 'a', 0, '/a', withEntryPath('/a', '/z'));
+      assert.deepEqual(replaced?.[0].paths, ['/z', saved.paths[1]]);
+      assert.equal(replacePathAt([saved], 'a', 0, '/other', '/z'), undefined);
+
+      assert.deepEqual(withEntryPath(saved.paths[1], '/c'), { basePath: '/c', name: 'B', tags: ['t'] });
+      assert.deepEqual(withEntryName('/a', ' Alpha '), { basePath: '/a', name: 'Alpha' });
+      assert.deepEqual(withEntryName(saved.paths[1], 'Bee'), { basePath: '/b', name: 'Bee', tags: ['t'] });
+      assert.deepEqual(withEntryName(saved.paths[1], ''), { basePath: '/b', tags: ['t'] });
+      assert.equal(withEntryName('/a', ''), '/a');
     });
 
     it('appends paths without repeating existing or duplicate entries', () => {

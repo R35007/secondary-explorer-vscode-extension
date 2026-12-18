@@ -41,11 +41,11 @@ Secondary Explorer supports the file tasks you need most without leaving the edi
 - Create files and folders, then open them normally or to the side.
 - Rename, delete, cut, copy, paste, drag and drop, and undo supported changes.
 - Open the integrated terminal at the selected location or open a folder in a new window.
-- Open a `.code-workspace` file in a new window using its inline icon, or right-click it and choose **Open in Current Window**.
+- Open a `.code-workspace` file in a new window using its inline icon, or right-click it and choose **Open in Current Window**. Folders also have **Open in Current Window** in their context menu.
 - Reveal items in the OS file explorer, the native Explorer, or Secondary Explorer itself.
 - Show `Properties` for a single file or folder from the context menu when the [Properties](https://marketplace.visualstudio.com/items?itemName=Thinker.properties) extension is installed.
 - Copy absolute or relative paths, add folders to the workspace, and copy or move content to the workspace root.
-- Right-click one or more nested files or folders and choose **Exclude Selected File(s) / Folder(s)** to save
+- Right-click one or more nested files or folders and choose **Exclude From Explorer** to save
   them in that root's `exclude` patterns. Folder exclusions include all descendants; root items are not eligible.
 
 ### Bulk rename
@@ -388,14 +388,11 @@ The **Saved Workspaces** view below the explorer stores named snapshots of your 
 
 - Click `+` in the view title to save the current `secondaryExplorer.paths`, `secondaryExplorer.tags` and the view settings (grouping, list mode, empty folders, sorting and item details) as a new workspace under a unique name. **Save Workspace As…** does the same from the `...` menu of the Secondary Explorer view.
 - The active workspace stays in sync with the settings. Adding or removing paths, tagging, and changing the view settings update its entry automatically. Without an active workspace, only the settings change, as before.
-- The saved workspaces file wins. When you edit and save `workspaces.json`, the active entry's paths, tags and view settings are applied to the settings, also when the window starts. If the file is not valid JSON, an error is shown and the settings are left alone. Watching `.code-workspace` files only adds new entries; it never replaces the paths of an entry that already exists.
-- Click a saved workspace to load it. The explorer reloads its paths, tags and view settings immediately. A check icon marks the active workspace; its tooltip reports unsaved changes.
+- The saved workspaces file wins. When you edit and save `workspaces.json`, the active entry's paths, tags and view settings are applied to the settings, also when the window starts. If the file is not valid JSON, an error is shown and the settings are left alone.
+- Saved workspaces are a tree. Click a workspace to expand it and list its paths. Use the folder-opened icon (or **Load Saved Workspace…** in the context menu) to load it: the explorer reloads its paths, tags and view settings immediately. A check icon marks the active workspace; its tooltip reports unsaved changes.
+- Click a path to open only that path in the Secondary Explorer, replacing the current paths (you are asked first if the current state is not saved). Each path also has inline **Open in New Window** (folders) and **Remove** buttons. Its context menu adds **Open in Secondary Explorer**, **Add to Secondary Explorer** (only when it is not shown yet), **Reveal in File Explorer**, **Open in Current Window**, **Add Folder to Workspace...** and **Open in Integrated Terminal**. Files, smart folders and missing paths only offer the actions that apply to them. Paths that cannot be found or resolved show an **Edit Path** (pencil) button, and every path has **Rename** in its context menu, which sets the `name` of that entry in the saved workspace (and in the `paths` setting when the workspace is active). **Remove** edits the saved entry only, without confirmation, and never touches the folder on disk.
 - If the current state is not saved yet, loading asks whether to save it first or discard it. Loading replaces the current tags with the saved ones.
-- Use the right-click context menu to rename or delete a workspace. Deleting
-  does not ask for confirmation or delete a workspace file from disk. Entries
-  inside watched folders cannot be removed from the list, even if the same file
-  is also watched directly. Deleting a directly watched file outside those
-  folders removes its watch path and saved entry.
+- Use the right-click context menu to rename or delete a workspace. Deleting does not ask for confirmation or delete a workspace file from disk.
   Use the pencil icon (**Edit Workspace File**) in the view title to edit
   `workspaces.json` directly.
   The file lives in the extension's global storage folder
@@ -420,29 +417,6 @@ The **Saved Workspaces** view below the explorer stores named snapshots of your 
 
 - **Import Workspace Files…** (cloud-download icon in the view title) opens the system file dialog so you can pick one or more `.code-workspace` files. Folder paths are resolved against the file's location, and comments and trailing commas are accepted. Importing a file again updates its paths and keeps the name, tags and settings you changed.
 - **Import Workspace Files & Folders** (`...` menu of the Secondary Explorer view) picks a saved workspace and adds its folders to `secondaryExplorer.paths`. Folders already shown and folders that no longer exist are skipped, and tags and view settings stay as they are.
-- **Watch Workspace Files or Folders…** (folder icon in the view title) adds
-  folders or individual `.code-workspace` files to the machine setting
-  `secondaryExplorer.workspaceFolderPaths`. Folders are scanned recursively and
-  watched even when empty. Workspace files are added on startup and updated when
-  created or changed; other files are ignored. Deleting a file keeps its saved
-  workspace. Paths support `~` and `${userHome}`. The deprecated singular
-  `secondaryExplorer.workspaceFolderPath` remains in effect until the new list
-  is explicitly set, including to an empty list.
-
-  For example, with the following setting, workspaces under `~/workspaces` cannot
-  be removed from the list, including `project.code-workspace`. The separately
-  watched `other.code-workspace` can be removed without deleting its file.
-
-  ```json
-  {
-    "secondaryExplorer.workspaceFolderPaths": [
-      "~/workspaces",
-      "~/workspaces/project.code-workspace",
-      "~/other/other.code-workspace"
-    ]
-  }
-  ```
-
 ### Filtered folders
 
 A filtered folder is a normal `secondaryExplorer.paths` entry with an `include` list, so only the matching files (and the folders that contain them) are shown:

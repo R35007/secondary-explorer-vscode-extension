@@ -1,25 +1,5 @@
-import fg from 'fast-glob';
 import fsx from 'fs-extra';
 import { isCodeWorkspaceFile, MAX_WORKSPACE_FILE_BYTES, parseCodeWorkspace, ParsedCodeWorkspace } from './codeWorkspace';
-
-/** Finds `.code-workspace` files below a folder. */
-export async function findWorkspaceFiles(root: string, signal?: AbortSignal): Promise<string[]> {
-  const files: string[] = [];
-  const stream = fg.stream(['**/*.code-workspace'], {
-    cwd: root,
-    absolute: true,
-    onlyFiles: true,
-    followSymbolicLinks: false,
-    caseSensitiveMatch: false,
-    dot: true,
-  });
-
-  for await (const entry of stream) {
-    if (signal?.aborted) break;
-    files.push(String(entry));
-  }
-  return files;
-}
 
 /** Reads and parses each file. Failures are returned, never thrown, so one bad file cannot stop a batch. */
 export async function loadWorkspaceFiles(files: readonly string[], signal?: AbortSignal): Promise<ParsedCodeWorkspace[]> {

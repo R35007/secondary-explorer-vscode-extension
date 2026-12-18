@@ -71,7 +71,16 @@ export enum Commands {
   EditSavedWorkspaces = 'secondary-explorer.editSavedWorkspaces',
   ImportWorkspaceFolders = 'secondary-explorer.importWorkspaceFolders',
   ImportWorkspaceFiles = 'secondary-explorer.importWorkspaceFiles',
-  WatchWorkspaceFolder = 'secondary-explorer.watchWorkspaceFolder',
+  OpenSavedPath = 'secondary-explorer.openSavedPath',
+  AddSavedPathToExplorer = 'secondary-explorer.addSavedPathToExplorer',
+  AddSavedPathToVSCodeWorkspace = 'secondary-explorer.addSavedPathToVSCodeWorkspace',
+  RevealSavedPathInOS = 'secondary-explorer.revealSavedPathInOS',
+  OpenSavedPathInNewWindow = 'secondary-explorer.openSavedPathInNewWindow',
+  OpenSavedPathInCurrentWindow = 'secondary-explorer.openSavedPathInCurrentWindow',
+  OpenSavedPathInTerminal = 'secondary-explorer.openSavedPathInTerminal',
+  RemoveSavedPath = 'secondary-explorer.removeSavedPath',
+  EditSavedPath = 'secondary-explorer.editSavedPath',
+  RenameSavedPath = 'secondary-explorer.renameSavedPath',
 }
 
 export const isWindows = process.platform === 'win32';
@@ -83,4 +92,3 @@ export const defaultInclude: string[] = ['*'];
 export const defaultExclude: string[] = [];
 export const DEFAULT_UNDO_DEPTH = 20;
 export const MAX_UNDO_DEPTH = 100;
-export const WORKSPACE_FOLDER_PATHS_SETTING = 'workspaceFolderPaths';

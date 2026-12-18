@@ -1,32 +1,18 @@
 import fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { Commands, WORKSPACE_FOLDER_PATHS_SETTING } from '../constants';
+import { Commands } from '../constants';
+import type { FSItem } from '../FSItem';
+import { isPathNode, type SavedWorkspacePath } from '../providers/SavedWorkspacesProvider';
 import { SavedWorkspaces } from '../SavedWorkspaces';
+import { entryKey, entryName, entryPath, isRecord, isSmartEntry, resolveEntryPath } from '../savedWorkspacePaths';
 import { Settings } from '../Settings';
-import { WorkspaceFolderSync } from '../WorkspaceFolderSync';
-import { log, pathKey, resolveTagPath, resolveVariables, safePromise, showLog } from '../utils';
-import { appendPaths, matchesCurrent, SavedWorkspace, validateWorkspaceName } from '../utils/savedWorkspaces';
+import { log, pathKey, resolveVariables, safePromise, showLog } from '../utils';
+import { appendPaths, matchesCurrent, SavedWorkspace, validateWorkspaceName, withEntryName, withEntryPath } from '../utils/savedWorkspaces';
 import { loadWorkspaceFiles } from '../utils/workspaceDiscovery';
 import { toPathEntry } from '../utils/worktree';
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
-const isSmartEntry = (entry: unknown) => isRecord(entry) && !!entry.smart;
-const entryPath = (entry: unknown): string | undefined =>
-  typeof entry === 'string' ? entry : isRecord(entry) && typeof entry.basePath === 'string' ? entry.basePath : undefined;
-
-/** Absolute path of a `paths` entry, or undefined for smart folders and entries whose variables cannot be resolved here. */
-function resolveEntryPath(entry: unknown): string | undefined {
-  if (isSmartEntry(entry)) return undefined;
-  const raw = entryPath(entry);
-  return raw === undefined ? undefined : resolveTagPath(raw);
-}
-
-const entryKey = (entry: unknown) => {
-  const resolved = resolveEntryPath(entry);
-  return resolved && pathKey(resolved);
-};
 
 async function pickWorkspace(placeHolder: string, given?: SavedWorkspace, excludeId?: string): Promise<SavedWorkspace | undefined> {
   if (given?.id) return SavedWorkspaces.get(given.id);
@@ -102,13 +88,15 @@ export function getWorkspaceCommands() {
   };
 
   /** Replaces the explorer with a new unsaved workspace that holds only the given file or folder. */
-  const openInSecondaryExplorer = async (uri?: vscode.Uri) => {
+  const openInSecondaryExplorer = async (arg?: vscode.Uri | FSItem) => {
     try {
       log('Open in Secondary Explorer');
-      if (!uri?.fsPath) {
+      const fsPath = arg && 'scheme' in arg ? arg.fsPath : arg?.basePath;
+      if (!fsPath) {
         log('No file or folder selected');
         return;
       }
+      const uri = vscode.Uri.file(fsPath);
       if (!(await confirmLeavingCurrent('Opening this path'))) return;
 
       const target = await Settings.resolveWriteTarget('paths');
@@ -143,24 +131,7 @@ export function getWorkspaceCommands() {
   const deleteSavedWorkspace = async (given?: SavedWorkspace) => {
     const workspace = await pickWorkspace('Select a saved workspace to delete', given);
     if (!workspace) return;
-    const kind = WorkspaceFolderSync.watchKind(workspace);
-    if (kind === 'folder') {
-      vscode.window.showWarningMessage('This workspace is inside a watched folder and cannot be removed from the saved list.');
-      return;
-    }
     if (!SavedWorkspaces.canWrite()) return;
-    if (kind === 'file') {
-      try {
-        if (!(await WorkspaceFolderSync.removeDirectWorkspace(workspace))) {
-          vscode.window.showWarningMessage('The workspace could not be removed. Check its watch paths and try again.');
-        }
-      } catch (err) {
-        log(`Could not remove workspace watch path: ${String(err)}`);
-        vscode.window.showErrorMessage(`Secondary Explorer: could not update workspace watch paths. ${String(err)}`);
-        return;
-      }
-      return;
-    }
     await SavedWorkspaces.remove(workspace.id);
   };
 
@@ -338,7 +309,7 @@ export function getWorkspaceCommands() {
 
         const parsed = await loadWorkspaceFiles([...files.values()], controller.signal);
         cancelled = controller.signal.aborted;
-        if (!cancelled) outcome = await SavedWorkspaces.importParsed(parsed, 'import');
+        if (!cancelled) outcome = await SavedWorkspaces.importParsed(parsed);
       },
     );
 
@@ -350,34 +321,121 @@ export function getWorkspaceCommands() {
     await offerDetails(message, failed.length ? 'warn' : 'info');
   };
 
-  const watchWorkspaceFolder = async () => {
-    const configuration = vscode.workspace.getConfiguration('secondaryExplorer');
-    const type = await vscode.window.showQuickPick(
-      [{ label: 'Folder', description: 'Watch a folder and its subfolders' }, { label: 'Workspace Files', description: 'Watch individual .code-workspace files' }],
-      { placeHolder: 'Choose what to watch' },
-    );
-    if (!type) return;
-    const isFolder = type.label === 'Folder';
-    const picked = await vscode.window.showOpenDialog({
-      canSelectFiles: !isFolder,
-      canSelectFolders: isFolder,
-      canSelectMany: true,
-      filters: isFolder ? undefined : { 'VS Code Workspace': ['code-workspace'] },
-      openLabel: 'Watch',
-      title: isFolder ? 'Watch Folders for Workspace Files' : 'Watch Workspace Files',
-    });
-    if (!picked?.length) return;
+  /** The path node a command was invoked on, or undefined (with no message) when it was run without one. */
+  const pathNodeOf = (node: unknown): SavedWorkspacePath | undefined => (isPathNode(node) ? node : undefined);
 
-    const paths = WorkspaceFolderSync.configuredPaths();
-    const seen = new Set(paths.map((p) => pathKey(resolveTagPath(p.replace(/^~(?=$|[\\/])/, '${userHome}')) || p)));
-    for (const uri of picked) {
-      if (!seen.has(pathKey(uri.fsPath))) {
-        paths.push(uri.fsPath);
-        seen.add(pathKey(uri.fsPath));
-      }
+  /** The local folder of a path node, with a warning when it is not available. */
+  const folderOf = (node: SavedWorkspacePath): string | undefined => {
+    if (node.type === 'folder' && node.resolved) return node.resolved;
+    vscode.window.showWarningMessage(
+      node.type === 'missing' ? `"${node.resolved}" was not found.` : 'Only available local folders can be used here.',
+    );
+    return undefined;
+  };
+
+  /** Replaces the explorer with a new unsaved workspace that holds only the saved path, as it is saved. */
+  const openSavedPath = async (given?: SavedWorkspacePath) => {
+    const node = pathNodeOf(given);
+    if (!node) return;
+    if (node.type === 'missing') {
+      vscode.window.showWarningMessage(`"${node.resolved}" was not found.`);
+      return;
     }
-    await configuration.update(WORKSPACE_FOLDER_PATHS_SETTING, paths, vscode.ConfigurationTarget.Global);
-    vscode.window.showInformationMessage('Workspace watch paths updated. Saved Workspaces update automatically.');
+    if (!(await confirmLeavingCurrent('Opening this path'))) return;
+
+    const target = await Settings.resolveWriteTarget('paths');
+    if (target === undefined) return;
+    if (await SavedWorkspaces.startUntitled(JSON.parse(JSON.stringify(node.entry)), target)) log(`Opened untitled workspace with a saved path: ${node.resolved ?? 'entry'}`);
+  };
+
+  const addSavedPathToExplorer = async (given?: SavedWorkspacePath) => {
+    const node = pathNodeOf(given);
+    if (!node) return;
+    const { next, added } = appendPaths(Settings.paths, [node.entry], entryKey);
+    if (!added) {
+      vscode.window.showInformationMessage('This path is already in the Secondary Explorer.');
+      return;
+    }
+    if (await Settings.setSettings('paths', next)) vscode.window.setStatusBarMessage('Path added to Secondary Explorer', 2000);
+  };
+
+  const addSavedPathToVSCodeWorkspace = (given?: SavedWorkspacePath) => {
+    const node = pathNodeOf(given);
+    const folder = node && folderOf(node);
+    if (!folder) return;
+    if (vscode.workspace.workspaceFolders?.some((f) => pathKey(f.uri.fsPath) === pathKey(folder))) {
+      vscode.window.showInformationMessage('This folder is already in the VS Code workspace.');
+      return;
+    }
+    const added = vscode.workspace.updateWorkspaceFolders(vscode.workspace.workspaceFolders?.length ?? 0, null, { uri: vscode.Uri.file(folder) });
+    if (!added) vscode.window.showErrorMessage(`Secondary Explorer: could not add "${folder}" to the VS Code workspace.`);
+  };
+
+  const openSavedPathInWindow = async (given: SavedWorkspacePath | undefined, newWindow: boolean) => {
+    const node = pathNodeOf(given);
+    // A file opens its containing folder
+    const folder = node && (node.type === 'file' && node.resolved ? path.dirname(node.resolved) : folderOf(node));
+    if (!folder) return;
+    try {
+      await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(folder), { forceNewWindow: newWindow, forceReuseWindow: !newWindow });
+    } catch (err) {
+      log(`Failed to open "${folder}": ${String(err)}`);
+      vscode.window.showErrorMessage(`Secondary Explorer: could not open "${folder}". ${String(err)}`);
+    }
+  };
+
+  const revealSavedPathInOS = async (given?: SavedWorkspacePath) => {
+    const node = pathNodeOf(given);
+    if (!node) return;
+    if ((node.type !== 'folder' && node.type !== 'file') || !node.resolved) {
+      vscode.window.showWarningMessage(node.type === 'missing' ? `"${node.resolved}" was not found.` : 'Only available local files and folders can be revealed.');
+      return;
+    }
+    await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(node.resolved));
+  };
+
+  const openSavedPathInTerminal = (given?: SavedWorkspacePath) => {
+    const node = pathNodeOf(given);
+    const folder = node && folderOf(node);
+    if (!folder) return;
+    vscode.window.createTerminal({ cwd: folder }).show();
+  };
+
+  const removeSavedPath = async (given?: SavedWorkspacePath) => {
+    const node = pathNodeOf(given);
+    if (!node) return;
+    if (await SavedWorkspaces.removePath(node.workspaceId, node.index, node.entry)) vscode.window.setStatusBarMessage('Path removed from the saved workspace', 2000);
+  };
+
+  const editSavedPath = async (given?: SavedWorkspacePath) => {
+    const node = pathNodeOf(given);
+    const current = node && entryPath(node.entry);
+    if (!node || current === undefined) return;
+    const value = await vscode.window.showInputBox({
+      title: 'Edit Path',
+      prompt: 'Enter the new path of this folder or file',
+      value: current,
+      valueSelection: [current.length, current.length],
+      ignoreFocusOut: true,
+      validateInput: (input) => (input.trim() ? undefined : 'Enter a path.'),
+    });
+    const next = value?.trim();
+    if (!next || next === current) return;
+    if (await SavedWorkspaces.replacePath(node.workspaceId, node.index, node.entry, withEntryPath(node.entry, next))) vscode.window.setStatusBarMessage('Path updated', 2000);
+  };
+
+  const renameSavedPath = async (given?: SavedWorkspacePath) => {
+    const node = pathNodeOf(given);
+    if (!node) return;
+    const current = entryName(node.entry) ?? '';
+    const value = await vscode.window.showInputBox({
+      title: 'Rename Folder',
+      prompt: 'Enter the name shown for this path. Leave empty to use the default name.',
+      value: current || (node.resolved ? path.basename(node.resolved) : ''),
+      ignoreFocusOut: true,
+    });
+    if (value === undefined || value.trim() === current) return;
+    if (await SavedWorkspaces.replacePath(node.workspaceId, node.index, node.entry, withEntryName(node.entry, value))) vscode.window.setStatusBarMessage('Path renamed', 2000);
   };
 
   return {
@@ -393,6 +451,15 @@ export function getWorkspaceCommands() {
     [Commands.EditSavedWorkspaces]: editSavedWorkspaces,
     [Commands.ImportWorkspaceFolders]: importWorkspaceFolders,
     [Commands.ImportWorkspaceFiles]: importWorkspaceFiles,
-    [Commands.WatchWorkspaceFolder]: watchWorkspaceFolder,
+    [Commands.OpenSavedPath]: openSavedPath,
+    [Commands.AddSavedPathToExplorer]: addSavedPathToExplorer,
+    [Commands.AddSavedPathToVSCodeWorkspace]: addSavedPathToVSCodeWorkspace,
+    [Commands.RevealSavedPathInOS]: revealSavedPathInOS,
+    [Commands.OpenSavedPathInNewWindow]: (node?: SavedWorkspacePath) => openSavedPathInWindow(node, true),
+    [Commands.OpenSavedPathInCurrentWindow]: (node?: SavedWorkspacePath) => openSavedPathInWindow(node, false),
+    [Commands.OpenSavedPathInTerminal]: openSavedPathInTerminal,
+    [Commands.RemoveSavedPath]: removeSavedPath,
+    [Commands.EditSavedPath]: editSavedPath,
+    [Commands.RenameSavedPath]: renameSavedPath,
   };
 }

@@ -12,7 +12,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   current paths, tags and view settings with only the selected file or folder as a new unsaved (untitled) workspace.
   Nothing is written to `workspaces.json` until you save it, and **Add to Secondary Explorer** then adds to it. You are
   asked first if the current paths are unsaved.
-- **Open in Current Window** for `.code-workspace` files, which also get an inline icon to open them in a new window.
+- **Open in Current Window** for `.code-workspace` files, which also get an inline icon to open them in a new window. Folders get it too, between **Reveal in Explorer View** and **Add Folder to Workspace...**.
 - **Worktree folders**. A Git repository root added to the explorer shows its branch and always gets the **Switch
   Worktree** icon, even before the repository has any other worktree (set `"worktree": false` to turn it off). With no
   other worktree yet, the icon asks whether to add one. Use it to pick another worktree, add one, prune stale ones, or delete
@@ -28,8 +28,22 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 - **Git ignored files are greyed out.** Inside a root that is in a Git repository, files and folders ignored by the
   repository's `.gitignore` are shown dimmed, and so is the repository's `.git` folder even though `.gitignore` never lists
   it. Nothing is hidden. A folder added directly (for example `node_modules`) is never greyed out, nor are its children.
+- **Saved Workspaces is a tree.** Expand a workspace to list its paths. Click a path to open only that path in the
+  Secondary Explorer. Paths have inline **Open in New Window** and **Remove** buttons, and
+  a context menu with **Open in Secondary Explorer**, **Add to Secondary Explorer**, **Reveal in File Explorer**, **Open in Current Window**, **Add Folder to Workspace...** and **Open in Integrated Terminal**.
+  Paths that are missing or cannot be resolved get an **Edit Path** button, and every path has **Rename**
+  in its context menu to set the folder's `name` in the saved workspace.
+
+### Removed
+
+- **Watch Workspace Files or Folders…** and the settings `secondaryExplorer.workspaceFolderPaths` and
+  `secondaryExplorer.workspaceFolderPath`. Workspaces that were already added stay in the list and can now be deleted.
+  Use **Import Workspace Files…** to import `.code-workspace` files.
 
 ### Changed
+
+- Clicking a saved workspace now expands it. Load it with the new folder-opened icon or **Load Saved Workspace…** in the
+  context menu.
 
 - Nothing is excluded by default any more. `node_modules`, `dist`, `build` and `out` now show up unless you set `exclude`
   on the path. Paths that already list `exclude` keep hiding those entries, and any `exclude` pattern now gives the folder

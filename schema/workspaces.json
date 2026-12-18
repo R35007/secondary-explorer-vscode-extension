@@ -39,6 +39,7 @@
               },
               "origin": {
                 "type": "string",
+                "description": "Always \"import\". The legacy value \"sync\" is still read and treated as \"import\".",
                 "enum": [
                   "import",
                   "sync"

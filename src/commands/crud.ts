@@ -169,21 +169,23 @@ function getOpenCommands(treeView: vscode.TreeView<FSItem>) {
     log(`Opened folder in new window: ${root.basePath}`);
   };
 
+  /** A folder or workspace file opens itself. Any other file opens its containing folder. */
   const openWorkspaceInCurrentWindow = async (item?: FSItem) => {
     const treeViewItem = item || getSelectedItems(treeView).at(-1);
-    if (!treeViewItem || treeViewItem.type !== 'file' || !isCodeWorkspaceFile(treeViewItem.basePath)) {
-      log('Cannot open workspace: no workspace file selected');
+    if (!treeViewItem || (treeViewItem.type !== 'folder' && treeViewItem.type !== 'file')) {
+      log('Cannot open in current window: no file or folder selected');
       return;
     }
+    const target = treeViewItem.type === 'file' && !isCodeWorkspaceFile(treeViewItem.basePath) ? path.dirname(treeViewItem.basePath) : treeViewItem.basePath;
 
     try {
-      await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(treeViewItem.basePath), {
+      await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(target), {
         forceReuseWindow: true,
       });
-      log(`Opened workspace in current window: ${treeViewItem.basePath}`);
+      log(`Opened in current window: ${target}`);
     } catch (err) {
-      log(`Failed to open workspace in current window: ${String(err)}`);
-      vscode.window.showErrorMessage(`Secondary Explorer: could not open workspace. ${String(err)}`);
+      log(`Failed to open in current window: ${String(err)}`);
+      vscode.window.showErrorMessage(`Secondary Explorer: could not open "${target}". ${String(err)}`);
     }
   };
 

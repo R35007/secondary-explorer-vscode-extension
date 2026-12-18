@@ -16,6 +16,8 @@ import {
   parseSavedWorkspaces,
   SavedWorkspace,
   sameTags,
+  removePathAt,
+  replacePathAt,
   serializeSavedWorkspaces,
   stableStringify,
   WORKSPACE_SETTING_KEYS,
@@ -149,13 +151,38 @@ export class SavedWorkspaces {
     return SavedWorkspaces.persist(SavedWorkspaces.items.filter((w) => w.id !== id));
   }
 
-  /**
-   * Applies parsed `.code-workspace` files in one write. Nothing is written when no entry changes.
-   * With `updateExisting` false, entries that were imported before keep their saved paths.
-   */
-  static async importFiles(incoming: IncomingWorkspace[], updateExisting = true): Promise<MergeResult | undefined> {
+  /** Removes one path from a saved workspace. An active workspace is applied to the settings right away. */
+  static async removePath(id: string, index: number, entry: unknown): Promise<boolean> {
+    if (!SavedWorkspaces.canWrite()) return false;
+    const next = removePathAt(SavedWorkspaces.items, id, index, entry);
+    if (!next) {
+      log(`Saved workspaces: the path at ${index} changed, nothing was removed.`);
+      SavedWorkspaces.emitter.fire();
+      return false;
+    }
+    if (!(await SavedWorkspaces.persist(next))) return false;
+    if (SavedWorkspaces.activeId === id) await SavedWorkspaces.syncActiveToSettings();
+    return true;
+  }
+
+  /** Replaces one path of a saved workspace. An active workspace is applied to the settings right away. */
+  static async replacePath(id: string, index: number, entry: unknown, replacement: unknown): Promise<boolean> {
+    if (!SavedWorkspaces.canWrite()) return false;
+    const next = replacePathAt(SavedWorkspaces.items, id, index, entry, replacement);
+    if (!next) {
+      log(`Saved workspaces: the path at ${index} changed, nothing was updated.`);
+      SavedWorkspaces.emitter.fire();
+      return false;
+    }
+    if (!(await SavedWorkspaces.persist(next))) return false;
+    if (SavedWorkspaces.activeId === id) await SavedWorkspaces.syncActiveToSettings();
+    return true;
+  }
+
+  /** Applies parsed `.code-workspace` files in one write. Nothing is written when no entry changes. */
+  static async importFiles(incoming: IncomingWorkspace[]): Promise<MergeResult | undefined> {
     if (!SavedWorkspaces.canWrite()) return undefined;
-    const result = mergeImported(SavedWorkspaces.items, incoming, pathKey, new Date().toISOString(), updateExisting);
+    const result = mergeImported(SavedWorkspaces.items, incoming, pathKey, new Date().toISOString());
     if (result.added || result.updated) {
       if (!(await SavedWorkspaces.persist(result.next))) return undefined;
       if (result.updated) await SavedWorkspaces.syncActiveToSettings();
@@ -166,16 +193,14 @@ export class SavedWorkspaces {
   /** Imports the files that parsed and reports the ones that did not. Returns undefined when saving was not possible. */
   static async importParsed(
     parsed: readonly ParsedCodeWorkspace[],
-    origin: IncomingWorkspace['origin'],
   ): Promise<(MergeResult & { failed: { file: string; error: string }[] }) | undefined> {
     const incoming: IncomingWorkspace[] = [];
     const failed: { file: string; error: string }[] = [];
     for (const item of parsed) {
-      if (item.ok) incoming.push({ file: item.file, name: workspaceNameFromFile(item.file), paths: item.paths, origin });
+      if (item.ok) incoming.push({ file: item.file, name: workspaceNameFromFile(item.file), paths: item.paths, origin: 'import' });
       else failed.push({ file: item.file, error: item.error });
     }
-    // Watching only adds new entries, so paths edited in the saved workspaces file are never replaced by the .code-workspace file
-    const result = await SavedWorkspaces.importFiles(incoming, origin !== 'sync');
+    const result = await SavedWorkspaces.importFiles(incoming);
     return result && { ...result, failed };
   }
 
