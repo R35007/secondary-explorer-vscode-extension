@@ -24,7 +24,15 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   ]
   ```
 
+- **Git ignored files are greyed out.** Inside a root that is in a Git repository, files and folders ignored by the
+  repository's `.gitignore` are shown dimmed. Nothing is hidden. A folder added directly (for example `node_modules`) is
+  never greyed out, nor are its children.
+
 ### Changed
+
+- Nothing is excluded by default any more. `node_modules`, `dist`, `build` and `out` now show up unless you set `exclude`
+  on the path. Paths that already list `exclude` keep hiding those entries, and any `exclude` pattern now gives the folder
+  the filter icon.
 
 - **Search Files** and **Quick Filter…** moved from the view title icons into the `...` menu. **Clear Quick Filter** stays
   in the title while a filter is active.

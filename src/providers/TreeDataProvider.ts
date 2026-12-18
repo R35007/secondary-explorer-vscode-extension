@@ -15,6 +15,7 @@ import { computeFileDisplayNames, hasDisplayName } from '../utils/displayName';
 import { log, normalizePath, pathKey, safePromise, setContext } from '../utils';
 import { compareEntries, formatSize, ItemDetails, ItemsSortBy, resolveGrouping, SortEntry, usesRelativeTime } from '../utils/details';
 import type { QuickFilter } from '../utils/quickFilter';
+import { GitIgnoredDecorations } from './GitIgnoredDecorations';
 import {
   buildTextSnippet,
   extensionOf,
@@ -68,6 +69,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   #singleFolderRoot: { worktree: boolean } | undefined;
   #sessionFilter: QuickFilter | undefined;
   #onDidChangeFilter = new vscode.EventEmitter<QuickFilter | undefined>();
+  #gitIgnored = new GitIgnoredDecorations(() => this.refresh());
 
   readonly onDidChangeTreeData: vscode.Event<FSItem | undefined | void> = this.#onDidChangeTreeData.event;
   readonly onDidChangeFilter = this.#onDidChangeFilter.event;
@@ -83,6 +85,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
     // Debounced so a multi-tag write (one event per scope) triggers a single refresh
     this.#tagsListener = Tags.onDidChange(() => {
+      this.#gitIgnored.reset();
       clearTimeout(this.#tagsRefreshTimer);
       this.#tagsRefreshTimer = setTimeout(() => this.refresh(), 50);
     });
@@ -102,6 +105,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
   dispose() {
     clearTimeout(this.#tagsRefreshTimer);
+    this.#gitIgnored.dispose();
     this.#physicalItems.clear();
     this.#tagsListener.dispose();
     this.#smartListener.dispose();
@@ -152,6 +156,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   }
 
   loadPaths() {
+    this.#gitIgnored.reset();
     Settings.invalidateParsedPaths();
     this.allPaths = Settings.allParsedPaths;
     this.explorerPaths = this.allPaths.filter((p) => !p.smartKey);
@@ -284,7 +289,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     const fileName = path.basename(fsPath);
     const extension = extensionOf(fileName);
     const mime = getImageMimeType(fileName);
-    if (mime) return this.buildImagePreview(element, fsPath, stats.size, extension, mime);
+    if (mime) return this.buildImagePreview(fsPath, stats.size, extension, mime);
 
     const languageId = mode === 'all' ? getTextLanguageId(fileName) : undefined;
     if (languageId && stats.size <= MAX_TEXT_BYTES) {
@@ -297,15 +302,14 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     return undefined;
   }
 
-  private async buildImagePreview(element: FSItem, fsPath: string, size: number, extension: string, mime: string) {
+  private async buildImagePreview(fsPath: string, size: number, extension: string, mime: string) {
     const head = await readHead(fsPath, PREVIEW_HEAD_BYTES);
     const dimensions = getImageDimensions(head, extension);
     const info = [dimensions ? `${dimensions.width} × ${dimensions.height}` : undefined, formatSize(size)].filter(Boolean).join(' · ');
     if (size > MAX_IMAGE_BYTES) return `${info}  \n*Too large for a preview.*`;
 
     // A data URI is read by the extension host, so it renders the same for local, remote and virtual files
-    const src = size <= MAX_EMBED_BYTES && head.length === size ? `data:${mime};base64,${head.toString('base64')}` : element.resourceUri?.toString();
-    if (!src) return info;
+    const src = size <= MAX_EMBED_BYTES && head.length === size ? `data:${mime};base64,${head.toString('base64')}` : vscode.Uri.file(fsPath).toString();
     const width = Math.min(dimensions?.width ?? THUMBNAIL_WIDTH, THUMBNAIL_WIDTH);
     return `<img src="${src}" width="${width}" alt="Preview of ${escapeHtml(path.basename(fsPath))}">\n\n${info}`;
   }
@@ -760,6 +764,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     try {
       const generation = this.#refreshGeneration;
       const items = await this.resolveChildren(element);
+      await this.#gitIgnored.decorate(items);
       if (generation !== this.#refreshGeneration) return items;
       for (const item of items) {
         if (!item.id || !item.basePath || item.isSmartRoot || item.isMessage || item.isTag) continue;

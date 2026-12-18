@@ -30,7 +30,6 @@ describe('isFilteredEntry', () => {
     assert.equal(isFilteredEntry('${workspaceFolder}'), false);
     assert.equal(isFilteredEntry({ smart: { kind: 'largerThan' }, include: ['*.md'] }), false);
     assert.equal(isFilteredEntry({ include: ['*'] }), false);
-    assert.equal(isFilteredEntry({ exclude: ['node_modules', 'dist', 'build', 'out'] }), false);
     assert.equal(isFilteredEntry({ include: [], exclude: [] }), false);
   });
 });
@@ -39,6 +38,6 @@ describe('describeFilters', () => {
   it('lists include and custom exclude patterns', () => {
     assert.equal(describeFilters(['*.md', '*.test.tsx'], []), 'include: *.md, *.test.tsx');
     assert.equal(describeFilters(['*.md'], ['legacy']), 'include: *.md · exclude: legacy');
-    assert.equal(describeFilters(['*'], ['node_modules', 'dist', 'build', 'out']), '');
+    assert.equal(describeFilters(['*'], []), '');
   });
 });

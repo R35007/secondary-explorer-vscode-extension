@@ -1,14 +1,14 @@
 import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { Commands, defaultExclude, NO_TAGS } from '../constants';
+import { Commands, NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { Settings, UserPaths } from '../Settings';
 import { buildRegex, parseCompanion, parseSince, parseSize, parseSource, smartKindIcon, smartKindLabel } from '../smart/parse';
 import { DEFAULT_LIMIT, DEFAULT_LIMIT_RECENT, MAX_LIMIT, SMART_KINDS, SmartConfig, SmartKind } from '../smart/types';
 import { Tags } from '../Tags';
-import { isDefaultExclude, normalizePatterns } from '../utils/filteredFolder';
+import { normalizePatterns } from '../utils/filteredFolder';
 import { addWorktree, getRepoRoot, listFreeBranches, listWorktrees, pruneWorktrees, removeWorktree, toPathEntry, type Worktree } from '../utils/worktree';
 import { getSelectedItems, isPathInside, log, normalizePath, pathKey, pickPatterns, pickPaths, pickTags, resolveVariables, safePromise } from '../utils';
 import { pickRootIcon } from './iconPicker';
@@ -863,7 +863,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       if (!include) return;
       const exclude = await pickPatterns({
         title: 'Edit Filters: exclude patterns',
-        initial: currentExclude.length ? currentExclude : defaultExclude,
+        initial: currentExclude,
         allowEmpty: true,
       });
       if (!exclude) return;
@@ -872,10 +872,8 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       const updated: UserPaths = {
         ...rest,
         ...(include.length ? { include } : {}),
-        ...(exclude.length && !isDefaultExclude(exclude) ? { exclude } : {}),
+        ...(exclude.length ? { exclude } : {}),
       };
-      // an emptied exclude list means "exclude nothing", which differs from leaving the default in place
-      if (!exclude.length) updated.exclude = [];
       // a plain string entry stays a string when no filter was set
       const unchanged = typeof entry === 'string' ? Object.keys(updated).length === 1 : JSON.stringify(updated) === JSON.stringify(entry);
       if (unchanged) return;

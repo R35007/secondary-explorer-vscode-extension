@@ -139,7 +139,7 @@
                         ]
                       ],
                       "additionalItems": true,
-                      "markdownDescription": "Glob pattern(s) to ignore or exclude. Defaults to node_modules, dist, build, out"
+                      "markdownDescription": "Glob pattern(s) to ignore or exclude. Nothing is excluded by default"
                     },
                     "name": {
                       "type": "string",
