@@ -9,7 +9,7 @@ import { buildRegex, parseCompanion, parseSince, parseSize, parseSource, smartKi
 import { DEFAULT_LIMIT, DEFAULT_LIMIT_RECENT, MAX_LIMIT, SMART_KINDS, SmartConfig, SmartKind } from '../smart/types';
 import { Tags } from '../Tags';
 import { isDefaultExclude, normalizePatterns } from '../utils/filteredFolder';
-import { addWorktree, getRepoRoot, isRepoRoot, listFreeBranches, listWorktrees, pruneWorktrees, removeWorktree, type Worktree } from '../utils/worktree';
+import { addWorktree, getRepoRoot, listFreeBranches, listWorktrees, pruneWorktrees, removeWorktree, toPathEntry, type Worktree } from '../utils/worktree';
 import { getSelectedItems, isPathInside, log, normalizePath, pathKey, pickPatterns, pickPaths, pickTags, resolveVariables, safePromise } from '../utils';
 import { pickRootIcon } from './iconPicker';
 
@@ -74,16 +74,15 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         return;
       }
 
-      const pathsToAdd = picked
-        .filter(Boolean)
-        .map((u) =>
-          resolveVariables(
-            Settings.addFoldersOnly && fsx.statSync(u.fsPath).isFile() ? path.dirname(u.fsPath) : u.fsPath,
-            target === vscode.ConfigurationTarget.Workspace,
-            Settings.useAbsolutePath,
-          ),
+      const pathsToAdd = (
+        await Promise.all(
+          picked.filter(Boolean).map(async (u) => {
+            const folder = Settings.addFoldersOnly && fsx.statSync(u.fsPath).isFile() ? path.dirname(u.fsPath) : u.fsPath;
+            const entry = resolveVariables(folder, target === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
+            return entry ? await toPathEntry(folder, entry) : undefined;
+          }),
         )
-        .filter(Boolean);
+      ).filter((entry): entry is NonNullable<typeof entry> => !!entry);
 
       if (!pathsToAdd.length) {
         log('No valid paths to add');
@@ -91,7 +90,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       }
 
       await Settings.setSettings('paths', [...Settings.paths, ...pathsToAdd], target);
-      log(`Added paths to Secondary Explorer: ${pathsToAdd.join(', ')}`);
+      log(`Added paths to Secondary Explorer: ${pathsToAdd.map((p) => (typeof p === 'string' ? p : p.basePath)).join(', ')}`);
     } catch (err) {
       log(`Failed to add paths to Secondary Explorer: ${String(err)}`);
     }
@@ -119,16 +118,15 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         return;
       }
 
-      const pathsToAdd = uris
-        .filter(Boolean)
-        .map((u) =>
-          resolveVariables(
-            Settings.addFoldersOnly && fsx.statSync(u.fsPath).isFile() ? path.dirname(u.fsPath) : u.fsPath,
-            target === vscode.ConfigurationTarget.Workspace,
-            Settings.useAbsolutePath,
-          ),
+      const pathsToAdd = (
+        await Promise.all(
+          uris.filter(Boolean).map(async (u) => {
+            const folder = Settings.addFoldersOnly && fsx.statSync(u.fsPath).isFile() ? path.dirname(u.fsPath) : u.fsPath;
+            const entry = resolveVariables(folder, target === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
+            return entry ? await toPathEntry(folder, entry) : undefined;
+          }),
         )
-        .filter(Boolean);
+      ).filter((entry): entry is NonNullable<typeof entry> => !!entry);
 
       if (!pathsToAdd.length) {
         log('No valid paths to add');
@@ -136,7 +134,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       }
 
       await Settings.setSettings('paths', [...Settings.paths, ...pathsToAdd], target);
-      log(`Added paths to Secondary Explorer: ${pathsToAdd.join(', ')}`);
+      log(`Added paths to Secondary Explorer: ${pathsToAdd.map((p) => (typeof p === 'string' ? p : p.basePath)).join(', ')}`);
     } catch (err) {
       log(`Failed to add paths to Secondary Explorer: ${String(err)}`);
     }
@@ -489,23 +487,6 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     };
   };
 
-  const addWorktreeFolder = async (title: string) => {
-    const target = await Settings.resolveWriteTarget('paths');
-    if (target === undefined) {
-      log('Cancelled');
-      return;
-    }
-    const picked = await pickBaseFolder(title, target, 'Select the root folder of a Git repository');
-    if (!picked) return;
-    if (!(await isRepoRoot(picked.fsPath))) {
-      void vscode.window.showErrorMessage(`"${picked.fsPath}" is not the root folder of a Git repository. Select the folder that contains .git.`);
-      return;
-    }
-    const entry: UserPaths = { basePath: picked.basePath, name: path.basename(picked.fsPath), worktree: true };
-    if (!(await Settings.setSettings('paths', [...Settings.paths, entry], target))) return;
-    log(`Added worktree folder "${entry.name}"`);
-  };
-
   /** Creates a worktree for the repository of `dir`; returns its folder, or undefined when cancelled. */
   const createWorktree = async (dir: string): Promise<string | undefined> => {
     const title = 'Add Worktree';
@@ -594,14 +575,12 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     }
   };
 
-  const switchWorktree = async (item?: FSItem) => {
-    const target = item ?? getSelectedItems(treeView).at(-1);
-    if (!target?.isRoot || target.rootIndex < 0) return;
-    const entry = Settings.paths[target.rootIndex];
+  const switchWorktreeOf = async (root: { rootIndex: number; basePath: string; label: string }) => {
+    const entry = Settings.paths[root.rootIndex];
     if (typeof entry !== 'object' || !entry?.worktree) return;
 
     try {
-      const current = target.basePath;
+      const current = root.basePath;
       const addItem = '$(add) Add worktree...';
       const pruneItem = '$(trash) Prune stale worktrees';
       const deleteButton: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('trash'), tooltip: 'Delete worktree' };
@@ -627,7 +606,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
 
         const result = await new Promise<{ picked?: WorktreeItem; toDelete?: Worktree }>((resolve) => {
           const quickPick = vscode.window.createQuickPick<WorktreeItem>();
-          quickPick.title = `Switch Worktree: ${target.label}`;
+          quickPick.title = `Switch Worktree: ${root.label}`;
           quickPick.placeholder = 'Select a worktree';
           quickPick.items = items;
           quickPick.onDidAccept(() => {
@@ -663,13 +642,26 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       const writeTarget = await Settings.resolveWriteTarget('paths');
       if (writeTarget === undefined) return;
       const basePath = resolveVariables(chosen, writeTarget === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
-      if (await Settings.updatePathConfig(target.rootIndex, { basePath }, writeTarget)) {
+      if (await Settings.updatePathConfig(root.rootIndex, { basePath }, writeTarget)) {
         log(`Switched worktree to "${chosen}"`);
       }
     } catch (err) {
       log(`Failed to switch worktree: ${String(err)}`);
       void vscode.window.showErrorMessage(`Could not switch worktree: ${err instanceof Error ? err.message : String(err)}`);
     }
+  };
+
+  const switchWorktree = async (item?: FSItem) => {
+    const target = item ?? getSelectedItems(treeView).at(-1);
+    if (!target?.isRoot || target.rootIndex < 0) return;
+    await switchWorktreeOf({ rootIndex: target.rootIndex, basePath: target.basePath, label: String(target.label) });
+  };
+
+  // The tree shows the folder's contents without a root row, so this is run from the view title
+  const switchRootWorktree = async () => {
+    const root = Settings.parsedPaths[0];
+    if (!root) return;
+    await switchWorktreeOf({ rootIndex: root.rootIndex, basePath: root.basePath, label: root.name });
   };
 
   const smartFolderFlow = async (editing?: { rootIndex: number; current: SmartConfig }) => {
@@ -681,20 +673,13 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       if (editing) {
         kind = editing.current.kind;
       } else {
-        const kindItems: { label: string; description: string; smartKind?: SmartKind }[] = [
-          { label: '$(repo) Worktree', description: 'A Git repository folder you can switch between its worktrees' },
-          ...SMART_KINDS.map((k) => ({
-            label: `$(${smartKindIcon(k)}) ${smartKindLabel({ kind: k })}`,
-            description: SMART_KIND_DESCRIPTIONS[k],
-            smartKind: k,
-          })),
-        ];
+        const kindItems = SMART_KINDS.map((k) => ({
+          label: `$(${smartKindIcon(k)}) ${smartKindLabel({ kind: k })}`,
+          description: SMART_KIND_DESCRIPTIONS[k],
+          smartKind: k,
+        }));
         const pickedKind = await vscode.window.showQuickPick(kindItems, { title, placeHolder: 'Select the kind of smart folder' });
         if (!pickedKind) return;
-        if (!pickedKind.smartKind) {
-          await addWorktreeFolder(title);
-          return;
-        }
         kind = pickedKind.smartKind;
       }
 
@@ -937,6 +922,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     [Commands.EditSmartFolder]: editSmartFolder,
     [Commands.EditFilteredFolder]: editFilteredFolder,
     [Commands.SwitchWorktree]: switchWorktree,
+    [Commands.SwitchRootWorktree]: switchRootWorktree,
     [Commands.EditRootName]: editRootName,
     [Commands.OpenSettings]: openSettings,
     [Commands.PickAndAddToSecondaryExplorer]: pickAndAddToSecondaryExplorer,

@@ -69,6 +69,11 @@ export async function isRepoRoot(dir: string): Promise<boolean> {
   }
 }
 
+/** A `paths` entry for `folder`: a worktree folder when it is the root of a Git repository, otherwise `entry` unchanged. */
+export async function toPathEntry<T extends string>(folder: string, entry: T): Promise<T | { basePath: T; worktree: true }> {
+  return (await isRepoRoot(folder)) ? { basePath: entry, worktree: true } : entry;
+}
+
 /** Usable worktrees of the repository containing `dir`: bare and prunable (missing folder) entries are left out. */
 export async function listWorktrees(dir: string): Promise<Worktree[]> {
   const worktrees = parseWorktreeList(await runGit(dir, ['worktree', 'list', '--porcelain']));

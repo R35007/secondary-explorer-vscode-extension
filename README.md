@@ -122,7 +122,7 @@ These shortcuts apply when the Secondary Explorer view is focused.
 
 ### Quick filter
 
-Run **Secondary Explorer: Quick Filter…** (view title filter icon or `Ctrl+Alt+F`) and type a glob such as `*.md` or `*{test,spec}*`. The whole tree, including collapsed folders and smart folder results, shows only matching files and the folders that contain them. A glob without `/` matches the file name; a glob with `/` matches the path. The filter is temporary: it is not saved to settings, it is combined with each path's `include`, and `exclude` still wins. The view shows `Filtered by "<glob>"` while it is active; use the title bar **Clear Quick Filter** button (or submit an empty filter) to remove it.
+Run **Secondary Explorer: Quick Filter…** (view title `...` menu or `Ctrl+Alt+F`) and type a glob such as `*.md` or `*{test,spec}*`. The whole tree, including collapsed folders and smart folder results, shows only matching files and the folders that contain them. A glob without `/` matches the file name; a glob with `/` matches the path. The filter is temporary: it is not saved to settings, it is combined with each path's `include`, and `exclude` still wins. The view shows `Filtered by "<glob>"` while it is active; use the title bar **Clear Quick Filter** button (or submit an empty filter) to remove it.
 
 ### Undo, redo and history
 
@@ -130,7 +130,7 @@ Create, rename, bulk rename, move, copy, drag and drop and Copy/Move to Workspac
 
 ### Search files
 
-Run **Secondary Explorer: Search Files** (view title search icon or `Ctrl+P` while the view is focused). With no input it lists your recently opened files (opened from the Secondary Explorer, most recent first, kept per workspace). Typing searches every file under the configured paths, respecting each path's `include`/`exclude` (`exclude` wins), with exact filename matches first. For a path whose `basePath` is a file, its custom `name` is searchable too. Each row has an **Open to the Side** button; recent rows also have a **Remove** button to drop them from the recent list.
+Run **Secondary Explorer: Search Files** (view title `...` menu or `Ctrl+P` while the view is focused). With no input it lists your recently opened files (opened from the Secondary Explorer, most recent first, kept per workspace). Typing searches every file under the configured paths, respecting each path's `include`/`exclude` (`exclude` wins), with exact filename matches first. For a path whose `basePath` is a file, its custom `name` is searchable too. Each row has an **Open to the Side** button; recent rows also have a **Remove** button to drop them from the recent list.
 
 ### Quick view actions
 
@@ -506,7 +506,7 @@ Add a `smart` property to a `secondaryExplorer.paths` entry to show the files th
 - Add an optional `id` to keep the tags of a smart folder when you rename or reorder it.
 
 ### Worktree folders
-Choose **Worktree** in `Add Smart Folder...` and pick the root folder of a Git repository (any other folder is rejected). It is added as a normal folder (`"worktree": true` on the `paths` entry) with the current branch as its description, so file operations, tags and filters work as usual. Click the **Switch Worktree** icon on the folder (or use its context menu) to list the repository's worktrees with their branch and folder; the current one is marked. Choosing one rewrites the folder's `basePath` to that worktree. The list also offers **Add worktree...** (create one from an existing or new branch) and **Prune stale worktrees**, and each worktree except the main one and the one the folder currently shows has a trash button that deletes it after a confirmation (the branch is kept; if git refuses because of local changes you are asked whether to force it). Bare and prunable worktrees are hidden. The branch updates when a branch is checked out or worktrees change. Tags are stored per path, so they do not follow the folder to another worktree.
+A Git repository root added to the explorer (through **Add to Secondary Explorer**, **Browse and Add** or **Open in Secondary Explorer**) gets `"worktree": true` on its `paths` entry automatically; other folders are added as before. It stays a normal folder with the current branch as its description, so file operations, tags and filters work as usual. You can also set `"worktree": true` by hand on any repository root entry. Click the **Switch Worktree** icon on the folder (or use its context menu; with a single folder there is no root row, so the icon is in the view title next to **Refresh**) to list the repository's worktrees with their branch and folder; the current one is marked. Choosing one rewrites the folder's `basePath` to that worktree. The list also offers **Add worktree...** (create one from an existing or new branch) and **Prune stale worktrees**, and each worktree except the main one and the one the folder currently shows has a trash button that deletes it after a confirmation (the branch is kept; if git refuses because of local changes you are asked whether to force it). Bare and prunable worktrees are hidden. The branch updates when a branch is checked out or worktrees change. Tags are stored per path, so they do not follow the folder to another worktree.
 
 ## Notes and Limitations
 

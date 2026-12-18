@@ -64,6 +64,8 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   /** Physical rows already supplied to VS Code, indexed by path and tree id. */
   #physicalItems = new Map<string, Map<string, FSItem>>();
   #refreshGeneration = 0;
+  /** Set while the tree shows the contents of one folder root directly, with no root row. */
+  #singleFolderRoot: { worktree: boolean } | undefined;
   #sessionFilter: QuickFilter | undefined;
   #onDidChangeFilter = new vscode.EventEmitter<QuickFilter | undefined>();
 
@@ -688,6 +690,8 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     const stat = await fs.stat(pathObj.basePath);
 
     if (stat.isFile()) return this.applyDetails([new FSItem({ ...pathObj, isRoot: true })]);
+    // No root row is shown, so the root's actions go to the view title
+    this.#singleFolderRoot = { worktree: !!pathObj.worktree };
     // The synthetic parent is not a tree row, so it must not add its path to its children's ids
     const parent = new FSItem(pathObj);
     parent.id = '';
@@ -779,8 +783,12 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
   private async resolveChildren(element?: FSItem): Promise<FSItem[]> {
     if (!element) {
+      this.#singleFolderRoot = undefined;
       const items = await this.renderRootItems();
       setContext('secondaryExplorer.hasValidPaths', items.length > 0);
+      const singleRoot = this.#singleFolderRoot as { worktree: boolean } | undefined;
+      setContext('secondaryExplorer.hasSingleFolderRoot', !!singleRoot);
+      setContext('secondaryExplorer.hasSingleWorktreeRoot', !!singleRoot?.worktree);
       return items;
     }
     if (element.isMessage) return [];

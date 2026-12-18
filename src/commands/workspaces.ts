@@ -8,6 +8,7 @@ import { WorkspaceFolderSync } from '../WorkspaceFolderSync';
 import { log, pathKey, resolveTagPath, resolveVariables, safePromise, showLog } from '../utils';
 import { appendPaths, matchesCurrent, SavedWorkspace, validateWorkspaceName } from '../utils/savedWorkspaces';
 import { loadWorkspaceFiles } from '../utils/workspaceDiscovery';
+import { toPathEntry } from '../utils/worktree';
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -117,17 +118,15 @@ export function getWorkspaceCommands() {
       }
 
       const isFile = (await fsx.stat(uri.fsPath)).isFile();
-      const entry = resolveVariables(
-        Settings.addFoldersOnly && isFile ? path.dirname(uri.fsPath) : uri.fsPath,
-        target === vscode.ConfigurationTarget.Workspace,
-        Settings.useAbsolutePath,
-      );
-      if (!entry) {
+      const folder = Settings.addFoldersOnly && isFile ? path.dirname(uri.fsPath) : uri.fsPath;
+      const resolved = resolveVariables(folder, target === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
+      if (!resolved) {
         log('No valid path to open');
         return;
       }
+      const entry = await toPathEntry(folder, resolved);
 
-      if (await SavedWorkspaces.startUntitled(entry, target)) log(`Opened untitled workspace with: ${entry}`);
+      if (await SavedWorkspaces.startUntitled(entry, target)) log(`Opened untitled workspace with: ${resolved}`);
     } catch (err) {
       log(`Failed to open in Secondary Explorer: ${String(err)}`);
       vscode.window.showErrorMessage(`Secondary Explorer: could not open the path. ${String(err)}`);

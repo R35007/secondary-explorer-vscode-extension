@@ -132,6 +132,18 @@
         "icon": "$(git-compare)"
       },
       {
+        "command": "secondary-explorer.switchRootWorktree",
+        "category": "Secondary Explorer",
+        "title": "Switch Worktree",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "secondary-explorer.openRootInNewWindow",
+        "category": "Secondary Explorer",
+        "title": "Open in New Window",
+        "icon": "$(link-external)"
+      },
+      {
         "command": "secondary-explorer.editRootName",
         "category": "Secondary Explorer",
         "title": "Edit Name"
@@ -1542,6 +1554,14 @@
           "when": "false"
         },
         {
+          "command": "secondary-explorer.switchRootWorktree",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.openRootInNewWindow",
+          "when": "false"
+        },
+        {
           "command": "secondary-explorer.clearQuickFilter",
           "when": "secondaryExplorer.isFiltered"
         },
@@ -1792,7 +1812,7 @@
         {
           "command": "secondary-explorer.searchFiles",
           "when": "view == secondaryExplorerView",
-          "group": "navigation@0"
+          "group": "0_find@1"
         },
         {
           "command": "secondary-explorer.createFile",
@@ -1807,7 +1827,7 @@
         {
           "command": "secondary-explorer.quickFilter",
           "when": "view == secondaryExplorerView && !secondaryExplorer.isFiltered",
-          "group": "navigation@3"
+          "group": "0_find@2"
         },
         {
           "command": "secondary-explorer.clearQuickFilter",
@@ -1818,6 +1838,16 @@
           "command": "secondary-explorer.refresh",
           "when": "view == secondaryExplorerView",
           "group": "navigation@4"
+        },
+        {
+          "command": "secondary-explorer.switchRootWorktree",
+          "when": "view == secondaryExplorerView && secondaryExplorer.hasSingleWorktreeRoot",
+          "group": "navigation@5"
+        },
+        {
+          "command": "secondary-explorer.openRootInNewWindow",
+          "when": "view == secondaryExplorerView && secondaryExplorer.hasSingleFolderRoot",
+          "group": "navigation@6"
         },
         {
           "command": "secondary-explorer.pickAndAddToSecondaryExplorer",

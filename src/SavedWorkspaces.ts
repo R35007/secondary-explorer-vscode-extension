@@ -2,7 +2,7 @@ import fsx from 'fs-extra';
 import path from 'path';
 import * as vscode from 'vscode';
 import { Commands } from './constants';
-import { Settings } from './Settings';
+import { Settings, type UserPaths } from './Settings';
 import { Tags } from './Tags';
 import { ParsedCodeWorkspace, workspaceNameFromFile } from './utils/codeWorkspace';
 import { log, pathKey } from './utils';
@@ -219,7 +219,7 @@ export class SavedWorkspaces {
    * Starts a new unsaved (untitled) workspace: the saved entry is deselected, the paths, tags and view settings
    * are reset and `entry` becomes the only path. The result lives in the VS Code settings only until it is saved.
    */
-  static async startUntitled(entry: string, target: vscode.ConfigurationTarget): Promise<boolean> {
+  static async startUntitled(entry: string | UserPaths, target: vscode.ConfigurationTarget): Promise<boolean> {
     SavedWorkspaces.cancelAutoSave();
     SavedWorkspaces.applying = true;
     try {

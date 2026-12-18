@@ -161,6 +161,14 @@ function getOpenCommands(treeView: vscode.TreeView<FSItem>) {
     }
   };
 
+  // The tree shows the folder's contents without a root row, so this is run from the view title
+  const openRootInNewWindow = async () => {
+    const root = Settings.parsedPaths[0];
+    if (!root) return;
+    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(root.basePath), { forceNewWindow: true });
+    log(`Opened folder in new window: ${root.basePath}`);
+  };
+
   const openWorkspaceInCurrentWindow = async (item?: FSItem) => {
     const treeViewItem = item || getSelectedItems(treeView).at(-1);
     if (!treeViewItem || treeViewItem.type !== 'file' || !isCodeWorkspaceFile(treeViewItem.basePath)) {
@@ -184,6 +192,7 @@ function getOpenCommands(treeView: vscode.TreeView<FSItem>) {
     [Commands.OpenToTheSide]: openToTheSide,
     [Commands.OpenInTerminal]: openInTerminal,
     [Commands.OpenFolderInNewWindow]: openFolderInNewWindow,
+    [Commands.OpenRootInNewWindow]: openRootInNewWindow,
     [Commands.OpenWorkspaceInCurrentWindow]: openWorkspaceInCurrentWindow,
   };
 }
