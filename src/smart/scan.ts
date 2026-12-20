@@ -38,7 +38,12 @@ export async function scanFiles(root: SmartRoot, opts: ScanOptions, visit: (entr
 
   // "<pattern>/**" lets fast-glob skip excluded folders instead of walking them
   const ignore = [...root.exclude.flatMap((p) => [p, `${p}/**`]), '**/.git/**'];
-  const patterns = opts.patterns?.length ? opts.patterns : root.include.length ? root.include : ['**/*'];
+  // An included folder brings its contents, hence the extra "<pattern>/**"
+  const patterns = opts.patterns?.length
+    ? opts.patterns
+    : root.include.length
+      ? [...root.include, ...root.include.map((p) => `${p}/**`)]
+      : ['**/*'];
   const stream = fg.stream(patterns, {
     cwd: root.basePath,
     ignore,

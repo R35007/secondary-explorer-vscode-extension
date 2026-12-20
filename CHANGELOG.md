@@ -47,6 +47,18 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 - **Add File/Folder to Secondary Explorer...** is now **Add Folder to Secondary Explorer...**.
 
+### Fixed
+
+- `include` and `exclude` on a `paths` entry now work in two steps. `include` first keeps only the matching files and
+  folders (everything when it is empty or not set), then `exclude` removes what it matches from that list.
+  - A folder that does not match `include` and holds no matching file is hidden, even with `showEmptyDirectories` on.
+  - A folder that matches `include` brings its contents.
+  - Patterns are matched against the path inside the root folder, not the full path on disk, so a parent folder outside the root can no longer make a pattern hit or miss.
+  - Patterns such as `src/*.ts` now also work inside nested folders and in list mode, hover summaries, **Search Files** and smart folders.
+- **Exclude From Explorer** now saves a simple relative path such as `"installed-plugins"` in `exclude` instead of
+  `"**/installed-plugins"` plus `"**/installed-plugins/**"`. An excluded folder hides everything inside it. Patterns
+  already in your settings are kept as written.
+
 ## [22.0.0] - 2026-12-18
 
 ### Added

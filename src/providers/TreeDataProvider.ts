@@ -12,7 +12,7 @@ import type { ChangedFile } from '../smart/gitLog';
 import type { CommitInfo } from '../smart/contributors';
 import { DEFAULT_COMMIT_PAGE_SIZE } from '../smart/types';
 import type { QueryOutcome } from '../smart/types';
-import { isInside, relativeTo } from '../smart/pathUtil';
+import { isInside, isExcluded, isIncluded, passesIncludeExclude, relativeTo } from '../smart/pathUtil';
 import { isSmartKey } from '../smart/smartKey';
 import type { SmartService } from '../smart/SmartService';
 import { Tags } from '../Tags';
@@ -140,20 +140,25 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     return FSItem.createMessage(`No files match "${this.#sessionFilter?.glob}"`, 'info', parent);
   }
 
-  /** True when the folder holds at least one file that passes the include, exclude and session filters, by real or displayed name. */
+  /** True when the folder holds an included item that passes the active filters. */
   private async hasMatchingFile(dir: string, element: FSItem) {
     const filter = this.#sessionFilter;
     const pattern = hasDisplayName(element.fileDisplayName) ? element.fileDisplayName : undefined;
-    const stream = fg.stream(element.include ?? ['**/*'], {
+    const rootBase = this.rootBaseOf(element) || element.basePath;
+    const include = element.include ?? [];
+    const exclude = element.exclude ?? [];
+    const showEmptyDirectories = element.showEmptyDirectories ?? Settings.showEmptyDirectories;
+    // Patterns match from the root, so every result is checked against its root-relative path.
+    const stream = fg.stream(['**/*'], {
       cwd: dir,
       dot: true,
-      onlyFiles: true,
+      onlyFiles: !!filter || !showEmptyDirectories,
       absolute: true,
-      ignore: element.exclude ?? [],
     });
     const unmatched: string[] = [];
     try {
       for await (const file of stream) {
+        if (!passesIncludeExclude(relativeTo(rootBase, String(file)), include, exclude)) continue;
         if (!filter || filter.matches(String(file))) return true;
         if (pattern) unmatched.push(String(file));
       }
@@ -161,7 +166,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       (stream as unknown as { destroy?: () => void }).destroy?.();
     }
     if (!pattern || !filter || !unmatched.length) return false;
-    const displayNames = computeFileDisplayNames(this.rootBaseOf(element), unmatched, pattern);
+    const displayNames = computeFileDisplayNames(rootBase, unmatched, pattern);
     return [...displayNames.values()].some((label) => filter.matchesLabel(label));
   }
 
@@ -290,7 +295,14 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
     if (stats.isDirectory()) {
       if (mode !== 'all') return undefined;
-      const summary = await summarizeFolder(fsPath, { include: element.include, exclude: element.exclude, isCancelled: () => token.isCancellationRequested });
+      const rootBase = this.rootBaseOf(element) || fsPath;
+      const include = element.include ?? [];
+      const exclude = element.exclude ?? [];
+      const summary = await summarizeFolder(fsPath, {
+        exclude,
+        accept: (file) => passesIncludeExclude(relativeTo(rootBase, file), include, exclude),
+        isCancelled: () => token.isCancellationRequested,
+      });
       const files = `${summary.files.toLocaleString()}${summary.incomplete ? '+' : ''} ${summary.files === 1 && !summary.incomplete ? 'file' : 'files'}`;
       const modified = new Date(summary.latestMtimeMs ?? stats.mtimeMs).toLocaleString();
       return `**${files}** · ${formatSize(summary.totalSize)}${summary.incomplete ? '+' : ''}  \nLast modified: ${modified}`;
@@ -394,16 +406,21 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     const sortBy = element.itemsSortBy ?? Settings.itemsSortBy;
     const now = Date.now();
 
+    const rootBase = this.rootBaseOf(element) || element.basePath;
+    const include = element.include ?? [];
+    const exclude = element.exclude ?? [];
+
     // If list view, ignore hierarchy and show all matching files
     if (element.viewAsList ?? Settings.viewAsList) {
-      const matchedFiles = await fg.glob(element.include ?? ['**/*'], {
+      const allFiles = await fg.glob(['**/*'], {
         cwd: element.basePath,
-        ignore: element.exclude,
+        ignore: exclude,
         onlyFiles: true,
         dot: true,
         absolute: true,
         stats: true,
       });
+      const matchedFiles = allFiles.filter((child) => passesIncludeExclude(relativeTo(rootBase, child.path), include, exclude));
       const items = matchedFiles
         .filter((child) => !filter || byLabel || filter.matches(child.path))
         .map(
@@ -431,7 +448,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       onlyFiles: false,
       deep: 1,
       absolute: true,
-      ignore: element.exclude ?? [],
+      ignore: exclude,
     });
 
     const items: FSItem[] = [];
@@ -441,16 +458,19 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
       if (error) continue;
 
-      // exclude priority (already applied, but double-check)
-      if (element.exclude?.length && micromatch.isMatch(child, element.exclude, { dot: true })) continue;
-      if (stats.isFile() && element.include?.length && !micromatch.isMatch(child, element.include, { dot: true })) continue;
+      // Include is the first filter (a file must match, a folder matches itself or its parents); exclude then removes what is left
+      const rel = relativeTo(rootBase, child);
+      if (isExcluded(rel, exclude)) continue;
+      const included = isIncluded(rel, include);
+      if (stats.isFile() && !included) continue;
       if (stats.isFile() && filter && !byLabel && !filter.matches(child)) continue;
 
       const showEmptyDirectories = element.showEmptyDirectories ?? Settings.showEmptyDirectories;
 
-      // While filtering, a folder stays only when it holds a matching file, whatever showEmptyDirectories says
+      // A folder outside the include patterns stays only when it holds an included file. While filtering, a folder stays only
+      // when it holds a matching file, whatever showEmptyDirectories says
       const shouldCheckNested =
-        stats.isDirectory() && (filter || (!showEmptyDirectories && (element.include?.length || element.exclude?.length)));
+        stats.isDirectory() && (filter || !included || (!showEmptyDirectories && (include.length || exclude.length)));
 
       // keep dir only if it contains at least one matching file
       if (shouldCheckNested && !(await this.hasMatchingFile(child, element))) continue;

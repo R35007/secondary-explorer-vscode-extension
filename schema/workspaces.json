@@ -110,7 +110,7 @@
                         ]
                       ],
                       "additionalItems": true,
-                      "markdownDescription": "Glob pattern(s) to include. Examples: *.md. Defaults to *"
+                      "markdownDescription": "Names or glob patterns to include. A folder name directly under the root includes all its contents; use **/folder to match at any depth. Defaults to *."
                     },
                     "exclude": {
                       "oneOf": [

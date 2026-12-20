@@ -638,7 +638,7 @@
                       ]
                     ],
                     "additionalItems": true,
-                    "markdownDescription": "Glob pattern(s) to include. Examples: *.md. Defaults to *"
+                    "markdownDescription": "Glob pattern(s) of the files and folders to show. Examples: `*.md`. Defaults to `*` (everything). When set, only matching files and folders are shown (a matching folder shows its contents, and folders are shown only when they hold a match); `exclude` is then applied to that list."
                   },
                   "exclude": {
                     "oneOf": [
@@ -668,7 +668,7 @@
                       ]
                     ],
                     "additionalItems": true,
-                    "markdownDescription": "Glob pattern(s) to ignore or exclude. Nothing is excluded by default"
+                    "markdownDescription": "Glob pattern(s) to remove from the files and folders left by `include`. Nothing is excluded by default. An excluded folder hides everything inside it."
                   },
                   "name": {
                     "type": "string",

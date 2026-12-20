@@ -322,17 +322,19 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         }
 
         const relativePath = path.relative(root.basePath, target.basePath).replace(/\\/g, '/');
-        const pattern = `**/${relativePath}`;
+        // An excluded folder already hides everything inside it, so a single pattern is enough
         const patterns = patternsByRoot.get(root.rootIndex) ?? [];
-        patterns.push(...(target.type === 'folder' ? [pattern, `${pattern}/**`] : [pattern]));
+        patterns.push(relativePath);
         patternsByRoot.set(root.rootIndex, patterns);
       }
 
       for (const [rootIndex, patterns] of patternsByRoot) {
-        const root = Settings.allParsedPaths.find((pathObj) => pathObj.rootIndex === rootIndex);
-        if (!root) throw new Error('The configured root is no longer available.');
+        // Read the patterns as written in settings; the parsed root holds them already expanded to "**/<pattern>"
+        const rawEntry = Settings.paths[rootIndex];
+        if (rawEntry === undefined) throw new Error('The configured root is no longer available.');
+        const rawExclude = typeof rawEntry === 'string' ? [] : ([] as string[]).concat(rawEntry.exclude ?? []);
         const updated = await Settings.updatePathConfig(rootIndex, {
-          exclude: [...new Set([...root.exclude, ...patterns])],
+          exclude: [...new Set([...rawExclude, ...patterns])],
         });
         if (!updated) {
           log('Cancelled excluding items');

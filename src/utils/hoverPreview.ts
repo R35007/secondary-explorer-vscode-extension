@@ -220,14 +220,14 @@ export interface FolderSummary {
   incomplete: boolean;
 }
 
-/** Counts the files a folder row would show (same include and exclude globs), stopping at `limit` entries. */
+/** Counts the files a folder row would show (same include and exclude globs), stopping at `limit` entries. `accept` tells whether a file passes the include and exclude patterns of its root. */
 export async function summarizeFolder(
   dir: string,
-  options: { include?: string[]; exclude?: string[]; limit?: number; isCancelled?: () => boolean } = {},
+  options: { exclude?: string[]; accept?: (filePath: string) => boolean; limit?: number; isCancelled?: () => boolean } = {},
 ): Promise<FolderSummary> {
   const limit = options.limit ?? MAX_FOLDER_ENTRIES;
   const summary: FolderSummary = { files: 0, totalSize: 0, incomplete: false };
-  const stream = fg.stream(options.include ?? ['**/*'], {
+  const stream = fg.stream(['**/*'], {
     cwd: dir,
     dot: true,
     onlyFiles: true,
@@ -238,11 +238,12 @@ export async function summarizeFolder(
   });
 
   try {
-    for await (const entry of stream as AsyncIterable<{ stats?: { size: number; mtimeMs: number } }>) {
+    for await (const entry of stream as AsyncIterable<{ path: string; stats?: { size: number; mtimeMs: number } }>) {
       if (options.isCancelled?.()) {
         summary.incomplete = true;
         break;
       }
+      if (options.accept && !options.accept(entry.path)) continue;
       summary.files++;
       if (entry.stats) {
         summary.totalSize += entry.stats.size;

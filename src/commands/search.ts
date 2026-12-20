@@ -83,31 +83,34 @@ function createEntry(filePath: string, roots: Root[], recentIndex = -1, displayN
   return { filePath, name, location, alias, displayName, isRecent: recentIndex >= 0, recentIndex };
 }
 
-/** Same semantics as the tree: an exclude match on the file or any parent folder wins over include. */
+/** Same semantics as the tree: include first (a matching parent folder counts), then an exclude match on the file or any parent folder removes it. */
 function createRootFilter({ basePath, include, exclude }: NormalizedPaths) {
   const options = { dot: true, nocase: isWindows };
   const excludeMatchers = exclude.map((p) => micromatch.matcher(p, options));
   const includeMatchers = include.map((p) => micromatch.matcher(p, options));
   const rootPath = toSlashes(basePath).replace(/\/+$/, '');
   const excludedPaths = new Map<string, boolean>();
+  const includedPaths = new Map<string, boolean>();
 
-  const isExcluded = (candidate: string) => {
-    let result = excludedPaths.get(candidate);
+  const cached = (cache: Map<string, boolean>, matchers: ((p: string) => boolean)[], candidate: string) => {
+    let result = cache.get(candidate);
     if (result === undefined) {
-      result = excludeMatchers.some((match) => match(candidate));
-      excludedPaths.set(candidate, result);
+      result = matchers.some((match) => match(candidate));
+      cache.set(candidate, result);
     }
     return result;
   };
 
   return (file: string) => {
-    const absolute = toSlashes(file);
-    let current = rootPath;
-    for (const segment of absolute.slice(rootPath.length).split('/').filter(Boolean)) {
-      current += `/${segment}`;
-      if (isExcluded(current)) return false;
+    const segments = toSlashes(file).slice(rootPath.length).split('/').filter(Boolean);
+    const candidates: string[] = [];
+    let current = '';
+    for (const segment of segments) {
+      current = current ? `${current}/${segment}` : segment;
+      candidates.push(current);
     }
-    return !includeMatchers.length || includeMatchers.some((match) => match(absolute));
+    if (includeMatchers.length && !candidates.some((c) => cached(includedPaths, includeMatchers, c))) return false;
+    return !candidates.some((c) => cached(excludedPaths, excludeMatchers, c));
   };
 }
 

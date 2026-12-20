@@ -31,9 +31,19 @@ export function isExcluded(relPath: string, exclude: string[]): boolean {
   return false;
 }
 
+/** Every path is included when `include` is empty; otherwise the path or one of its parent folders must match, so an included folder brings its contents. */
 export function isIncluded(relPath: string, include: string[]): boolean {
   if (!include.length) return true;
-  return micromatch.isMatch(relPath.replace(/\\/g, '/'), include, { dot: true, nocase: isCaseInsensitiveFileSystem });
+  const parts = relPath.replace(/\\/g, '/').split('/').filter(Boolean);
+  for (let i = parts.length; i >= 1; i--) {
+    if (micromatch.isMatch(parts.slice(0, i).join('/'), include, { dot: true, nocase: isCaseInsensitiveFileSystem })) return true;
+  }
+  return false;
+}
+
+/** Include is applied first, then exclude removes whatever it matches from what is left. */
+export function passesIncludeExclude(relPath: string, include: string[], exclude: string[]): boolean {
+  return isIncluded(relPath, include) && !isExcluded(relPath, exclude);
 }
 
 /** Include/exclude check for an absolute path inside a smart root. */

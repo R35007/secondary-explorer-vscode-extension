@@ -46,7 +46,8 @@ Secondary Explorer supports the file tasks you need most without leaving the edi
 - Show `Properties` for a single file or folder from the context menu when the [Properties](https://marketplace.visualstudio.com/items?itemName=Thinker.properties) extension is installed.
 - Copy absolute or relative paths, add folders to the workspace, and copy or move content to the workspace root.
 - Right-click one or more nested files or folders and choose **Exclude From Explorer** to save
-  them in that root's `exclude` patterns. Folder exclusions include all descendants; root items are not eligible.
+  them in that root's `exclude` patterns as a single path such as `"installed-plugins"` (relative to the root). A folder
+  exclusion hides all its descendants; root items are not eligible.
 
 ### Bulk rename
 
@@ -208,8 +209,8 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 | `description`          | Optional description for the root                |
 | `tooltip`              | Custom tooltip text                              |
 | `icon`                 | ThemeIcon, emoji ID, or absolute SVG/PNG path    |
-| `include`              | File patterns to include                         |
-| `exclude`              | File or folder patterns to exclude               |
+| `include`              | Files and folders to show (default: everything) |
+| `exclude`              | Files and folders to remove from the included ones |
 | `hidden`               | Hides the root from the view                     |
 | `showEmptyDirectories` | Per-root override for empty-directory visibility |
 | `viewAsList`           | Per-root override for list mode                  |
@@ -293,10 +294,13 @@ Use an object entry inside `secondaryExplorer.paths` when you want full control.
 
 ### Configuration notes
 
-- `exclude` takes priority over `include`.
-- Nothing is excluded by default; set `exclude` to hide matching files and folders.
-- `include` applies to file patterns.
-- If a file matches `include` but also matches `exclude`, it stays excluded.
+- Filters are applied in two steps, always relative to the root folder:
+  1. `include` picks what to show. By default (or when empty) everything is included, like `*`. When you set patterns, only matching files and folders are kept; a matching folder brings its contents, and its ancestor folders remain visible.
+  2. `exclude` then removes whatever it matches from that list. An excluded folder hides everything inside it. Nothing is excluded by default.
+- A file that matches both `include` and `exclude` stays excluded, and `exclude` never brings back something `include` left out.
+- A plain include name that identifies a folder directly under the root, such as `skills`, includes that folder and its descendants only. Use `**/skills` to match folders with that name at any depth.
+- Other patterns without a `/` match anywhere under the root, so `*.md` and an exclude of `node_modules` work at any depth.
+- The same rules apply in tree and list mode, Search Files, hover summaries and smart folders.
 
 ### Invalid paths
 

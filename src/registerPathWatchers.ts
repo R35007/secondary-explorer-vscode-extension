@@ -11,6 +11,7 @@ let activeWatchers: vscode.FileSystemWatcher[] = [];
 let cleanupRegistered = false;
 let refreshTimer: NodeJS.Timeout | undefined;
 let structureChanged = false;
+let includedRootChanged = false;
 const changedFiles = new Set<string>();
 
 function commonGitWorktrees(basePath: string) {
@@ -21,15 +22,19 @@ function commonGitWorktrees(basePath: string) {
 // Builds and installs fire thousands of events; one refresh after the burst is enough
 const REFRESH_DEBOUNCE_MS = 150;
 
-function scheduleRefresh(provider: TreeDataProvider, fsPath?: string) {
+function scheduleRefresh(provider: TreeDataProvider, fsPath?: string, reloadPaths = false) {
   if (fsPath === undefined) structureChanged = true;
   else changedFiles.add(fsPath);
+  includedRootChanged ||= reloadPaths;
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
     refreshTimer = undefined;
-    if (structureChanged) provider.refresh();
-    else provider.refreshChangedFiles(changedFiles);
+    if (structureChanged) {
+      if (includedRootChanged) provider.loadPaths();
+      provider.refresh();
+    } else provider.refreshChangedFiles(changedFiles);
     structureChanged = false;
+    includedRootChanged = false;
     changedFiles.clear();
   }, REFRESH_DEBOUNCE_MS);
 }
@@ -45,6 +50,7 @@ export function registerPathWatchers(context: vscode.ExtensionContext, provider:
       dispose: () => {
         clearTimeout(refreshTimer);
         structureChanged = false;
+        includedRootChanged = false;
         changedFiles.clear();
         activeWatchers.forEach((w) => w.dispose());
       },
@@ -56,7 +62,15 @@ export function registerPathWatchers(context: vscode.ExtensionContext, provider:
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(base, glob));
     const onStructureChange = (uri: vscode.Uri) => {
       provider.smart.notifyFileEvent(uri);
-      scheduleRefresh(provider);
+      const name = pathKey(path.basename(uri.fsPath));
+      const parent = pathKey(path.dirname(uri.fsPath));
+      const reloadPaths = parsedPaths.some(
+        (root) => pathKey(root.basePath) === parent && root.include.some((pattern) => {
+          const key = pathKey(pattern);
+          return key === name || key === `**/${name}`;
+        }),
+      );
+      scheduleRefresh(provider, undefined, reloadPaths);
     };
 
     watcher.onDidCreate(onStructureChange);

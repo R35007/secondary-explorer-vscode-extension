@@ -439,7 +439,13 @@ export class Settings {
           itemsSortBy: parseOverride(p.itemsSortBy, isItemsSortBy, 'itemsSortBy', basePath),
           fileDisplayName: hasDisplayName(p.fileDisplayName) ? p.fileDisplayName : undefined,
           folderDisplayName: hasDisplayName(p.folderDisplayName) ? p.folderDisplayName : undefined,
-          include: getFormattedPatternPaths(([] as string[]).concat(p.include || defaultInclude)),
+          include: ([] as string[]).concat(p.include || defaultInclude).filter(Boolean).map((pattern) => {
+            if (/^[^/\\*?[\]{}()!+@]+$/.test(pattern) && pattern !== '.' && pattern !== '..') {
+              const candidate = path.join(basePath, pattern);
+              if (fsx.existsSync(candidate) && fsx.statSync(candidate).isDirectory()) return pattern;
+            }
+            return getFormattedPatternPaths([pattern])[0];
+          }),
           exclude: getFormattedPatternPaths(([] as string[]).concat(p.exclude || defaultExclude)),
           filterSummary,
           // A repository root always gets the switch worktree icon unless the entry sets "worktree": false
