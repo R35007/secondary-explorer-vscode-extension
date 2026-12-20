@@ -4,8 +4,9 @@ import * as vscode from 'vscode';
 import { Commands } from '../constants';
 import { SavedWorkspaces } from '../SavedWorkspaces';
 import { Settings } from '../Settings';
-import { entryIdentity, entryName, isSmartEntry, resolveEntryPath } from '../savedWorkspacePaths';
+import { entryIcon, entryIdentity, entryName, isSmartEntry, resolveEntryPath, smartEntryIcon, smartEntryLabel } from '../savedWorkspacePaths';
 import { pathKey } from '../utils';
+import { resolveConfiguredIcon } from '../utils/emoji';
 import { matchesCurrent } from '../utils/savedWorkspaces';
 import type { SavedWorkspace } from '../utils/savedWorkspaces';
 
@@ -52,7 +53,7 @@ export class SavedWorkspacesProvider implements vscode.TreeDataProvider<SavedWor
   readonly onDidChangeTreeData = this.emitter.event;
   private readonly workspaceIcon: vscode.Uri;
 
-  constructor(extensionUri: vscode.Uri) {
+  constructor(private readonly extensionUri: vscode.Uri) {
     this.workspaceIcon = vscode.Uri.joinPath(extensionUri, 'images', 'logo.png');
   }
 
@@ -125,8 +126,15 @@ export class SavedWorkspacesProvider implements vscode.TreeDataProvider<SavedWor
     const label = entryName(entry) ?? (resolved ? path.basename(resolved) || resolved : type === 'smart' ? 'Smart folder' : (raw ?? JSON.stringify(entry)));
     const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
     item.id = `${node.workspaceId}/${node.index}`;
-    item.iconPath = new vscode.ThemeIcon(ICONS[type]);
-    item.description = type === 'smart' ? 'Smart folder' : (resolved ?? raw);
+    const configured = type === 'missing' || type === 'unresolved' ? undefined : entryIcon(entry);
+    const configuredIcon = configured && resolveConfiguredIcon(this.extensionUri, configured);
+    if (configuredIcon) item.iconPath = configuredIcon;
+    else if (type === 'file' && resolved) {
+      // The file icon theme picks the icon from the resource URI, as in the explorer
+      item.resourceUri = vscode.Uri.file(resolved);
+      item.iconPath = vscode.ThemeIcon.File;
+    } else item.iconPath = new vscode.ThemeIcon(type === 'smart' ? smartEntryIcon(entry) : ICONS[type]);
+    item.description = type === 'smart' ? smartEntryLabel(entry) : (resolved ?? raw);
     item.tooltip = resolved ?? (type === 'unresolved' ? `${label} (cannot be resolved in this window)` : label);
     // Paths that are not available here cannot be added anywhere, so they never get the "notIn" tokens
     const available = type !== 'missing' && type !== 'unresolved';
@@ -139,7 +147,7 @@ export class SavedWorkspacesProvider implements vscode.TreeDataProvider<SavedWor
       .filter(Boolean)
       .join('.');
     item.accessibilityInformation = {
-      label: `${label}, ${KIND_LABELS[type]}${node.inExplorer ? ', already in Secondary Explorer' : ''}`,
+      label: `${label}, ${type === 'smart' ? `${smartEntryLabel(entry)} smart folder` : KIND_LABELS[type]}${node.inExplorer ? ', already in Secondary Explorer' : ''}`,
       role: 'treeitem',
     };
     item.command = { command: Commands.OpenSavedPath, title: 'Open in Secondary Explorer', arguments: [node] };

@@ -21,7 +21,7 @@ import { DEFAULT_TIMELINE, describeRange, isTimelineId, resolveTimeline, TIMELIN
 import { Tags } from '../Tags';
 import { normalizePatterns } from '../utils/filteredFolder';
 import { addWorktree, getRepoRoot, listFreeBranches, listWorktrees, pruneWorktrees, readCurrentBranch, removeWorktree, type Worktree } from '../utils/worktree';
-import { DEFAULT_GIT_REPOS_DEPTH, getGitRepos, GIT_REPOS_KIND, GitRepo, isGitReposConfig } from '../utils/gitRepos';
+import { DEFAULT_GIT_REPOS_DEPTH, getGitRepos, GIT_REPOS_KIND, GitRepo, GitReposConfig, isGitReposConfig, MAX_GIT_REPOS_DEPTH } from '../utils/gitRepos';
 import { getSelectedItems, isPathInside, log, normalizePath, pathKey, pickPatterns, pickPaths, pickTags, resolveVariables, safePromise } from '../utils';
 import { pickRootIcon } from './iconPicker';
 import { buildCommitFileUri } from '../providers/commitUri';
@@ -1105,16 +1105,57 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     void vscode.window.setStatusBarMessage(`Excluded ${identity}`, 3000);
   };
 
+  const editGitReposFolder = async (rootIndex: number, current: GitReposConfig) => {
+    try {
+      const title = 'Edit Smart Folder';
+      const baseFolder = await vscode.window.showInputBox({
+        title,
+        prompt: 'Folder that is searched for Git repositories',
+        value: current.gitBaseFolders,
+        validateInput: (v) => (v.trim() ? undefined : 'Enter a folder.'),
+        ignoreFocusOut: true,
+      });
+      if (baseFolder === undefined) return;
+      const depth = await vscode.window.showInputBox({
+        title,
+        prompt: `How many folder levels to search (0 to ${MAX_GIT_REPOS_DEPTH}, leave empty for ${DEFAULT_GIT_REPOS_DEPTH})`,
+        value: typeof current.maxDepth === 'number' ? String(current.maxDepth) : undefined,
+        validateInput: (v) =>
+          !v.trim() || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= MAX_GIT_REPOS_DEPTH)
+            ? undefined
+            : `Enter a whole number from 0 to ${MAX_GIT_REPOS_DEPTH}, or leave empty.`,
+        ignoreFocusOut: true,
+      });
+      if (depth === undefined) return;
+
+      const { maxDepth: _maxDepth, ...rest } = current;
+      const smart: GitReposConfig = { ...rest, gitBaseFolders: baseFolder.trim(), ...(depth.trim() ? { maxDepth: Number(depth) } : {}) };
+      if (JSON.stringify(smart) === JSON.stringify(current)) return;
+      if (await Settings.updatePathConfig(rootIndex, { smart })) log(`Updated Git repos folder to "${smart.gitBaseFolders}"`);
+    } catch (err) {
+      log(`Failed to edit Git repos folder: ${String(err)}`);
+      void vscode.window.showErrorMessage(`Could not edit the smart folder: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const editSmartFolder = async (item?: FSItem) => {
     const target = item ?? getSelectedItems(treeView).at(-1);
-    if (!target?.smartKey || target.rootIndex < 0) return;
-    const entry = Settings.paths[target.rootIndex];
+    // The view title button has no item, so it edits the only root when that is a smart folder
+    const only =
+      !item && Settings.allParsedPaths.length === 1 && (Settings.allParsedPaths[0].smartKey || Settings.allParsedPaths[0].gitRepos)
+        ? Settings.allParsedPaths[0]
+        : undefined;
+    const rootIndex = only?.rootIndex ?? target?.rootIndex ?? -1;
+    const isGitRepos = !!Settings.allParsedPaths.find((r) => r.rootIndex === rootIndex)?.gitRepos;
+    if (rootIndex < 0 || (!only && !target?.smartKey && !isGitRepos)) return;
+    const entry = Settings.paths[rootIndex];
     const current = typeof entry === 'object' && entry ? entry.smart : undefined;
-    if (!current || isGitReposConfig(current) || !SMART_KINDS.includes(current.kind)) {
+    if (isGitReposConfig(current)) return await editGitReposFolder(rootIndex, current);
+    if (!current || !SMART_KINDS.includes(current.kind)) {
       void vscode.window.showWarningMessage('This smart folder has an unknown kind. Fix it in settings.');
       return;
     }
-    await smartFolderFlow({ rootIndex: target.rootIndex, current });
+    await smartFolderFlow({ rootIndex, current });
   };
 
   const editFilteredFolder = async (item?: FSItem) => {

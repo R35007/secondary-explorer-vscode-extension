@@ -5,7 +5,7 @@ import { Commands } from '../constants';
 import type { FSItem } from '../FSItem';
 import { isPathNode, type SavedWorkspacePath } from '../providers/SavedWorkspacesProvider';
 import { SavedWorkspaces } from '../SavedWorkspaces';
-import { entryKey, entryName, entryPath, isRecord, isSmartEntry, resolveEntryPath } from '../savedWorkspacePaths';
+import { entryKey, entryName, entryPath, isRecord, isSmartEntry, resolveEntryPath, smartEntryIcon, smartEntryLabel } from '../savedWorkspacePaths';
 import { Settings } from '../Settings';
 import { log, pathKey, resolveVariables, safePromise, showLog } from '../utils';
 import { appendPaths, matchesCurrent, SavedWorkspace, validateWorkspaceName, withEntryName, withEntryPath } from '../utils/savedWorkspaces';
@@ -262,7 +262,7 @@ export function getWorkspaceCommands() {
       const resolved = resolveEntryPath(entry);
       const name = isRecord(entry) && typeof entry.name === 'string' ? entry.name : undefined;
       return isSmartEntry(entry)
-        ? { label: `$(search) ${name ?? 'Smart folder'}`, description: 'Smart folder', entry, picked: true }
+        ? { label: `$(${smartEntryIcon(entry)}) ${name ?? 'Smart folder'}`, description: smartEntryLabel(entry), entry, picked: true }
         : {
             label: name ?? (path.basename(resolved ?? '') || resolved || ''),
             description: resolved,

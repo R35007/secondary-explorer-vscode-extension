@@ -72,7 +72,9 @@ export class GitIgnoredDecorations implements vscode.FileDecorationProvider, vsc
     if (item.isRoot) return false;
     // Resolved through the tree, because the same path can also be configured as a root of its own
     let root = item.parent;
-    while (root && !root.isRoot) root = root.parent;
+    while (root && !root.isRoot && root.parent) root = root.parent;
+    // A single root has no row, so its children hang below a synthetic parent that is not flagged as a root
+    if (root && !root.isRoot && root.isTag) return false;
     if (!root || root.isSmartRoot) return false;
     return this.isEligibleRoot(root.basePath, folders);
   }

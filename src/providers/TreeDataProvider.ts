@@ -934,6 +934,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       setContext('secondaryExplorer.hasSingleFolderRoot', !!singleRoot);
       setContext('secondaryExplorer.hasSingleWorktreeRoot', !!singleRoot?.worktree);
       setContext('secondaryExplorer.hasSingleGitReposRoot', !!singleRoot?.gitRepos);
+      setContext('secondaryExplorer.hasSingleSmartRoot', items.length === 1 && items[0].isSmartRoot);
       return items;
     }
     if (element.virtual) return await this.getVirtualChildren(element);

@@ -1730,7 +1730,7 @@
           "name": "Secondary Explorer",
           "contextualTitle": "Secondary Explorer",
           "visibility": "visible",
-          "icon": "$(folder)"
+          "icon": "images/logo.png"
         },
         {
           "id": "secondaryExplorerWorkspacesView",
@@ -2122,6 +2122,11 @@
         {
           "command": "secondary-explorer.switchRootGitRepo",
           "when": "view == secondaryExplorerView && secondaryExplorer.hasSingleGitReposRoot",
+          "group": "navigation@5"
+        },
+        {
+          "command": "secondary-explorer.editSmartFolder",
+          "when": "view == secondaryExplorerView && (secondaryExplorer.hasSingleSmartRoot || secondaryExplorer.hasSingleGitReposRoot)",
           "group": "navigation@5"
         },
         {
