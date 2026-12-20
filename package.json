@@ -2,7 +2,7 @@
   "name": "secondary-explorer",
   "displayName": "Secondary Explorer",
   "description": "Adds a secondary explorer view to manage files and folders outside the default workspace explorer.",
-  "version": "23.0.0",
+  "version": "23.1.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
@@ -800,8 +800,7 @@
                   },
                   "worktree": {
                     "type": "boolean",
-                    "default": true,
-                    "markdownDescription": "Turns this entry into a **worktree folder**: a normal folder (`basePath`) that can be switched between the Git worktrees of its repository with the switch icon on its row. Switching updates `basePath`. This is on by default for the root folder of a Git repository; set it to `false` to turn it off. Ignored when `smart` is set, except for the `gitRepos` kind."
+                    "deprecationMessage": "No longer used. The Switch Worktree icon is always shown for the root of a Git repository."
                   },
                   "id": {
                     "type": "string",
@@ -1199,13 +1198,17 @@
                           },
                           "includeContributors": {
                             "type": "array",
-                            "items": { "type": "string" },
+                            "items": {
+                              "type": "string"
+                            },
                             "default": [],
                             "markdownDescription": "Only count these contributors. Each entry is an email or a name, matched case-insensitively; `*` and `?` are wildcards (for example `*@company.com`). Leave empty to include everyone. `excludeContributors` wins when a contributor matches both."
                           },
                           "excludeContributors": {
                             "type": "array",
-                            "items": { "type": "string" },
+                            "items": {
+                              "type": "string"
+                            },
                             "default": [],
                             "markdownDescription": "Never count these contributors. Each entry is an email or a name, matched case-insensitively; `*` and `?` are wildcards (for example `*[bot]*`). Takes priority over `includeContributors`. The **Exclude Contributor** context menu adds the email here."
                           }
@@ -1762,21 +1765,66 @@
     ],
     "menus": {
       "commandPalette": [
-        { "command": "secondary-explorer.openSavedPath", "when": "false" },
-        { "command": "secondary-explorer.openCommitFile", "when": "false" },
-        { "command": "secondary-explorer.showMoreCommits", "when": "false" },
-        { "command": "secondary-explorer.copyCommitHash", "when": "false" },
-        { "command": "secondary-explorer.copyContributorEmail", "when": "false" },
-        { "command": "secondary-explorer.excludeContributor", "when": "false" },
-        { "command": "secondary-explorer.addSavedPathToExplorer", "when": "false" },
-        { "command": "secondary-explorer.addSavedPathToVSCodeWorkspace", "when": "false" },
-        { "command": "secondary-explorer.revealSavedPathInOS", "when": "false" },
-        { "command": "secondary-explorer.openSavedPathInNewWindow", "when": "false" },
-        { "command": "secondary-explorer.openSavedPathInCurrentWindow", "when": "false" },
-        { "command": "secondary-explorer.openSavedPathInTerminal", "when": "false" },
-        { "command": "secondary-explorer.removeSavedPath", "when": "false" },
-        { "command": "secondary-explorer.editSavedPath", "when": "false" },
-        { "command": "secondary-explorer.renameSavedPath", "when": "false" },
+        {
+          "command": "secondary-explorer.openSavedPath",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.openCommitFile",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.showMoreCommits",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.copyCommitHash",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.copyContributorEmail",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.excludeContributor",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.addSavedPathToExplorer",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.addSavedPathToVSCodeWorkspace",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.revealSavedPathInOS",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.openSavedPathInNewWindow",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.openSavedPathInCurrentWindow",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.openSavedPathInTerminal",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.removeSavedPath",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.editSavedPath",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.renameSavedPath",
+          "when": "false"
+        },
         {
           "command": "secondary-explorer.switchWorktree",
           "when": "false"
@@ -2300,27 +2348,27 @@
         },
         {
           "command": "secondary-explorer.switchWorktree",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(worktreeRoot|gitReposRoot)$/",
-                    "group": "inline@0"
-                  },
-                  {
-                    "command": "secondary-explorer.switchGitRepo",
-                    "when": "view == secondaryExplorerView && viewItem == gitReposRoot",
-                    "group": "inline@0"
-                  },
-                  {
-                    "command": "secondary-explorer.switchWorktree",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(worktreeRoot|gitReposRoot)$/",
-                    "group": "navigation@0"
-                  },
-                  {
-                    "command": "secondary-explorer.switchGitRepo",
-                    "when": "view == secondaryExplorerView && viewItem == gitReposRoot",
-                    "group": "navigation@0"
-                  },
-                  {
-                    "command": "secondary-explorer.editFilteredFolder",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|filteredRoot|worktreeRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(worktreeRoot|gitReposRoot)$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "secondary-explorer.switchGitRepo",
+          "when": "view == secondaryExplorerView && viewItem == gitReposRoot",
+          "group": "inline@0"
+        },
+        {
+          "command": "secondary-explorer.switchWorktree",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(worktreeRoot|gitReposRoot)$/",
+          "group": "navigation@0"
+        },
+        {
+          "command": "secondary-explorer.switchGitRepo",
+          "when": "view == secondaryExplorerView && viewItem == gitReposRoot",
+          "group": "navigation@0"
+        },
+        {
+          "command": "secondary-explorer.editFilteredFolder",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|filteredRoot|worktreeRoot)$/",
           "group": "inline@1"
         },
         {
@@ -2335,32 +2383,32 @@
         },
         {
           "command": "secondary-explorer.revealInFileExplorer",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "2_reveal@1"
         },
         {
           "command": "secondary-explorer.revealInExplorerView",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "2_reveal@2"
         },
         {
           "command": "secondary-explorer.openWorkspaceInCurrentWindow",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|filteredRoot|worktreeRoot|gitReposRoot|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|filteredRoot|worktreeRoot|gitReposRoot|folder)$/",
           "group": "3_open@1"
         },
         {
           "command": "secondary-explorer.openInTerminal",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "3_open@3"
         },
         {
           "command": "secondary-explorer.openFolderInNewWindow",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file\\.workspace)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file\\.workspace)$/",
           "group": "inline@2"
         },
         {
           "command": "secondary-explorer.addSelectedToWorkspace",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "3_open@2"
         },
         {
@@ -2375,12 +2423,12 @@
         },
         {
           "command": "secondary-explorer.createFile",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "navigation@1"
         },
         {
           "command": "secondary-explorer.createFolder",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "navigation@2"
         },
         {
@@ -2390,32 +2438,32 @@
         },
         {
           "command": "secondary-explorer.copyEntry",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "4_clipboard@2"
         },
         {
           "command": "secondary-explorer.pasteEntry",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "4_clipboard@3"
         },
         {
           "command": "secondary-explorer.copyPath",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "5_copy@1"
         },
         {
           "command": "secondary-explorer.copyRelativePath",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "5_copy@2"
         },
         {
           "command": "secondary-explorer.copyToWorkspaceRoot",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "5_copy@3"
         },
         {
           "command": "secondary-explorer.moveToWorkspaceRoot",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
           "group": "5_copy@4"
         },
         {
@@ -2425,12 +2473,12 @@
         },
         {
           "command": "secondary-explorer.toggleViewMode",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot)$/",
           "group": "6_view@1"
         },
         {
           "command": "secondary-explorer.toggleEmptyDirectories",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot)$/",
           "group": "6_view@2"
         },
         {
@@ -2470,22 +2518,22 @@
         },
         {
           "command": "secondary-explorer.editPathTags",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|file(\\.workspace)?|folder)$/",
           "group": "7_editing@4"
         },
         {
           "command": "secondary-explorer.changeRootIcon",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot)$/",
           "group": "7_editing@5"
         },
         {
           "command": "secondary-explorer.hidePath",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|invalidRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|invalidRoot)$/",
           "group": "7_editing@6"
         },
         {
           "command": "secondary-explorer.removePath",
-                    "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|invalidRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|invalidRoot)$/",
           "group": "7_editing@7"
         },
         {

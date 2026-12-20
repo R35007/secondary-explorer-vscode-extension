@@ -1,7 +1,6 @@
 import { execFile } from 'child_process';
 import * as fsx from 'fs-extra';
 import * as path from 'path';
-import { pathKey } from '../smart/pathUtil';
 
 const GIT_TIMEOUT_MS = 10_000;
 // Deleting a large working folder (for example with node_modules) can take a while
@@ -60,23 +59,9 @@ export async function getRepoRoot(dir: string): Promise<string> {
   return (await runGit(dir, ['rev-parse', '--show-toplevel'])).trim();
 }
 
-/** Whether `dir` is itself the top-level folder of a repository or worktree. */
-export async function isRepoRoot(dir: string): Promise<boolean> {
-  try {
-    return pathKey(path.resolve(await getRepoRoot(dir))) === pathKey(path.resolve(dir));
-  } catch {
-    return false;
-  }
-}
-
 /** Whether `dir` has its own `.git` entry, which makes it the root of a repository or of a linked worktree. */
 export function hasGitEntry(dir: string): boolean {
   return fsx.existsSync(path.join(dir, '.git'));
-}
-
-/** A `paths` entry for `folder`: a worktree folder when it is the root of a Git repository, otherwise `entry` unchanged. */
-export async function toPathEntry<T extends string>(folder: string, entry: T): Promise<T | { basePath: T; worktree: true }> {
-  return (await isRepoRoot(folder)) ? { basePath: entry, worktree: true } : entry;
 }
 
 /** Usable worktrees of the repository containing `dir`: bare and prunable (missing folder) entries are left out. */

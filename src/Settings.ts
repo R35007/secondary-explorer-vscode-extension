@@ -3,13 +3,13 @@ import path from 'path';
 import * as vscode from 'vscode';
 import { DEFAULT_UNDO_DEPTH, defaultExclude, defaultInclude, MAX_UNDO_DEPTH } from './constants';
 import {
-  extractVariableAndValue,
-  getFormattedPatternPaths,
-  getInterpolateObject,
-  getSettingSaveTarget,
-  log,
-  normalizePath,
-  pathKey,
+    extractVariableAndValue,
+    getFormattedPatternPaths,
+    getInterpolateObject,
+    getSettingSaveTarget,
+    log,
+    normalizePath,
+    pathKey,
 } from './utils';
 import { interpolate } from './utils/parsing';
 import { HoverPreviewMode, isHoverPreviewMode } from './utils/hoverPreview';
@@ -29,8 +29,6 @@ export type UserPaths = {
   id?: string;
   /** A smart folder query, or a Git Repos folder that shows one repository of `gitBaseFolders` at a time. */
   smart?: SmartConfig | GitReposConfig;
-  /** A Git repository folder that can be switched between the worktrees of its repository. `basePath` is the current worktree. */
-  worktree?: boolean;
   description?: string | boolean | undefined;
   tooltip?: string | vscode.MarkdownString | undefined;
   include?: string | string[];
@@ -386,7 +384,7 @@ export class Settings {
             worktree: hasGitEntry(basePath),
           };
         }
-        const { tags: _legacyTags, smart: rawSmart, id: rawId, ...pathProps } = p as UserPaths & { tags?: unknown };
+        const { tags: _legacyTags, smart: rawSmart, id: rawId, worktree: _legacyWorktree, ...pathProps } = p as UserPaths & { tags?: unknown; worktree?: unknown };
         const smartKey = smartKeys.get(index);
         const [variable, folderName] = extractVariableAndValue(p.basePath || '${workspaceFolder}') || [];
         const interpolatedPath = interpolate(variable?.replace(/\\/g, '/') || '${workspaceFolder}', interpolateObject);
@@ -448,8 +446,8 @@ export class Settings {
           }),
           exclude: getFormattedPatternPaths(([] as string[]).concat(p.exclude || defaultExclude)),
           filterSummary,
-          // A repository root always gets the switch worktree icon unless the entry sets "worktree": false
-          worktree: smartKey ? undefined : (p.worktree ?? hasGitEntry(basePath)),
+          // A repository root always gets the switch worktree icon
+          worktree: smartKey ? undefined : hasGitEntry(basePath),
         };
       } catch (err) {
         log(`Something went wrong!: ${String(err)}`);

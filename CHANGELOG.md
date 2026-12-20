@@ -4,6 +4,14 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [23.1.0] - 2026-12-20
+
+### Changed
+
+- The Switch Worktree icon is always on for the root of a Git repository. The `worktree` property is no longer written to `secondaryExplorer.paths` or read from it, so `"worktree": false` no longer turns the icon off. Existing `worktree` entries are ignored and marked as deprecated in the settings schema.
+- A workspace with a single folder shows the folder name as the view title, even when a saved workspace is active.
+- Saved workspaces in the Workspaces view use the Secondary Explorer icon. The active workspace shows `active` after its path count.
+
 ## [23.0.0] - 2026-12-20
 
 ### Added

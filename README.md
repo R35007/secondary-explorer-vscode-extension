@@ -85,62 +85,61 @@ All settings use the `secondaryExplorer.*` namespace.
 
 ### Path variables
 
-| Variable                                  | Value                                        |
-| ----------------------------------------- | -------------------------------------------- |
-| `${workspaceFolder}`                      | First workspace folder                       |
-| `${workspaceFolders[1]}`                  | Workspace folder by index                    |
-| `${workspaceFolder:Docs}`                 | Workspace folder with a custom display label |
-| `${workspaceFolderName}`                  | Workspace folder name                        |
-| `${workspaceFolderBasename}`              | Workspace folder base name                   |
-| `${userHome}`                             | User home directory                          |
+| Variable                     | Value                                        |
+| ---------------------------- | -------------------------------------------- |
+| `${workspaceFolder}`         | First workspace folder                       |
+| `${workspaceFolders[1]}`     | Workspace folder by index                    |
+| `${workspaceFolder:Docs}`    | Workspace folder with a custom display label |
+| `${workspaceFolderName}`     | Workspace folder name                        |
+| `${workspaceFolderBasename}` | Workspace folder base name                   |
+| `${userHome}`                | User home directory                          |
 
 On macOS, use `${userHome}` instead of `~`.
 
 ### Main settings
 
-| Setting                                                  | Description                                                                                  |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `secondaryExplorer.paths`                                | Roots shown in the view. Each item is a string path or an object.                            |
-| `secondaryExplorer.tags`                                 | Maps each tag name to its paths (files or folders).                                          |
-| `secondaryExplorer.groupByTags`                          | Groups items into tag folders.                                                               |
-| `secondaryExplorer.showUntaggedAtRoot`                   | Keeps untagged paths at the root instead of a no-tags group.                                 |
-| `secondaryExplorer.viewAsList`                           | Shows a flat list instead of a tree.                                                         |
-| `secondaryExplorer.showEmptyDirectories`                 | Shows or hides empty directories.                                                            |
-| `secondaryExplorer.showInvalidPaths`                     | Lists missing paths as invalid (default `true`). `false` ignores them.                       |
-| `secondaryExplorer.useAbsolutePath`                      | Adds absolute paths instead of workspace-relative variables.                                 |
-| `secondaryExplorer.addFoldersOnly`                       | Adding a file stores its parent folder instead.                                              |
-| `secondaryExplorer.saveTarget`                           | Where changes are saved: `always` ask, ask `once` per session, `global` or `workspace`.      |
-| `secondaryExplorer.deleteBehavior`                       | `alwaysAsk`, `recycleBin` or `permanent`.                                                    |
-| `secondaryExplorer.rootPathSortOrder`                    | Root order: `default`, `filesFirst`, `foldersFirst` or `mixed`.                              |
-| `secondaryExplorer.itemsSortOrderPattern`                | Global pattern-based item order.                                                             |
-| `secondaryExplorer.itemsSortBy`                          | `name`, `modified` (newest first), `size` (largest first) or `type`.                         |
-| `secondaryExplorer.itemDetails`                          | Details template. Default `${size} - ${modified}`.                                           |
-| `secondaryExplorer.itemDetailsVisibility`                | `auto`, `show` or `hide` (default).                                                          |
-| `secondaryExplorer.hoverPreview`                         | Rich tooltips: `off` (default), `images` or `all`.                                           |
-| `secondaryExplorer.undoHistoryDepth`                     | Operations undo remembers (1-100, default 20).                                               |
-| `secondaryExplorer.bulkRename.requireExtensionInPattern` | `true` lets the pattern decide the extension. Default `false`.                               |
+| Setting                                                  | Description                                                                             |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `secondaryExplorer.paths`                                | Roots shown in the view. Each item is a string path or an object.                       |
+| `secondaryExplorer.tags`                                 | Maps each tag name to its paths (files or folders).                                     |
+| `secondaryExplorer.groupByTags`                          | Groups items into tag folders.                                                          |
+| `secondaryExplorer.showUntaggedAtRoot`                   | Keeps untagged paths at the root instead of a no-tags group.                            |
+| `secondaryExplorer.viewAsList`                           | Shows a flat list instead of a tree.                                                    |
+| `secondaryExplorer.showEmptyDirectories`                 | Shows or hides empty directories.                                                       |
+| `secondaryExplorer.showInvalidPaths`                     | Lists missing paths as invalid (default `true`). `false` ignores them.                  |
+| `secondaryExplorer.useAbsolutePath`                      | Adds absolute paths instead of workspace-relative variables.                            |
+| `secondaryExplorer.addFoldersOnly`                       | Adding a file stores its parent folder instead.                                         |
+| `secondaryExplorer.saveTarget`                           | Where changes are saved: `always` ask, ask `once` per session, `global` or `workspace`. |
+| `secondaryExplorer.deleteBehavior`                       | `alwaysAsk`, `recycleBin` or `permanent`.                                               |
+| `secondaryExplorer.rootPathSortOrder`                    | Root order: `default`, `filesFirst`, `foldersFirst` or `mixed`.                         |
+| `secondaryExplorer.itemsSortOrderPattern`                | Global pattern-based item order.                                                        |
+| `secondaryExplorer.itemsSortBy`                          | `name`, `modified` (newest first), `size` (largest first) or `type`.                    |
+| `secondaryExplorer.itemDetails`                          | Details template. Default `${size} - ${modified}`.                                      |
+| `secondaryExplorer.itemDetailsVisibility`                | `auto`, `show` or `hide` (default).                                                     |
+| `secondaryExplorer.hoverPreview`                         | Rich tooltips: `off` (default), `images` or `all`.                                      |
+| `secondaryExplorer.undoHistoryDepth`                     | Operations undo remembers (1-100, default 20).                                          |
+| `secondaryExplorer.bulkRename.requireExtensionInPattern` | `true` lets the pattern decide the extension. Default `false`.                          |
 
 ### Path object properties
 
-| Property               | Description                                                            |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `basePath`             | Source path of the root                                                |
-| `name`                 | Display name                                                           |
-| `description`          | Description shown next to the name                                     |
-| `tooltip`              | Custom tooltip                                                         |
-| `icon`                 | Product icon, emoji ID, or absolute SVG/PNG path                       |
-| `include` / `exclude`  | Glob filters (see [Include and exclude](#include-and-exclude))         |
-| `hidden`               | Hides the root                                                         |
-| `showEmptyDirectories` | Per-root override                                                      |
-| `viewAsList`           | Per-root override                                                      |
-| `sortOrderPattern`     | Per-root item order                                                    |
-| `itemDetails`          | Per-root details template                                              |
-| `itemsSortBy`          | Per-root sort                                                          |
-| `fileDisplayName`      | Label pattern for nested files                                         |
-| `folderDisplayName`    | Label pattern for nested folders                                       |
-| `smart`                | Query that makes the root a smart folder                               |
-| `id`                   | Stable id of a smart folder, used to keep its tags                     |
-| `worktree`             | `false` turns off the Switch Worktree icon for a Git root              |
+| Property               | Description                                                    |
+| ---------------------- | -------------------------------------------------------------- |
+| `basePath`             | Source path of the root                                        |
+| `name`                 | Display name                                                   |
+| `description`          | Description shown next to the name                             |
+| `tooltip`              | Custom tooltip                                                 |
+| `icon`                 | Product icon, emoji ID, or absolute SVG/PNG path               |
+| `include` / `exclude`  | Glob filters (see [Include and exclude](#include-and-exclude)) |
+| `hidden`               | Hides the root                                                 |
+| `showEmptyDirectories` | Per-root override                                              |
+| `viewAsList`           | Per-root override                                              |
+| `sortOrderPattern`     | Per-root item order                                            |
+| `itemDetails`          | Per-root details template                                      |
+| `itemsSortBy`          | Per-root sort                                                  |
+| `fileDisplayName`      | Label pattern for nested files                                 |
+| `folderDisplayName`    | Label pattern for nested folders                               |
+| `smart`                | Query that makes the root a smart folder                       |
+| `id`                   | Stable id of a smart folder, used to keep its tags             |
 
 ## Filtering
 
@@ -182,20 +181,20 @@ Add a `smart` property to a path to show files that match a query instead of fol
 - They refresh automatically when files, Git state or recently opened files change.
 - They can be tagged, hidden, removed and given another icon like any root.
 
-| `kind`               | Shows                                              | Main options                                   |
-| -------------------- | -------------------------------------------------- | ---------------------------------------------- |
-| `recentlyModified`   | Files modified in a time window                    | `since` (`24h`, `7d`), `limit` (50)            |
-| `recentlyCreated`    | Files created in a time window                     | `since`, `limit`, `useGitHistory`              |
-| `recentlyOpened`     | Files opened through Secondary Explorer            | `limit` (50)                                   |
-| `olderThan`          | Files not modified for a number of days            | `days`, `limit` (200)                          |
-| `largerThan`         | Largest files above a size                         | `size` (`500KB`, `10MB`), `limit` (200)        |
-| `contains`           | Text files whose content matches                   | `pattern`, `isRegex`, `caseSensitive`, `limit` |
-| `gitUnStagedChanges` | Working-tree and untracked files                   | none                                           |
-| `gitStagedChanges`   | Files staged in the Git index                      | none                                           |
-| `gitConflicts`       | Files with unresolved merge conflicts              | none                                           |
-| `missingCompanion`   | Source files without a companion file              | `source`, `companion`, `limit`                 |
-| `topContributors`    | Contributors with the most commits                 | `level`, `timeline`, `messagePattern`, `merges`, `branch` |
-| `gitRepos`           | Switchable Git repositories (see below)            | `gitBaseFolders`, `maxDepth`                   |
+| `kind`               | Shows                                   | Main options                                              |
+| -------------------- | --------------------------------------- | --------------------------------------------------------- |
+| `recentlyModified`   | Files modified in a time window         | `since` (`24h`, `7d`), `limit` (50)                       |
+| `recentlyCreated`    | Files created in a time window          | `since`, `limit`, `useGitHistory`                         |
+| `recentlyOpened`     | Files opened through Secondary Explorer | `limit` (50)                                              |
+| `olderThan`          | Files not modified for a number of days | `days`, `limit` (200)                                     |
+| `largerThan`         | Largest files above a size              | `size` (`500KB`, `10MB`), `limit` (200)                   |
+| `contains`           | Text files whose content matches        | `pattern`, `isRegex`, `caseSensitive`, `limit`            |
+| `gitUnStagedChanges` | Working-tree and untracked files        | none                                                      |
+| `gitStagedChanges`   | Files staged in the Git index           | none                                                      |
+| `gitConflicts`       | Files with unresolved merge conflicts   | none                                                      |
+| `missingCompanion`   | Source files without a companion file   | `source`, `companion`, `limit`                            |
+| `topContributors`    | Contributors with the most commits      | `level`, `timeline`, `messagePattern`, `merges`, `branch` |
+| `gitRepos`           | Switchable Git repositories (see below) | `gitBaseFolders`, `maxDepth`                              |
 
 ```jsonc
 { "basePath": "${workspaceFolder}", "name": "TODOs", "icon": "checklist", "smart": { "kind": "contains", "pattern": "TODO|FIXME" } }
@@ -234,7 +233,6 @@ Add a `smart` property to a path to show files that match a query instead of fol
 - A Git repository root shows the **Switch Worktree** icon and its current branch.
 - Choosing a worktree rewrites the root's `basePath`.
 - The list also lets you add a worktree, prune stale ones, or delete one (the branch is kept).
-- Set `"worktree": false` on the path to turn it off.
 - Tags are stored per path, so they do not follow the folder to another worktree.
 
 ### Git repos
@@ -244,8 +242,7 @@ Choose **Git Repos** in **Add Smart Folder...** and browse to a folder that hold
 ```jsonc
 {
   "basePath": "${userHome}/workspaces/repo1",
-  "smart": { "kind": "gitRepos", "gitBaseFolders": "${userHome}/workspaces", "maxDepth": 5 },
-  "worktree": true
+  "smart": { "kind": "gitRepos", "gitBaseFolders": "${userHome}/workspaces", "maxDepth": 5 }
 }
 ```
 
@@ -271,12 +268,12 @@ Inside a Git repository root, ignored files and folders are dimmed but stay visi
 
 Select several files, or several folders, then press `F2` or choose **Rename...**. The box previews the first new name. Press `Enter` to apply. Undo reverts the whole batch.
 
-| Placeholder                 | Meaning                                             |
-| --------------------------- | --------------------------------------------------- |
-| `${name}`                   | Original name without extension                     |
-| `${index}`                  | Position in the selection, from `0`                 |
-| `${index+N}` / `${index-N}` | Position shifted by a whole number `N`              |
-| `${ext}`                    | Extension without the dot (empty for folders)       |
+| Placeholder                 | Meaning                                       |
+| --------------------------- | --------------------------------------------- |
+| `${name}`                   | Original name without extension               |
+| `${index}`                  | Position in the selection, from `0`           |
+| `${index+N}` / `${index-N}` | Position shifted by a whole number `N`        |
+| `${ext}`                    | Extension without the dot (empty for folders) |
 
 Default pattern: `${name}_${index}.${ext}`. Examples for `car.jpg`, `bike.png`, `truck.jpg`:
 
@@ -310,18 +307,18 @@ Default pattern: `${name}_${index}.${ext}`. Examples for `car.jpg`, `bike.png`, 
 
 These work when the Secondary Explorer view is focused.
 
-| Shortcut                  | Action                           |
-| ------------------------- | -------------------------------- |
-| `Ctrl+N`                  | New file                         |
-| `Ctrl+X` / `Ctrl+C`       | Cut / copy                       |
-| `Ctrl+V`                  | Paste into the selected target   |
-| `Ctrl+Alt+C`              | Copy absolute path               |
-| `F2`                      | Rename                           |
-| `Delete`                  | Delete                           |
-| `Ctrl+Z`                  | Undo                             |
-| `Ctrl+Shift+Z` / `Ctrl+Y` | Redo                             |
-| `Ctrl+P`                  | Search files                     |
-| `Ctrl+Alt+F`              | Quick filter                     |
+| Shortcut                  | Action                         |
+| ------------------------- | ------------------------------ |
+| `Ctrl+N`                  | New file                       |
+| `Ctrl+X` / `Ctrl+C`       | Cut / copy                     |
+| `Ctrl+V`                  | Paste into the selected target |
+| `Ctrl+Alt+C`              | Copy absolute path             |
+| `F2`                      | Rename                         |
+| `Delete`                  | Delete                         |
+| `Ctrl+Z`                  | Undo                           |
+| `Ctrl+Shift+Z` / `Ctrl+Y` | Redo                           |
+| `Ctrl+P`                  | Search files                   |
+| `Ctrl+Alt+F`              | Quick filter                   |
 
 ## Display Options
 
@@ -335,15 +332,15 @@ These work when the Secondary Explorer view is focused.
 
 `itemDetails` is a template for the text shown after each name. A root's value wins over the global setting. For a root, `null` inherits the global value and `""` shows nothing.
 
-| Variable                                                  | Example                 |
-| --------------------------------------------------------- | ----------------------- |
-| `${size}` / `${bytes}`                                    | `12.4 KB` / `12,698`    |
-| `${modified}` / `${created}`                              | `2h ago` / `3d ago`     |
-| `${modifiedDate}` / `${createdDate}`                      | `Jan 15, 2025`          |
-| `${modifiedTime}` / `${createdTime}`                      | `2:30 PM`               |
-| `${modifiedDateTime}` / `${createdDateTime}`              | `Jan 15, 2025, 2:30 PM` |
-| `${type}`                                                 | `file` or `folder`      |
-| `${ext}`                                                  | `ts`                    |
+| Variable                                     | Example                 |
+| -------------------------------------------- | ----------------------- |
+| `${size}` / `${bytes}`                       | `12.4 KB` / `12,698`    |
+| `${modified}` / `${created}`                 | `2h ago` / `3d ago`     |
+| `${modifiedDate}` / `${createdDate}`         | `Jan 15, 2025`          |
+| `${modifiedTime}` / `${createdTime}`         | `2:30 PM`               |
+| `${modifiedDateTime}` / `${createdDateTime}` | `Jan 15, 2025, 2:30 PM` |
+| `${type}`                                    | `file` or `folder`      |
+| `${ext}`                                     | `ts`                    |
 
 - Mix variables with any text, such as `Updated ${modified}`.
 - Variables with no value (like `${size}` on a folder) are left out.
@@ -369,15 +366,15 @@ These work when the Secondary Explorer view is focused.
 }
 ```
 
-| Variable         | Meaning                                         |
-| ---------------- | ----------------------------------------------- |
-| `${dirname}`     | Parent folder name                              |
-| `${name}`        | Name without extension                          |
-| `${ext}`         | Extension without the dot                       |
-| `${dotExt}`      | Extension with the dot                          |
-| `${fileIndex}`   | Position among sibling files, from 0            |
-| `${folderIndex}` | Position among sibling folders, from 0          |
-| `${depth}`       | Folders between the root and the item, from 0   |
+| Variable         | Meaning                                       |
+| ---------------- | --------------------------------------------- |
+| `${dirname}`     | Parent folder name                            |
+| `${name}`        | Name without extension                        |
+| `${ext}`         | Extension without the dot                     |
+| `${dotExt}`      | Extension with the dot                        |
+| `${fileIndex}`   | Position among sibling files, from 0          |
+| `${folderIndex}` | Position among sibling folders, from 0        |
+| `${depth}`       | Folders between the root and the item, from 0 |
 
 - Each `${...}` can hold a JavaScript expression, such as `${dirname.toUpperCase()}`.
 - A failing or empty pattern logs a warning and the real name is shown.

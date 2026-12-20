@@ -10,7 +10,6 @@ import { Settings } from '../Settings';
 import { log, pathKey, resolveVariables, safePromise, showLog } from '../utils';
 import { appendPaths, matchesCurrent, SavedWorkspace, validateWorkspaceName, withEntryName, withEntryPath } from '../utils/savedWorkspaces';
 import { loadWorkspaceFiles } from '../utils/workspaceDiscovery';
-import { toPathEntry } from '../utils/worktree';
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
@@ -112,9 +111,8 @@ export function getWorkspaceCommands() {
         log('No valid path to open');
         return;
       }
-      const entry = await toPathEntry(folder, resolved);
 
-      if (await SavedWorkspaces.startUntitled(entry, target)) log(`Opened untitled workspace with: ${resolved}`);
+      if (await SavedWorkspaces.startUntitled(resolved, target)) log(`Opened untitled workspace with: ${resolved}`);
     } catch (err) {
       log(`Failed to open in Secondary Explorer: ${String(err)}`);
       vscode.window.showErrorMessage(`Secondary Explorer: could not open the path. ${String(err)}`);

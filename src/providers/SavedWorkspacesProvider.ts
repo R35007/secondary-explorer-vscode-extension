@@ -50,6 +50,11 @@ async function classify(entry: unknown): Promise<{ type: SavedPathType; resolved
 export class SavedWorkspacesProvider implements vscode.TreeDataProvider<SavedWorkspaceNode>, vscode.Disposable {
   private readonly emitter = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.emitter.event;
+  private readonly workspaceIcon: vscode.Uri;
+
+  constructor(extensionUri: vscode.Uri) {
+    this.workspaceIcon = vscode.Uri.joinPath(extensionUri, 'images', 'logo.png');
+  }
 
   refresh() {
     this.emitter.fire();
@@ -100,8 +105,9 @@ export class SavedWorkspacesProvider implements vscode.TreeDataProvider<SavedWor
     );
     item.id = workspace.id;
     item.contextValue = ['savedWorkspace', isDirty ? 'dirty' : '', workspace.source ? 'file' : ''].filter(Boolean).join('.');
-    item.iconPath = new vscode.ThemeIcon(isActive ? 'check' : 'folder-library');
-    item.description = `${workspace.paths.length} ${workspace.paths.length === 1 ? 'path' : 'paths'}`;
+    item.iconPath = this.workspaceIcon;
+    const pathCount = `${workspace.paths.length} ${workspace.paths.length === 1 ? 'path' : 'paths'}`;
+    item.description = isActive ? `${pathCount} · active` : pathCount;
     item.accessibilityInformation = {
       label: `${workspace.name}, ${workspace.paths.length} paths${isActive ? ', active' : ''}${isDirty ? ', unsaved changes' : ''}`,
       role: 'treeitem',

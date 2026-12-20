@@ -7,20 +7,20 @@ import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { Settings, UserPaths } from '../Settings';
 import { buildRegex, parseCompanion, parseSince, parseSize, parseSource, smartKindIcon, smartKindLabel } from '../smart/parse';
 import {
-  DEFAULT_CONTRIBUTOR_LEVEL,
-  DEFAULT_LIMIT,
-  DEFAULT_LIMIT_RECENT,
-  MAX_CONTRIBUTOR_LEVEL,
-  MAX_LIMIT,
-  SMART_KINDS,
-  SmartConfig,
-  SmartKind,
+    DEFAULT_CONTRIBUTOR_LEVEL,
+    DEFAULT_LIMIT,
+    DEFAULT_LIMIT_RECENT,
+    MAX_CONTRIBUTOR_LEVEL,
+    MAX_LIMIT,
+    SMART_KINDS,
+    SmartConfig,
+    SmartKind,
 } from '../smart/types';
 import { getRepoRoot as getGitRoot, listBranches } from '../smart/gitLog';
 import { DEFAULT_TIMELINE, describeRange, isTimelineId, resolveTimeline, TIMELINE_IDS, timelineLabel } from '../smart/timeline';
 import { Tags } from '../Tags';
 import { normalizePatterns } from '../utils/filteredFolder';
-import { addWorktree, getRepoRoot, listFreeBranches, listWorktrees, pruneWorktrees, readCurrentBranch, removeWorktree, toPathEntry, type Worktree } from '../utils/worktree';
+import { addWorktree, getRepoRoot, listFreeBranches, listWorktrees, pruneWorktrees, readCurrentBranch, removeWorktree, type Worktree } from '../utils/worktree';
 import { DEFAULT_GIT_REPOS_DEPTH, getGitRepos, GIT_REPOS_KIND, GitRepo, isGitReposConfig } from '../utils/gitRepos';
 import { getSelectedItems, isPathInside, log, normalizePath, pathKey, pickPatterns, pickPaths, pickTags, resolveVariables, safePromise } from '../utils';
 import { pickRootIcon } from './iconPicker';
@@ -88,15 +88,13 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         return;
       }
 
-      const pathsToAdd = (
-        await Promise.all(
-          picked.filter(Boolean).map(async (u) => {
-            const folder = Settings.addFoldersOnly && fsx.statSync(u.fsPath).isFile() ? path.dirname(u.fsPath) : u.fsPath;
-            const entry = resolveVariables(folder, target === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
-            return entry ? await toPathEntry(folder, entry) : undefined;
-          }),
-        )
-      ).filter((entry): entry is NonNullable<typeof entry> => !!entry);
+      const pathsToAdd = picked
+        .filter(Boolean)
+        .map((u) => {
+          const folder = Settings.addFoldersOnly && fsx.statSync(u.fsPath).isFile() ? path.dirname(u.fsPath) : u.fsPath;
+          return resolveVariables(folder, target === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => !!entry);
 
       if (!pathsToAdd.length) {
         log('No valid paths to add');
@@ -104,7 +102,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       }
 
       await Settings.setSettings('paths', [...Settings.paths, ...pathsToAdd], target);
-      log(`Added paths to Secondary Explorer: ${pathsToAdd.map((p) => (typeof p === 'string' ? p : p.basePath)).join(', ')}`);
+      log(`Added paths to Secondary Explorer: ${pathsToAdd.join(', ')}`);
     } catch (err) {
       log(`Failed to add paths to Secondary Explorer: ${String(err)}`);
     }
@@ -132,15 +130,13 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         return;
       }
 
-      const pathsToAdd = (
-        await Promise.all(
-          uris.filter(Boolean).map(async (u) => {
-            const folder = Settings.addFoldersOnly && fsx.statSync(u.fsPath).isFile() ? path.dirname(u.fsPath) : u.fsPath;
-            const entry = resolveVariables(folder, target === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
-            return entry ? await toPathEntry(folder, entry) : undefined;
-          }),
-        )
-      ).filter((entry): entry is NonNullable<typeof entry> => !!entry);
+      const pathsToAdd = uris
+        .filter(Boolean)
+        .map((u) => {
+          const folder = Settings.addFoldersOnly && fsx.statSync(u.fsPath).isFile() ? path.dirname(u.fsPath) : u.fsPath;
+          return resolveVariables(folder, target === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => !!entry);
 
       if (!pathsToAdd.length) {
         log('No valid paths to add');
@@ -148,7 +144,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       }
 
       await Settings.setSettings('paths', [...Settings.paths, ...pathsToAdd], target);
-      log(`Added paths to Secondary Explorer: ${pathsToAdd.map((p) => (typeof p === 'string' ? p : p.basePath)).join(', ')}`);
+      log(`Added paths to Secondary Explorer: ${pathsToAdd.join(', ')}`);
     } catch (err) {
       log(`Failed to add paths to Secondary Explorer: ${String(err)}`);
     }
@@ -592,9 +588,6 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
   };
 
   const switchWorktreeOf = async (root: { rootIndex: number; basePath: string; label: string }) => {
-    const entry = Settings.paths[root.rootIndex];
-    if (typeof entry === 'object' && entry?.worktree === false) return;
-
     try {
       const current = root.basePath;
       const addItem = '$(add) Add worktree...';
@@ -729,7 +722,6 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     const entry: UserPaths = {
       basePath: resolveVariables(repos[0].path, isWorkspace, Settings.useAbsolutePath),
       smart: { kind: GIT_REPOS_KIND, gitBaseFolders: resolveVariables(picked[0].fsPath, isWorkspace, Settings.useAbsolutePath) },
-      worktree: true,
     };
     if (!(await Settings.setSettings('paths', [...Settings.paths, entry], target))) return;
     log(`Added Git repos folder "${picked[0].fsPath}" (${repos.length} found, ${title})`);

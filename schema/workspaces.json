@@ -272,8 +272,7 @@
                     },
                     "worktree": {
                       "type": "boolean",
-                      "default": true,
-                      "markdownDescription": "Turns this entry into a **worktree folder**: a normal folder (`basePath`) that can be switched between the Git worktrees of its repository with the switch icon on its row. Switching updates `basePath`. Set `basePath` to the root folder of a Git repository. Ignored when `smart` is set, except for the `gitRepos` kind."
+                      "deprecationMessage": "No longer used. The Switch Worktree icon is always shown for the root of a Git repository."
                     },
                     "id": {
                       "type": "string",
@@ -671,13 +670,17 @@
                             },
                             "includeContributors": {
                               "type": "array",
-                              "items": { "type": "string" },
+                              "items": {
+                                "type": "string"
+                              },
                               "default": [],
                               "markdownDescription": "Only count these contributors. Each entry is an email or a name, matched case-insensitively; `*` and `?` are wildcards (for example `*@company.com`). Leave empty to include everyone. `excludeContributors` wins when a contributor matches both."
                             },
                             "excludeContributors": {
                               "type": "array",
-                              "items": { "type": "string" },
+                              "items": {
+                                "type": "string"
+                              },
                               "default": [],
                               "markdownDescription": "Never count these contributors. Each entry is an email or a name, matched case-insensitively; `*` and `?` are wildcards (for example `*[bot]*`). Takes priority over `includeContributors`. The **Exclude Contributor** context menu adds the email here."
                             }
@@ -884,13 +887,11 @@
                         "kind": "gitRepos",
                         "gitBaseFolders": "${userHome}/workspaces",
                         "maxDepth": 5
-                      },
-                      "worktree": true
+                      }
                     },
                     {
                       "basePath": "${workspaceFolder}",
-                      "name": "My Repo",
-                      "worktree": true
+                      "name": "My Repo"
                     }
                   ],
                   "additionalProperties": false

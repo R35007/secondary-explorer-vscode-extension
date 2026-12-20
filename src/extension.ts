@@ -77,7 +77,7 @@ export async function activate(context: vscode.ExtensionContext) {
   SavedWorkspaces.register(context);
   // The saved workspaces file wins over the settings, so apply the active entry on startup
   void SavedWorkspaces.syncActiveToSettings();
-  const workspacesProvider = new SavedWorkspacesProvider();
+  const workspacesProvider = new SavedWorkspacesProvider(context.extensionUri);
   context.subscriptions.push(
     workspacesProvider,
     vscode.window.createTreeView('secondaryExplorerWorkspacesView', { treeDataProvider: workspacesProvider }),
@@ -92,15 +92,15 @@ export async function activate(context: vscode.ExtensionContext) {
     registerPathWatchers(context, provider, provider.allPaths);
   }
 
-  // Dynamically set the view title: the saved workspace name, the folder name for a single root, or a generic workspace title
+  // Dynamically set the view title: the folder name for a single root, else the saved workspace name or a generic workspace title
   function updateViewTitle() {
     const [only] = provider.allPaths;
     const single = provider.hasSingleRoot && fsx.statSync(only.basePath).isDirectory();
     const saved = SavedWorkspaces.activeId ? SavedWorkspaces.get(SavedWorkspaces.activeId) : undefined;
 
     treeView.description = single ? only.basePath : undefined;
-    if (saved) treeView.title = saved.name;
-    else if (single) treeView.title = only.name || path.basename(only.basePath);
+    if (single) treeView.title = only.name || path.basename(only.basePath);
+    else if (saved) treeView.title = saved.name;
     else treeView.title = provider.allPaths.length > 1 ? 'Untitled (Workspace)' : 'Secondary Explorer';
   }
 
