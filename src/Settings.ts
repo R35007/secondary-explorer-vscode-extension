@@ -19,6 +19,7 @@ import { assignSmartKeys } from './smart/smartKey';
 import { hasDisplayName } from './utils/displayName';
 import { describeFilters, isFilteredEntry, normalizePatterns } from './utils/filteredFolder';
 import { hasGitEntry } from './utils/worktree';
+import { GitReposConfig, isGitReposConfig, resolveMaxDepth } from './utils/gitRepos';
 import type { ResolvedSmart, SmartConfig } from './smart/types';
 
 export type UserPaths = {
@@ -26,7 +27,8 @@ export type UserPaths = {
   name?: string;
   /** Stable identifier of a smart folder; keeps its tags when the name changes. */
   id?: string;
-  smart?: SmartConfig;
+  /** A smart folder query, or a Git Repos folder that shows one repository of `gitBaseFolders` at a time. */
+  smart?: SmartConfig | GitReposConfig;
   /** A Git repository folder that can be switched between the worktrees of its repository. `basePath` is the current worktree. */
   worktree?: boolean;
   description?: string | boolean | undefined;
@@ -59,6 +61,8 @@ export type NormalizedPaths = {
   /** Set when the `smart` setting could not be parsed; the root renders an error message instead of results. */
   smartError?: string;
   worktree?: boolean;
+  /** Set for a Git Repos folder: the resolved folder that is searched for repositories. `basePath` is the repository that is shown. */
+  gitRepos?: { baseFolder: string; maxDepth: number };
   /** Set for a folder with its own include patterns or custom exclude list; holds a short summary of them. */
   filterSummary?: string;
   description?: string | boolean | undefined;
@@ -82,6 +86,9 @@ export type InvalidRoot = {
   path: string;
   reason: string;
 };
+
+/** Whether a `smart` setting is a result-list query; a Git Repos entry is a normal folder tree and not one. */
+const isSmartQuery = (smart: unknown) => !!smart && !isGitReposConfig(smart);
 
 export class Settings {
   // This lives only as long as the current window/session
@@ -330,7 +337,7 @@ export class Settings {
 
   /** Keys of every configured smart folder (including hidden ones), without touching the file system. */
   static get configuredSmartKeys(): Set<string> {
-    const entries = Settings.paths.filter((p): p is UserPaths => typeof p === 'object' && !!p && !!p.smart);
+    const entries = Settings.paths.filter((p): p is UserPaths => typeof p === 'object' && !!p && isSmartQuery(p.smart));
     return new Set(assignSmartKeys(entries.map((p) => ({ id: p.id, name: p.name }))));
   }
 
@@ -342,7 +349,7 @@ export class Settings {
   private static computeParsedPaths() {
     const paths = [...Settings.paths];
     const smartKeys = new Map<number, string>();
-    const smartIndexes = paths.flatMap((p, i) => (typeof p === 'object' && p && p.smart ? [i] : []));
+    const smartIndexes = paths.flatMap((p, i) => (typeof p === 'object' && p && isSmartQuery(p.smart) ? [i] : []));
     assignSmartKeys(smartIndexes.map((i) => ({ id: (paths[i] as UserPaths).id, name: (paths[i] as UserPaths).name }))).forEach((key, n) =>
       smartKeys.set(smartIndexes[n], key),
     );
@@ -405,9 +412,20 @@ export class Settings {
         const rawList = (value: string | string[] | undefined) => normalizePatterns(([] as string[]).concat(value ?? []));
         const filterSummary = !smartKey && isFilteredEntry(p) ? describeFilters(rawList(p.include), rawList(p.exclude)) : undefined;
 
+        let gitRepos: NormalizedPaths['gitRepos'];
+        if (isGitReposConfig(rawSmart) && typeof rawSmart.gitBaseFolders === 'string' && rawSmart.gitBaseFolders.trim()) {
+          const [folderVariable] = extractVariableAndValue(rawSmart.gitBaseFolders) || [];
+          const folder = interpolate(folderVariable.replace(/\\/g, '/'), interpolateObject);
+          gitRepos = {
+            baseFolder: normalizePath(path.resolve(interpolateObject.workspaceFolder, folder)),
+            maxDepth: resolveMaxDepth(rawSmart.maxDepth),
+          };
+        }
+
         return {
           ...pathProps,
           ...smartFields,
+          gitRepos,
           rootIndex: index,
           basePath,
           name: interpolate(

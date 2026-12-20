@@ -9,6 +9,19 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 ### Added
 
 - **Open Folder...** is the first item in the view title's `...` menu. It browses for a folder and opens it like **Open in Secondary Explorer**, without opening a new window.
+- **Git Repos** smart folder. Choose **Git Repos** in **Add Smart Folder...**, browse to a folder that holds many Git repositories, and the first repository found (up to 5 levels deep, linked worktrees skipped) is shown as a normal folder. The **Switch Git Repository** icon lists every repository with its folder and branch; choosing one updates `basePath`. Example `secondaryExplorer.paths` entry (`maxDepth` is optional, default 5, max 20):
+
+  ```json
+  {
+    "basePath": "${userHome}/workspaces/repo1",
+    "smart": {
+      "kind": "gitRepos",
+      "gitBaseFolders": "${userHome}/workspaces",
+      "maxDepth": 5
+    },
+    "worktree": true
+  }
+  ```
 
 ### Changed
 

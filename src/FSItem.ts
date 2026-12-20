@@ -45,6 +45,8 @@ export type FSItemProps = {
   filterSummary?: string;
   /** True for a root that can be switched between Git worktrees; only used for roots. */
   worktree?: boolean;
+  /** Set for a root that can be switched between the Git repositories of a folder; only used for roots. */
+  gitRepos?: { baseFolder: string; maxDepth: number };
   /** Stats the caller already has; saves the constructor a file system call. Never inherited by children. */
   stats?: ItemStats;
 };
@@ -129,6 +131,7 @@ export class FSItem extends vscode.TreeItem {
       folderDisplayName,
       filterSummary,
       worktree,
+      gitRepos,
       stats,
     }: FSItemProps,
     parent?: FSItem,
@@ -207,12 +210,20 @@ export class FSItem extends vscode.TreeItem {
     this.id = `${parent?.id ?? ''}/${isRoot ? `root:${rootIndex}:` : ''}${pathKey(normalizedBasePath)}`;
     const filters = isRoot && !isFile ? filterSummary : undefined;
     const isWorktreeRoot = !!worktree && isRoot && !isFile;
-    const branch = isWorktreeRoot && description === undefined ? readCurrentBranch(normalizedBasePath) : undefined;
+    const isGitReposRoot = !!gitRepos && isRoot && !isFile;
+    const branch = (isWorktreeRoot || isGitReposRoot) && description === undefined ? readCurrentBranch(normalizedBasePath) : undefined;
     this.description = isRoot ? (branch ?? description) : undefined;
     this.tooltip = isRoot
-      ? tooltip || [`Root: ${itemLabel}`, isWorktreeRoot ? `Worktree: ${normalizedBasePath}` : undefined, filters].filter(Boolean).join('\n')
+      ? tooltip ||
+        [
+          `Root: ${itemLabel}`,
+          isGitReposRoot ? `Repository: ${normalizedBasePath}` : isWorktreeRoot ? `Worktree: ${normalizedBasePath}` : undefined,
+          filters,
+        ]
+          .filter(Boolean)
+          .join('\n')
       : normalizedBasePath;
-    const rootIcon = icon || (filters ? 'filter' : isWorktreeRoot ? 'repo' : undefined);
+    const rootIcon = icon || (filters ? 'filter' : isWorktreeRoot || isGitReposRoot ? 'repo' : undefined);
     if (isRoot && (rootIcon || !isFile)) {
       if (rootIcon?.startsWith('emoji:')) {
         const match = /^emoji:([a-f0-9]+(?:-[a-f0-9]+)*)$/.exec(rootIcon);
@@ -238,11 +249,13 @@ export class FSItem extends vscode.TreeItem {
       : isRoot
         ? isFile
           ? 'rootFile'
-          : isWorktreeRoot
-            ? 'worktreeRoot'
-            : filters
-              ? 'filteredRoot'
-              : 'root'
+          : isGitReposRoot
+            ? 'gitReposRoot'
+            : isWorktreeRoot
+              ? 'worktreeRoot'
+              : filters
+                ? 'filteredRoot'
+                : 'root'
         : isFile
           ? 'file'
           : 'folder';

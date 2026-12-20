@@ -273,7 +273,7 @@
                     "worktree": {
                       "type": "boolean",
                       "default": true,
-                      "markdownDescription": "Turns this entry into a **worktree folder**: a normal folder (`basePath`) that can be switched between the Git worktrees of its repository with the switch icon on its row. Switching updates `basePath`. Set `basePath` to the root folder of a Git repository. Ignored when `smart` is set."
+                      "markdownDescription": "Turns this entry into a **worktree folder**: a normal folder (`basePath`) that can be switched between the Git worktrees of its repository with the switch icon on its row. Switching updates `basePath`. Set `basePath` to the root folder of a Git repository. Ignored when `smart` is set, except for the `gitRepos` kind."
                     },
                     "id": {
                       "type": "string",
@@ -283,6 +283,32 @@
                     "smart": {
                       "markdownDescription": "Turns this entry into a **smart folder**: its children are the files that match a query instead of the contents of `basePath`. `basePath` is the folder that is searched. `include` and `exclude` are applied to the results; `viewAsList` (per entry or global) switches between a tree of the matched files and a flat list with relative-path descriptions, and `sortOrderPattern` orders the tree. `showEmptyDirectories` is ignored. Only `recentlyCreated`, `olderThan` and `missingCompanion` accept `respectGitignore`.",
                       "oneOf": [
+                        {
+                          "type": "object",
+                          "title": "Git repos",
+                          "required": [
+                            "kind",
+                            "gitBaseFolders"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "gitRepos",
+                              "description": "A normal folder that can be switched between the Git repositories found in `gitBaseFolders`. Unlike other smart folders it shows the contents of `basePath`, the selected repository."
+                            },
+                            "gitBaseFolders": {
+                              "type": "string",
+                              "markdownDescription": "The folder that contains your Git repositories. It is scanned for repositories, and linked worktrees are skipped. Supports variables such as `${userHome}`."
+                            },
+                            "maxDepth": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 20,
+                              "default": 5,
+                              "markdownDescription": "How many folder levels below `gitBaseFolders` are scanned. Defaults to `5`."
+                            }
+                          }
+                        },
                         {
                           "type": "object",
                           "title": "Recently modified",
@@ -567,6 +593,14 @@
                       ],
                       "defaultSnippets": [
                         {
+                          "label": "Git repos",
+                          "body": {
+                            "kind": "gitRepos",
+                            "gitBaseFolders": "${1:${userHome}/workspaces}",
+                            "maxDepth": 5
+                          }
+                        },
+                        {
                           "label": "Recently modified",
                           "body": {
                             "kind": "recentlyModified",
@@ -741,6 +775,15 @@
                         "kind": "contains",
                         "pattern": "TODO|FIXME"
                       }
+                    },
+                    {
+                      "basePath": "${userHome}/workspaces/repo1",
+                      "smart": {
+                        "kind": "gitRepos",
+                        "gitBaseFolders": "${userHome}/workspaces",
+                        "maxDepth": 5
+                      },
+                      "worktree": true
                     },
                     {
                       "basePath": "${workspaceFolder}",

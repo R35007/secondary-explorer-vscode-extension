@@ -5,6 +5,8 @@ export enum Commands {
   EditFilteredFolder = 'secondary-explorer.editFilteredFolder',
   SwitchWorktree = 'secondary-explorer.switchWorktree',
   SwitchRootWorktree = 'secondary-explorer.switchRootWorktree',
+  SwitchGitRepo = 'secondary-explorer.switchGitRepo',
+  SwitchRootGitRepo = 'secondary-explorer.switchRootGitRepo',
   EditRootName = 'secondary-explorer.editRootName',
   OpenSettings = 'secondary-explorer.openSettings',
   PickAndAddToSecondaryExplorer = 'secondary-explorer.pickAndAddToSecondaryExplorer',

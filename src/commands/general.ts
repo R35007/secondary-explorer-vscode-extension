@@ -9,7 +9,8 @@ import { buildRegex, parseCompanion, parseSince, parseSize, parseSource, smartKi
 import { DEFAULT_LIMIT, DEFAULT_LIMIT_RECENT, MAX_LIMIT, SMART_KINDS, SmartConfig, SmartKind } from '../smart/types';
 import { Tags } from '../Tags';
 import { normalizePatterns } from '../utils/filteredFolder';
-import { addWorktree, getRepoRoot, listFreeBranches, listWorktrees, pruneWorktrees, removeWorktree, toPathEntry, type Worktree } from '../utils/worktree';
+import { addWorktree, getRepoRoot, listFreeBranches, listWorktrees, pruneWorktrees, readCurrentBranch, removeWorktree, toPathEntry, type Worktree } from '../utils/worktree';
+import { DEFAULT_GIT_REPOS_DEPTH, getGitRepos, GIT_REPOS_KIND, GitRepo, isGitReposConfig } from '../utils/gitRepos';
 import { getSelectedItems, isPathInside, log, normalizePath, pathKey, pickPatterns, pickPaths, pickTags, resolveVariables, safePromise } from '../utils';
 import { pickRootIcon } from './iconPicker';
 
@@ -675,6 +676,111 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     await switchWorktreeOf({ rootIndex: root.rootIndex, basePath: root.basePath, label: root.name });
   };
 
+  const gitRepoItems = async (repos: GitRepo[], current: string) =>
+    Promise.all(
+      repos.map(async (repo): Promise<vscode.QuickPickItem & { repo: GitRepo }> => {
+        const branch = await readCurrentBranch(repo.path);
+        return {
+          label: `${pathKey(repo.path) === pathKey(current) ? '$(check)' : '$(repo)'} ${repo.name}`,
+          description: repo.path,
+          detail: `$(git-branch) ${branch ?? '(detached)'}`,
+          repo,
+        };
+      }),
+    );
+
+  const addGitReposFolder = async (title: string) => {
+    const target = await Settings.resolveWriteTarget('paths');
+    if (target === undefined) return;
+    const picked = await vscode.window.showOpenDialog({
+      title: 'Select the folder that contains your Git repositories',
+      openLabel: 'Select Folder',
+      canSelectFolders: true,
+      canSelectFiles: false,
+      canSelectMany: false,
+      defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri,
+    });
+    if (!picked?.[0]) return;
+
+    const isWorkspace = target === vscode.ConfigurationTarget.Workspace;
+    const repos = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Scanning for Git repositories...' }, () =>
+      getGitRepos(picked[0].fsPath, DEFAULT_GIT_REPOS_DEPTH, true),
+    );
+    if (!repos.length) {
+      void vscode.window.showInformationMessage(`No Git repositories found in "${picked[0].fsPath}".`);
+      return;
+    }
+
+    const entry: UserPaths = {
+      basePath: resolveVariables(repos[0].path, isWorkspace, Settings.useAbsolutePath),
+      smart: { kind: GIT_REPOS_KIND, gitBaseFolders: resolveVariables(picked[0].fsPath, isWorkspace, Settings.useAbsolutePath) },
+      worktree: true,
+    };
+    if (!(await Settings.setSettings('paths', [...Settings.paths, entry], target))) return;
+    log(`Added Git repos folder "${picked[0].fsPath}" (${repos.length} found, ${title})`);
+  };
+
+  const switchGitRepoOf = async (root: { rootIndex: number; basePath: string; gitRepos: { baseFolder: string; maxDepth: number } }) => {
+    try {
+      const refreshButton: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('refresh'), tooltip: 'Rescan repositories' };
+      let repos = await getGitRepos(root.gitRepos.baseFolder, root.gitRepos.maxDepth);
+      const chosen = await new Promise<GitRepo | undefined>((resolve) => {
+        const quickPick = vscode.window.createQuickPick<vscode.QuickPickItem & { repo: GitRepo }>();
+        quickPick.title = 'Switch Git Repository';
+        quickPick.placeholder = repos.length ? 'Select a repository' : 'No Git repositories found';
+        quickPick.matchOnDescription = true;
+        quickPick.matchOnDetail = true;
+        quickPick.buttons = [refreshButton];
+        quickPick.busy = true;
+        void gitRepoItems(repos, root.basePath).then((items) => {
+          quickPick.items = items;
+          quickPick.busy = false;
+        });
+        quickPick.onDidAccept(() => {
+          resolve(quickPick.selectedItems[0]?.repo);
+          quickPick.hide();
+        });
+        quickPick.onDidTriggerButton(async () => {
+          quickPick.busy = true;
+          repos = await getGitRepos(root.gitRepos.baseFolder, root.gitRepos.maxDepth, true);
+          quickPick.items = await gitRepoItems(repos, root.basePath);
+          quickPick.placeholder = repos.length ? 'Select a repository' : 'No Git repositories found';
+          quickPick.busy = false;
+        });
+        quickPick.onDidHide(() => {
+          resolve(undefined);
+          quickPick.dispose();
+        });
+        quickPick.show();
+      });
+      if (!chosen || pathKey(chosen.path) === pathKey(root.basePath)) return;
+
+      const writeTarget = await Settings.resolveWriteTarget('paths');
+      if (writeTarget === undefined) return;
+      const basePath = resolveVariables(chosen.path, writeTarget === vscode.ConfigurationTarget.Workspace, Settings.useAbsolutePath);
+      if (await Settings.updatePathConfig(root.rootIndex, { basePath }, writeTarget)) {
+        log(`Switched Git repository to "${chosen.path}"`);
+      }
+    } catch (err) {
+      log(`Failed to switch Git repository: ${String(err)}`);
+      void vscode.window.showErrorMessage(`Could not switch Git repository: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const switchGitRepo = async (item?: FSItem) => {
+    const target = item ?? getSelectedItems(treeView).at(-1);
+    if (!target?.isRoot || target.rootIndex < 0) return;
+    const gitRepos = Settings.allParsedPaths.find((r) => r.rootIndex === target.rootIndex)?.gitRepos;
+    if (gitRepos) await switchGitRepoOf({ rootIndex: target.rootIndex, basePath: target.basePath, gitRepos });
+  };
+
+  // Also the Command Palette entry, so it falls back to the first Git Repos root
+  const switchRootGitRepo = async () => {
+    const root = Settings.parsedPaths.find((r) => r.gitRepos);
+    if (root?.gitRepos) await switchGitRepoOf({ rootIndex: root.rootIndex, basePath: root.basePath, gitRepos: root.gitRepos });
+    else void vscode.window.showInformationMessage('Add a Git Repos smart folder first.');
+  };
+
   const smartFolderFlow = async (editing?: { rootIndex: number; current: SmartConfig }) => {
     const title = editing ? 'Edit Smart Folder' : 'Add Smart Folder';
     const cur = (editing?.current ?? {}) as Record<string, any>;
@@ -684,14 +790,16 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       if (editing) {
         kind = editing.current.kind;
       } else {
-        const kindItems = SMART_KINDS.map((k) => ({
+        const kindItems: (vscode.QuickPickItem & { smartKind?: SmartKind; gitRepos?: boolean })[] = SMART_KINDS.map((k) => ({
           label: `$(${smartKindIcon(k)}) ${smartKindLabel({ kind: k })}`,
           description: SMART_KIND_DESCRIPTIONS[k],
           smartKind: k,
         }));
+        kindItems.push({ label: '$(repo) Git Repos', description: 'Switch between the Git repositories found in a folder', gitRepos: true });
         const pickedKind = await vscode.window.showQuickPick(kindItems, { title, placeHolder: 'Select the kind of smart folder' });
         if (!pickedKind) return;
-        kind = pickedKind.smartKind;
+        if (pickedKind.gitRepos) return await addGitReposFolder(title);
+        kind = pickedKind.smartKind!;
       }
 
       const ask = (prompt: string, value: string | undefined, validate: (v: string) => string | undefined, placeHolder?: string) =>
@@ -851,7 +959,7 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     if (!target?.smartKey || target.rootIndex < 0) return;
     const entry = Settings.paths[target.rootIndex];
     const current = typeof entry === 'object' && entry ? entry.smart : undefined;
-    if (!current || !SMART_KINDS.includes(current.kind)) {
+    if (!current || isGitReposConfig(current) || !SMART_KINDS.includes(current.kind)) {
       void vscode.window.showWarningMessage('This smart folder has an unknown kind. Fix it in settings.');
       return;
     }
@@ -932,6 +1040,8 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
     [Commands.EditFilteredFolder]: editFilteredFolder,
     [Commands.SwitchWorktree]: switchWorktree,
     [Commands.SwitchRootWorktree]: switchRootWorktree,
+    [Commands.SwitchGitRepo]: switchGitRepo,
+    [Commands.SwitchRootGitRepo]: switchRootGitRepo,
     [Commands.EditRootName]: editRootName,
     [Commands.OpenSettings]: openSettings,
     [Commands.PickAndAddToSecondaryExplorer]: pickAndAddToSecondaryExplorer,

@@ -66,7 +66,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   #physicalItems = new Map<string, Map<string, FSItem>>();
   #refreshGeneration = 0;
   /** Set while the tree shows the contents of one folder root directly, with no root row. */
-  #singleFolderRoot: { worktree: boolean } | undefined;
+  #singleFolderRoot: { worktree: boolean; gitRepos: boolean } | undefined;
   #sessionFilter: QuickFilter | undefined;
   #onDidChangeFilter = new vscode.EventEmitter<QuickFilter | undefined>();
   #gitIgnored = new GitIgnoredDecorations(() => this.refresh());
@@ -695,7 +695,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
 
     if (stat.isFile()) return this.applyDetails([new FSItem({ ...pathObj, isRoot: true })]);
     // No root row is shown, so the root's actions go to the view title
-    this.#singleFolderRoot = { worktree: !!pathObj.worktree };
+    this.#singleFolderRoot = { worktree: !!pathObj.worktree, gitRepos: !!pathObj.gitRepos };
     // The synthetic parent is not a tree row, so it must not add its path to its children's ids
     const parent = new FSItem(pathObj);
     parent.id = '';
@@ -791,9 +791,10 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       this.#singleFolderRoot = undefined;
       const items = await this.renderRootItems();
       setContext('secondaryExplorer.hasValidPaths', items.length > 0);
-      const singleRoot = this.#singleFolderRoot as { worktree: boolean } | undefined;
+      const singleRoot = this.#singleFolderRoot as { worktree: boolean; gitRepos: boolean } | undefined;
       setContext('secondaryExplorer.hasSingleFolderRoot', !!singleRoot);
       setContext('secondaryExplorer.hasSingleWorktreeRoot', !!singleRoot?.worktree);
+      setContext('secondaryExplorer.hasSingleGitReposRoot', !!singleRoot?.gitRepos);
       return items;
     }
     if (element.isMessage) return [];

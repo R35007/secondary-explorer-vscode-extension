@@ -483,6 +483,19 @@ Add a `smart` property to a `secondaryExplorer.paths` entry to show the files th
 ### Worktree folders
 A Git repository root in the explorer always shows the **Switch Worktree** icon and the current branch, with no setting needed (add `"worktree": false` to its `paths` entry to turn it off). It stays a normal folder, so file operations, tags and filters work as usual. Click the **Switch Worktree** icon on the folder (or use its context menu; with a single folder there is no root row, so the icon is in the view title next to **Refresh**) to list the repository's worktrees with their branch and folder; the current one is marked. When the repository has no other worktree yet, a dialog says so and offers **Add Worktree** or Cancel. Choosing one rewrites the folder's `basePath` to that worktree. The list also offers **Add worktree...** (create one from an existing or new branch) and **Prune stale worktrees**, and each worktree except the main one and the one the folder currently shows has a trash button that deletes it after a confirmation (the branch is kept; if git refuses because of local changes you are asked whether to force it). Bare and prunable worktrees are hidden. The branch updates when a branch is checked out or worktrees change. Tags are stored per path, so they do not follow the folder to another worktree.
 
+### Git Repos folders
+Choose **Git Repos** in **Add Smart Folder...** and browse to a folder that holds many Git repositories. The folder is scanned (5 levels deep by default) and the first repository found is shown as a normal folder with its branch. Linked worktrees are skipped, but their main repository is listed. Click the **Switch Git Repository** icon (in the view title when there is a single folder) to list every repository with its folder and branch, then choose one to update `basePath`. The refresh button in the list rescans. The **Switch Worktree** icon stays available. If no repository is found, nothing is added.
+
+```json
+"secondaryExplorer.paths": [
+  {
+    "basePath": "${userHome}/workspaces/repo1",
+    "smart": { "kind": "gitRepos", "gitBaseFolders": "${userHome}/workspaces", "maxDepth": 5 },
+    "worktree": true
+  }
+]
+```
+
 ## Notes and Limitations
 
 - Moving items from the native VS Code Explorer into Secondary Explorer is supported.
