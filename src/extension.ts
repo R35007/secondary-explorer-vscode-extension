@@ -11,6 +11,7 @@ import { UndoManager } from './UndoManager';
 import { TreeDataProvider, TreeDragAndDropController, SavedWorkspacesProvider } from './providers';
 import { registerPathWatchers } from './registerPathWatchers';
 import { RecentFiles } from './RecentFiles';
+import { ClipboardHistory } from './ClipboardHistory';
 import { SavedWorkspaces } from './SavedWorkspaces';
 import { Settings } from './Settings';
 import { GitService } from './smart/GitService';
@@ -41,12 +42,14 @@ export async function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(vscode.extensions.onDidChange(() => void syncPropertiesContext()));
 
   RecentFiles.init(context);
+  ClipboardHistory.init(context);
   const gitService = new GitService();
-  const smartService = new SmartService(() => RecentFiles.list, gitService);
+  const smartService = new SmartService(() => RecentFiles.list, () => ClipboardHistory.list, gitService);
   context.subscriptions.push(
     gitService,
     smartService,
     RecentFiles.onDidChange(() => smartService.invalidateKinds('recentlyOpened')),
+    ClipboardHistory.onDidChange(() => smartService.invalidateKinds('clipboardHistory')),
     gitService.onDidChange(() => smartService.invalidateKinds('git')),
   );
   const provider = new TreeDataProvider(smartService);

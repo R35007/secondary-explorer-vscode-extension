@@ -3,6 +3,7 @@ import { FSItem } from '../FSItem';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { log } from '../utils';
 import { getCrudCommands } from './crud';
+import { getClipboardHistoryCommands } from './clipboardHistory';
 import { getFilterCommands } from './filter';
 import { getGeneralCommands } from './general';
 import { getRevealCommands } from './reveal';
@@ -25,6 +26,7 @@ export function registerCommands(
     ...getSearchCommands(),
     ...getFilterCommands(provider),
     ...getWorkspaceCommands(),
+    ...getClipboardHistoryCommands(treeView),
   };
 
   for (let [command, callback] of Object.entries(commands)) {

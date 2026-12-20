@@ -38,6 +38,7 @@ const SMART_KIND_DESCRIPTIONS: Record<SmartKind, string> = {
   olderThan: 'Files not modified for a number of days',
   missingCompanion: 'Source files without a companion such as a test file',
   topContributors: 'Contributors with the most commits in a Git repository, with their commits and files',
+  clipboardHistory: 'Text you copied, to paste at the cursor or copy again',
 };
 
 export function getGeneralCommands(context: vscode.ExtensionContext, treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider) {
@@ -1038,13 +1039,14 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         return;
       }
 
-      const basePath = presetBase ?? (await pickBaseFolder(title, target))?.basePath;
-      if (!basePath) return;
+      const basePath = kind === 'clipboardHistory' ? undefined : (presetBase ?? (await pickBaseFolder(title, target))?.basePath);
+      if (!basePath && kind !== 'clipboardHistory') return;
       const defaultName = smartKindLabel(smart);
       const name = await ask('Name of the smart folder', defaultName, () => undefined);
       if (name === undefined) return;
 
-      const entry: UserPaths = { basePath, name: name.trim() || defaultName, smart };
+      // A clipboard history is not tied to a folder
+      const entry: UserPaths = { ...(basePath ? { basePath } : {}), name: name.trim() || defaultName, smart };
       if (!(await Settings.setSettings('paths', [...Settings.paths, entry], target))) return;
       log(`Added smart folder "${entry.name}" (${kind})`);
     } catch (err) {

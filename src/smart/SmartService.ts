@@ -8,7 +8,7 @@ import { GitCreatedCache } from './gitHistory';
 import { isExcluded, isInside, pathKey, relativeTo } from './pathUtil';
 import { runSmartQuery } from './queries';
 import { Semaphore } from './pool';
-import { QueryOutcome, ResolvedSmart, SmartDeps, SmartKind, SmartRoot } from './types';
+import { ClipboardEntry, QueryOutcome, ResolvedSmart, SmartDeps, SmartKind, SmartRoot } from './types';
 
 const MAX_CONCURRENT_QUERIES = 2;
 const MAX_RETRIES = 3;
@@ -50,11 +50,13 @@ export class SmartService implements vscode.Disposable {
 
   constructor(
     recentFiles: () => string[],
+    clipboardHistory: () => ClipboardEntry[],
     private readonly git: GitService,
   ) {
     const gitCreated = new GitCreatedCache();
     this.#deps = {
       recentFiles,
+      clipboardHistory,
       git,
       content: createStreamMatcher(this.#contentCache),
       now: Date.now,
@@ -174,11 +176,11 @@ export class SmartService implements vscode.Disposable {
     }
   }
 
-  /** The list of recently opened files, or the Git state, changed. */
-  invalidateKinds(kinds: 'recentlyOpened' | 'git') {
+  /** The list of recently opened files, the clipboard history, or the Git state, changed. */
+  invalidateKinds(kinds: 'recentlyOpened' | 'clipboardHistory' | 'git') {
     const affected: string[] = [];
     for (const [key, entry] of this.#entries) {
-      const match = kinds === 'git' ? GIT_KINDS.has(entry.smart.kind) : entry.smart.kind === 'recentlyOpened';
+      const match = kinds === 'git' ? GIT_KINDS.has(entry.smart.kind) : entry.smart.kind === kinds;
       if (match) affected.push(key);
     }
     if (affected.length) this.#queue(affected, true);

@@ -363,6 +363,27 @@
                         },
                         {
                           "type": "object",
+                          "title": "Clipboard history",
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "clipboardHistory",
+                              "description": "Text you copied, most recent first. Click an item to paste it at the cursor. `basePath` is not needed. Copied text is stored unencrypted in the extension's storage."
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000,
+                              "default": 50,
+                              "description": "Maximum number of copied items to keep. Defaults to 50."
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
                           "title": "Git: unstaged changes",
                           "required": [
                             "kind"
@@ -708,6 +729,13 @@
                           "label": "Recently opened",
                           "body": {
                             "kind": "recentlyOpened",
+                            "limit": 50
+                          }
+                        },
+                        {
+                          "label": "Clipboard history",
+                          "body": {
+                            "kind": "clipboardHistory",
                             "limit": 50
                           }
                         },

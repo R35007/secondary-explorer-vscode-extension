@@ -3,6 +3,7 @@ import * as fs from 'fs-extra';
 import micromatch from 'micromatch';
 import path from 'path';
 import * as vscode from 'vscode';
+import { ClipboardHistory } from '../ClipboardHistory';
 import { NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
 import { InvalidRoot, NormalizedPaths, Settings } from '../Settings';
@@ -22,18 +23,18 @@ import { compareEntries, formatSize, ItemDetails, ItemsSortBy, resolveGrouping, 
 import type { QuickFilter } from '../utils/quickFilter';
 import { GitIgnoredDecorations } from './GitIgnoredDecorations';
 import {
-  buildTextSnippet,
-  extensionOf,
-  fenceFor,
-  getImageDimensions,
-  getImageMimeType,
-  getTextLanguageId,
-  HoverPreviewMode,
-  MAX_EMBED_BYTES,
-  MAX_IMAGE_BYTES,
-  MAX_TEXT_BYTES,
-  PREVIEW_HEAD_BYTES,
-  summarizeFolder,
+    buildTextSnippet,
+    extensionOf,
+    fenceFor,
+    getImageDimensions,
+    getImageMimeType,
+    getTextLanguageId,
+    HoverPreviewMode,
+    MAX_EMBED_BYTES,
+    MAX_IMAGE_BYTES,
+    MAX_TEXT_BYTES,
+    PREVIEW_HEAD_BYTES,
+    summarizeFolder,
 } from '../utils/hoverPreview';
 
 const THUMBNAIL_WIDTH = 240;
@@ -606,6 +607,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     if (outcome.status === 'unavailable') return [message(outcome.reason, 'warning')];
 
     if (outcome.contributors) return this.buildContributorRows(element, root, outcome, message);
+    if (outcome.clipboard) return this.buildClipboardRows(element, root, outcome, message);
 
     const filter = this.#sessionFilter;
     // Files that only match the filter by their display name are dropped after the display names are applied
@@ -627,6 +629,28 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     if (!shown) items.push(message(filter ? `No files match "${filter.glob}"` : 'No matching files', 'info'));
     outcome.notes.forEach((note) => items.push(message(note, 'warning')));
     if (outcome.truncated) items.push(message(`Showing the first ${outcome.results.length} results`, 'info'));
+    return items;
+  }
+
+  private buildClipboardRows(
+    element: FSItem,
+    root: NormalizedPaths,
+    outcome: Extract<QueryOutcome, { status: 'ok' }>,
+    message: (text: string, level: 'info' | 'warning' | 'error', tooltip?: string) => FSItem,
+  ): FSItem[] {
+    const entries = outcome.clipboard ?? [];
+    const configured = typeof root.description === 'string';
+    const paused = ClipboardHistory.paused;
+    const description = configured
+      ? (root.description as string)
+      : `${describeSmart(root.smart!)} · ${entries.length}${outcome.truncated ? '+' : ''}${paused ? ' · paused' : ''}`;
+    if (element.description !== description) {
+      element.description = description;
+      this.refresh(element);
+    }
+
+    const items = entries.map((entry) => FSItem.createClipboardEntry(entry, element));
+    if (!items.length) items.push(message(paused ? 'Capture is paused' : 'Nothing copied yet', 'info'));
     return items;
   }
 
