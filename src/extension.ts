@@ -4,7 +4,8 @@
 import * as fsx from 'fs-extra';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { Commands } from './constants';
+import { Commands, COMMIT_SCHEME } from './constants';
+import { CommitContentProvider } from './providers/CommitContentProvider';
 import { registerCommands } from './commands';
 import { UndoManager } from './UndoManager';
 import { TreeDataProvider, TreeDragAndDropController, SavedWorkspacesProvider } from './providers';
@@ -49,7 +50,7 @@ export async function activate(context: vscode.ExtensionContext) {
     gitService.onDidChange(() => smartService.invalidateKinds('git')),
   );
   const provider = new TreeDataProvider(smartService);
-  context.subscriptions.push(provider);
+  context.subscriptions.push(provider, vscode.workspace.registerTextDocumentContentProvider(COMMIT_SCHEME, new CommitContentProvider()));
   const undoManager = new UndoManager(() => Settings.undoHistoryDepth);
   const syncUndoContext = () => {
     void setContext('secondaryExplorer.canUndo', undoManager.canUndo);

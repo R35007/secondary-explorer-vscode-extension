@@ -1,3 +1,7 @@
+import type { ContributorSummary } from './contributors';
+import type { MergeMode } from './gitLog';
+import type { TimelineId, WeekStart } from './timeline';
+
 /** Smart folder configuration as written by the user in `secondaryExplorer.paths[].smart`. */
 export type SmartKind =
   | 'recentlyModified'
@@ -9,7 +13,8 @@ export type SmartKind =
   | 'largerThan'
   | 'recentlyCreated'
   | 'olderThan'
-  | 'missingCompanion';
+  | 'missingCompanion'
+  | 'topContributors';
 
 export const SMART_KINDS: readonly SmartKind[] = [
   'recentlyModified',
@@ -22,6 +27,7 @@ export const SMART_KINDS: readonly SmartKind[] = [
   'recentlyCreated',
   'olderThan',
   'missingCompanion',
+  'topContributors',
 ];
 
 export type SmartConfig =
@@ -34,7 +40,19 @@ export type SmartConfig =
   | { kind: 'largerThan'; size: string; limit?: number }
   | { kind: 'recentlyCreated'; since?: string; limit?: number; respectGitignore?: boolean; useGitHistory?: boolean }
   | { kind: 'olderThan'; days: number; limit?: number; respectGitignore?: boolean }
-  | { kind: 'missingCompanion'; source: string; companion: string; limit?: number; respectGitignore?: boolean };
+  | { kind: 'missingCompanion'; source: string; companion: string; limit?: number; respectGitignore?: boolean }
+  | {
+      kind: 'topContributors';
+      level?: number;
+      timeline?: string;
+      messagePattern?: string;
+      merges?: string;
+      branch?: string;
+      weekStartsOn?: string;
+      commitPageSize?: number;
+      includeContributors?: string[];
+      excludeContributors?: string[];
+    };
 
 /** A `companion` template compiled for matching. */
 export interface CompanionTemplate {
@@ -61,6 +79,24 @@ export type ResolvedSmart =
       companion: CompanionTemplate;
       limit: number;
       respectGitignore: boolean;
+    }
+  | {
+      kind: 'topContributors';
+      /** How many contributors are shown. */
+      level: number;
+      timeline: TimelineId;
+      /** Glob matched against commit subjects; `*` matches every commit. */
+      messagePattern: string;
+      merges: MergeMode;
+      /** `HEAD`, `--all`, or a branch name. */
+      branch: string;
+      weekStartsOn: WeekStart;
+      /** Commits listed under a contributor before a "Show more" row. */
+      commitPageSize: number;
+      /** Email or name globs; when not empty only matching contributors are counted. */
+      includeContributors: string[];
+      /** Email or name globs of contributors that are never counted; wins over `includeContributors`. */
+      excludeContributors: string[];
     };
 
 export type ParseResult = { ok: true; value: ResolvedSmart; warnings: string[] } | { ok: false; error: string };
@@ -82,8 +118,16 @@ export interface SmartResult {
   detail?: string;
 }
 
+/** What a `topContributors` query adds to an `ok` outcome (its `results` stay empty). */
+export interface ContributorsResult {
+  /** Top-level folder of the repository, the base of every path Git reports. */
+  repoRoot: string;
+  summary: ContributorSummary;
+  rangeLabel: string;
+}
+
 export type QueryOutcome =
-  | { status: 'ok'; results: SmartResult[]; truncated: boolean; notes: string[] }
+  | { status: 'ok'; results: SmartResult[]; truncated: boolean; notes: string[]; contributors?: ContributorsResult }
   | { status: 'unavailable'; reason: string }
   | { status: 'aborted' };
 
@@ -134,3 +178,7 @@ export interface SmartQuery<K extends SmartKind = SmartKind> {
 export const DEFAULT_LIMIT_RECENT = 50;
 export const DEFAULT_LIMIT = 200;
 export const MAX_LIMIT = 1000;
+export const DEFAULT_CONTRIBUTOR_LEVEL = 5;
+export const MAX_CONTRIBUTOR_LEVEL = 100;
+export const DEFAULT_COMMIT_PAGE_SIZE = 50;
+export const MAX_COMMIT_PAGE_SIZE = 500;

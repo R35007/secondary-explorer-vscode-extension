@@ -9,6 +9,26 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 ### Added
 
 - **Open Folder...** is the first item in the view title's `...` menu. It browses for a folder and opens it like **Open in Secondary Explorer**, without opening a new window.
+- **Top Contributors** smart folder. Shows the contributors with the most commits in a Git repository, grouped by email.
+  - Pick the repository (workspace folder or **Browse...**), how many contributors to show, a timeline, a commit message pattern, merge commits and the branch.
+  - Expand a contributor to see their commits, expand a commit to see its changed files as a folder tree, and click a file to open it at that commit.
+  - Filter people with `includeContributors` and `excludeContributors`, or use **Exclude Contributor** in the context menu.
+  - Copy icons on contributors and commits copy the email and the commit hash.
+  - Example:
+
+    ```json
+    {
+      "basePath": "${workspaceFolder}",
+      "name": "Top Contributors",
+      "smart": {
+        "kind": "topContributors",
+        "level": 5,
+        "timeline": "thisYear",
+        "messagePattern": "*",
+        "excludeContributors": ["*[bot]*"]
+      }
+    }
+    ```
 - **Git Repos** smart folder. Choose **Git Repos** in **Add Smart Folder...**, browse to a folder that holds many Git repositories, and the first repository found (up to 5 levels deep, linked worktrees skipped) is shown as a normal folder. The **Switch Git Repository** icon lists every repository with its folder and branch; choosing one updates `basePath`. Example `secondaryExplorer.paths` entry (`maxDepth` is optional, default 5, max 20):
 
   ```json

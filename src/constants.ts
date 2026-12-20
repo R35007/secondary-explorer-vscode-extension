@@ -1,6 +1,11 @@
 export enum Commands {
   Refresh = 'secondary-explorer.refresh',
   RefreshSmartRoot = 'secondary-explorer.refreshSmartRoot',
+  OpenCommitFile = 'secondary-explorer.openCommitFile',
+  ShowMoreCommits = 'secondary-explorer.showMoreCommits',
+  CopyCommitHash = 'secondary-explorer.copyCommitHash',
+  CopyContributorEmail = 'secondary-explorer.copyContributorEmail',
+  ExcludeContributor = 'secondary-explorer.excludeContributor',
   EditSmartFolder = 'secondary-explorer.editSmartFolder',
   EditFilteredFolder = 'secondary-explorer.editFilteredFolder',
   SwitchWorktree = 'secondary-explorer.switchWorktree',
@@ -91,6 +96,8 @@ export const isCaseInsensitiveFileSystem = isWindows || process.platform === 'da
 export const windowsInvalidName = /[<>:"|?*]/;
 
 export const NO_TAGS = '** no tags **';
+/** URI scheme of the read-only documents that show a file as it was in a Git commit. */
+export const COMMIT_SCHEME = 'secondary-explorer-commit';
 export const defaultInclude: string[] = ['*'];
 export const defaultExclude: string[] = [];
 export const DEFAULT_UNDO_DEPTH = 20;

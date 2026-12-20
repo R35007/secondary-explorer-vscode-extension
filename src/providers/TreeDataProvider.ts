@@ -7,6 +7,11 @@ import { NO_TAGS } from '../constants';
 import { FSItem } from '../FSItem';
 import { InvalidRoot, NormalizedPaths, Settings } from '../Settings';
 import { describeSmart } from '../smart/parse';
+import { listCommitFiles } from '../smart/gitLog';
+import type { ChangedFile } from '../smart/gitLog';
+import type { CommitInfo } from '../smart/contributors';
+import { DEFAULT_COMMIT_PAGE_SIZE } from '../smart/types';
+import type { QueryOutcome } from '../smart/types';
 import { isInside, relativeTo } from '../smart/pathUtil';
 import { isSmartKey } from '../smart/smartKey';
 import type { SmartService } from '../smart/SmartService';
@@ -32,6 +37,7 @@ import {
 } from '../utils/hoverPreview';
 
 const THUMBNAIL_WIDTH = 240;
+const MAX_CACHED_COMMITS = 200;
 
 const countFiles = (items: FSItem[]): number =>
   items.reduce((total, item) => total + (item.nestedChildren ? countFiles(item.nestedChildren) : item.isMessage ? 0 : 1), 0);
@@ -68,6 +74,10 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
   /** Set while the tree shows the contents of one folder root directly, with no root row. */
   #singleFolderRoot: { worktree: boolean; gitRepos: boolean } | undefined;
   #sessionFilter: QuickFilter | undefined;
+  /** Commits revealed so far per contributor row id; rows not listed show one page. */
+  #commitPages = new Map<string, number>();
+  /** Files of recently expanded commits; a commit never changes, so entries never go stale. */
+  #commitFiles = new Map<string, ChangedFile[]>();
   #onDidChangeFilter = new vscode.EventEmitter<QuickFilter | undefined>();
   #gitIgnored = new GitIgnoredDecorations(() => this.refresh());
 
@@ -575,6 +585,8 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     if (outcome.status === 'aborted') return [];
     if (outcome.status === 'unavailable') return [message(outcome.reason, 'warning')];
 
+    if (outcome.contributors) return this.buildContributorRows(element, root, outcome, message);
+
     const filter = this.#sessionFilter;
     // Files that only match the filter by their display name are dropped after the display names are applied
     const labelFilter = filter && hasDisplayName(root.fileDisplayName) ? filter : undefined;
@@ -596,6 +608,113 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
     outcome.notes.forEach((note) => items.push(message(note, 'warning')));
     if (outcome.truncated) items.push(message(`Showing the first ${outcome.results.length} results`, 'info'));
     return items;
+  }
+
+  private buildContributorRows(
+    element: FSItem,
+    root: NormalizedPaths,
+    outcome: Extract<QueryOutcome, { status: 'ok' }>,
+    message: (text: string, level: 'info' | 'warning' | 'error', tooltip?: string) => FSItem,
+  ): FSItem[] {
+    const { repoRoot, summary, rangeLabel } = outcome.contributors!;
+    const configured = typeof root.description === 'string';
+    const description = configured
+      ? (root.description as string)
+      : `${describeSmart(root.smart!)} · ${summary.totalCommits} commit${summary.totalCommits === 1 ? '' : 's'}${outcome.truncated ? '+' : ''}`;
+    if (element.description !== description) {
+      element.description = description;
+      this.refresh(element);
+    }
+
+    const items = summary.contributors.map((contributor) => FSItem.createContributor(contributor, repoRoot, rangeLabel, element));
+    if (!items.length) items.push(message(`No commits found ${rangeLabel}`, 'info'));
+    else if (summary.totalContributors > items.length) {
+      items.push(message(`Showing ${items.length} of ${summary.totalContributors} contributors`, 'info'));
+    }
+    outcome.notes.forEach((note) => items.push(message(note, 'warning')));
+    if (outcome.truncated) items.push(message('Only the most recent commits were scanned', 'info'));
+    return items;
+  }
+
+  private getCommitPageSize(element: FSItem): number {
+    for (let current: FSItem | undefined = element; current; current = current.parent) {
+      if (!current.smartKey) continue;
+      const smart = this.allPaths.find((p) => p.smartKey === current!.smartKey)?.smart;
+      return smart?.kind === 'topContributors' ? smart.commitPageSize : DEFAULT_COMMIT_PAGE_SIZE;
+    }
+    return DEFAULT_COMMIT_PAGE_SIZE;
+  }
+
+  /** Reveals the next page of commits under a contributor. */
+  showMoreCommits(item: FSItem): void {
+    const contributor = item.parent;
+    if (item.virtual?.kind !== 'showMore' || !contributor?.id) return;
+    const pageSize = this.getCommitPageSize(contributor);
+    this.#commitPages.set(contributor.id, (this.#commitPages.get(contributor.id) ?? pageSize) + pageSize);
+    this.refresh(contributor);
+  }
+
+  private async getVirtualChildren(element: FSItem): Promise<FSItem[]> {
+    const row = element.virtual;
+    if (row?.kind === 'contributor') {
+      const { commits } = row.contributor;
+      const pageSize = this.getCommitPageSize(element);
+      const shown = Math.min(this.#commitPages.get(element.id!) ?? pageSize, commits.length);
+      const items = commits.slice(0, shown).map((commit) => FSItem.createCommit(commit, row.repoRoot, element));
+      if (shown < commits.length) items.push(FSItem.createShowMore(row.contributor, row.repoRoot, commits.length - shown, element));
+      return items;
+    }
+
+    if (row?.kind === 'commit') {
+      const key = `${row.repoRoot}|${row.commit.sha}`;
+      let files = this.#commitFiles.get(key);
+      if (!files) {
+        const result = await listCommitFiles(row.repoRoot, row.commit.sha);
+        if (!result.ok) return [FSItem.createMessage(`Could not list the files of this commit: ${result.error}`, 'error', element)];
+        files = result.value;
+        if (this.#commitFiles.size >= MAX_CACHED_COMMITS) this.#commitFiles.clear();
+        this.#commitFiles.set(key, files);
+      }
+      if (!files.length) return [FSItem.createMessage('This commit changed no files', 'info', element)];
+      return this.buildCommitTree(files, '', row.commit, row.repoRoot, element);
+    }
+
+    if (row?.kind === 'commitFolder') return this.buildCommitTree(row.files, row.dir, row.commit, row.repoRoot, element);
+
+    return [];
+  }
+
+  /** One level of a commit's file tree: the folders first, then the files, each sorted by name. Folders that only hold one folder are merged into one row. */
+  private buildCommitTree(files: ChangedFile[], dir: string, commit: CommitInfo, repoRoot: string, parent: FSItem): FSItem[] {
+    const level = (at: string) => {
+      const folders = new Set<string>();
+      const direct: ChangedFile[] = [];
+      for (const file of files) {
+        if (!file.path.startsWith(at)) continue;
+        const rest = file.path.slice(at.length);
+        const slash = rest.indexOf('/');
+        if (slash === -1) direct.push(file);
+        else folders.add(`${at}${rest.slice(0, slash + 1)}`);
+      }
+      return { folders, direct };
+    };
+    const compact = (folder: string) => {
+      for (;;) {
+        const inner = level(folder);
+        if (inner.direct.length || inner.folders.size !== 1) return folder;
+        folder = [...inner.folders][0];
+      }
+    };
+
+    const { folders, direct } = level(dir);
+    const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+    return [
+      ...[...folders]
+        .map(compact)
+        .sort(byName)
+        .map((folder) => FSItem.createCommitFolder(folder, dir, files, commit, repoRoot, parent)),
+      ...direct.sort((a, b) => byName(a.path, b.path)).map((file) => FSItem.createCommitFile(file, commit, repoRoot, parent)),
+    ];
   }
 
   private buildSmartList(results: { filePath: string; detail?: string }[], rootItem: FSItem, root: NormalizedPaths, labelFilter?: QuickFilter) {
@@ -797,6 +916,7 @@ export class TreeDataProvider implements vscode.TreeDataProvider<FSItem> {
       setContext('secondaryExplorer.hasSingleGitReposRoot', !!singleRoot?.gitRepos);
       return items;
     }
+    if (element.virtual) return await this.getVirtualChildren(element);
     if (element.isMessage) return [];
     if (element.isTag) {
       const parentItem = new FSItem({ tag: element.tag });

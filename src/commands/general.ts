@@ -6,13 +6,25 @@ import { FSItem } from '../FSItem';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { Settings, UserPaths } from '../Settings';
 import { buildRegex, parseCompanion, parseSince, parseSize, parseSource, smartKindIcon, smartKindLabel } from '../smart/parse';
-import { DEFAULT_LIMIT, DEFAULT_LIMIT_RECENT, MAX_LIMIT, SMART_KINDS, SmartConfig, SmartKind } from '../smart/types';
+import {
+  DEFAULT_CONTRIBUTOR_LEVEL,
+  DEFAULT_LIMIT,
+  DEFAULT_LIMIT_RECENT,
+  MAX_CONTRIBUTOR_LEVEL,
+  MAX_LIMIT,
+  SMART_KINDS,
+  SmartConfig,
+  SmartKind,
+} from '../smart/types';
+import { getRepoRoot as getGitRoot, listBranches } from '../smart/gitLog';
+import { DEFAULT_TIMELINE, describeRange, isTimelineId, resolveTimeline, TIMELINE_IDS, timelineLabel } from '../smart/timeline';
 import { Tags } from '../Tags';
 import { normalizePatterns } from '../utils/filteredFolder';
 import { addWorktree, getRepoRoot, listFreeBranches, listWorktrees, pruneWorktrees, readCurrentBranch, removeWorktree, toPathEntry, type Worktree } from '../utils/worktree';
 import { DEFAULT_GIT_REPOS_DEPTH, getGitRepos, GIT_REPOS_KIND, GitRepo, isGitReposConfig } from '../utils/gitRepos';
 import { getSelectedItems, isPathInside, log, normalizePath, pathKey, pickPatterns, pickPaths, pickTags, resolveVariables, safePromise } from '../utils';
 import { pickRootIcon } from './iconPicker';
+import { buildCommitFileUri } from '../providers/commitUri';
 
 const SMART_KIND_DESCRIPTIONS: Record<SmartKind, string> = {
   recentlyModified: 'Files changed in the last N hours or days',
@@ -25,6 +37,7 @@ const SMART_KIND_DESCRIPTIONS: Record<SmartKind, string> = {
   recentlyCreated: 'Files created in the last N hours or days',
   olderThan: 'Files not modified for a number of days',
   missingCompanion: 'Source files without a companion such as a test file',
+  topContributors: 'Contributors with the most commits in a Git repository, with their commits and files',
 };
 
 export function getGeneralCommands(context: vscode.ExtensionContext, treeView: vscode.TreeView<FSItem>, provider: TreeDataProvider) {
@@ -820,6 +833,8 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       const askText = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v : fallback);
 
       let smart: SmartConfig;
+      let presetTarget: vscode.ConfigurationTarget | undefined;
+      let presetBase: string | undefined;
       switch (kind) {
         case 'recentlyModified': {
           const since = await ask('Show files modified within (e.g. 24h, 7d)', askText(cur.since, '24h'), (v) =>
@@ -911,6 +926,84 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
           smart = { kind, source: source.trim(), companion: companion.trim(), ...limit };
           break;
         }
+        case 'topContributors': {
+          let repo: string | undefined;
+          if (editing) {
+            repo = Settings.allParsedPaths.find((r) => r.rootIndex === editing.rootIndex)?.basePath;
+          } else {
+            presetTarget = await Settings.resolveWriteTarget('paths');
+            if (presetTarget === undefined) return;
+            const folder = await pickBaseFolder(title, presetTarget, 'Select the Git repository (the workspace folder or another folder)');
+            if (!folder) return;
+            const root = await getGitRoot(folder.fsPath);
+            if (!root.ok) {
+              void vscode.window.showErrorMessage(root.error);
+              return;
+            }
+            repo = root.value;
+            presetBase = folder.basePath;
+          }
+
+          const level = await ask(
+            `How many top contributors to show (1 to ${MAX_CONTRIBUTOR_LEVEL})`,
+            String(typeof cur.level === 'number' ? cur.level : DEFAULT_CONTRIBUTOR_LEVEL),
+            (v) => (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= MAX_CONTRIBUTOR_LEVEL ? undefined : `Enter a whole number from 1 to ${MAX_CONTRIBUTOR_LEVEL}.`),
+          );
+          if (level === undefined) return;
+
+          const weekStartsOn = cur.weekStartsOn === 'sunday' ? 'sunday' : 'monday';
+          const now = new Date();
+          const currentTimeline = isTimelineId(cur.timeline) ? cur.timeline : DEFAULT_TIMELINE;
+          const timelines = TIMELINE_IDS.map((id) => ({
+            label: timelineLabel(id),
+            description: describeRange(resolveTimeline(id, now, weekStartsOn)),
+            detail: id === currentTimeline ? 'Current' : undefined,
+            id,
+          }));
+          timelines.sort((a, b) => Number(b.id === currentTimeline) - Number(a.id === currentTimeline));
+          const timeline = await vscode.window.showQuickPick(timelines, { title, placeHolder: 'Select the timeline', matchOnDescription: true });
+          if (!timeline) return;
+
+          const messagePattern = await ask(
+            'Only count commits whose message matches this pattern. * matches any text, case is ignored',
+            askText(cur.messagePattern, '*'),
+            () => undefined,
+            '*',
+          );
+          if (messagePattern === undefined) return;
+
+          const mergeModes: { label: string; description: string; value: 'exclude' | 'include' | 'only' }[] = [
+            { label: 'Exclude merge commits', description: 'Default', value: 'exclude' },
+            { label: 'Include merge commits', description: 'Count regular and merge commits', value: 'include' },
+            { label: 'Only merge commits', description: 'Count only merge commits', value: 'only' },
+          ];
+          const currentMerges = typeof cur.merges === 'string' ? cur.merges : 'exclude';
+          mergeModes.sort((a, b) => Number(b.value === currentMerges) - Number(a.value === currentMerges));
+          const merges = await vscode.window.showQuickPick(mergeModes, { title, placeHolder: 'Should merge commits be counted?' });
+          if (!merges) return;
+
+          const branches = repo ? await listBranches(repo) : undefined;
+          const currentBranch = typeof cur.branch === 'string' ? cur.branch : 'HEAD';
+          const branchItems = [
+            { label: '$(git-branch) Current branch', description: 'HEAD', value: 'HEAD' },
+            { label: '$(git-branch) All branches', description: 'Every branch and tag', value: '--all' },
+            ...(branches?.ok ? branches.value.map((name) => ({ label: `$(git-branch) ${name}`, description: undefined, value: name })) : []),
+          ];
+          if (!branchItems.some((b) => b.value === currentBranch)) branchItems.push({ label: `$(git-branch) ${currentBranch}`, description: 'Current setting', value: currentBranch });
+          branchItems.sort((a, b) => Number(b.value === currentBranch) - Number(a.value === currentBranch));
+          const branch = await vscode.window.showQuickPick(branchItems, { title, placeHolder: 'Which branch should be searched?', matchOnDescription: true });
+          if (!branch) return;
+
+          smart = {
+            kind,
+            level: Number(level),
+            timeline: timeline.id,
+            messagePattern: messagePattern.trim() || '*',
+            merges: merges.value,
+            branch: branch.value,
+          };
+          break;
+        }
         default:
           if (editing) {
             void vscode.window.showInformationMessage('This kind of smart folder has no options to edit.');
@@ -921,7 +1014,21 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
 
       if (editing) {
         // options the prompts do not cover (e.g. caseSensitive, respectGitignore) are kept as they are
-        const prompted = new Set(['limit', 'since', 'pattern', 'isRegex', 'size', 'days', 'source', 'companion']);
+        const prompted = new Set([
+          'limit',
+          'since',
+          'pattern',
+          'isRegex',
+          'size',
+          'days',
+          'source',
+          'companion',
+          'level',
+          'timeline',
+          'messagePattern',
+          'merges',
+          'branch',
+        ]);
         const kept = Object.fromEntries(Object.entries(cur).filter(([key]) => !prompted.has(key)));
         const updated = { ...kept, ...smart } as SmartConfig;
         if (JSON.stringify(updated) === JSON.stringify(editing.current)) return;
@@ -931,13 +1038,13 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
         return;
       }
 
-      const target = await Settings.resolveWriteTarget('paths');
+      const target = presetTarget ?? (await Settings.resolveWriteTarget('paths'));
       if (target === undefined) {
         log('Cancelled');
         return;
       }
 
-      const basePath = (await pickBaseFolder(title, target))?.basePath;
+      const basePath = presetBase ?? (await pickBaseFolder(title, target))?.basePath;
       if (!basePath) return;
       const defaultName = smartKindLabel(smart);
       const name = await ask('Name of the smart folder', defaultName, () => undefined);
@@ -953,6 +1060,56 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
   };
 
   const addSmartFolder = () => smartFolderFlow();
+
+  const openCommitFile = async (item?: FSItem) => {
+    const row = (item ?? getSelectedItems(treeView).at(-1))?.virtual;
+    if (row?.kind !== 'commitFile') return;
+    // A deleted file only exists in the parent commit
+    const revision = row.file.status === 'D' ? `${row.commit.sha}^` : row.commit.sha;
+    const filePath = row.file.path;
+    const uri = buildCommitFileUri({ repoRoot: row.repoRoot, revision, filePath });
+    const [, error] = await safePromise(Promise.resolve(vscode.commands.executeCommand('vscode.open', uri, { preview: true })));
+    if (error) void vscode.window.showErrorMessage(`Could not open "${filePath}" at commit ${row.commit.sha.slice(0, 7)}: ${error.message}`);
+  };
+
+  const copyCommitHash = async (item?: FSItem) => {
+    const row = (item ?? getSelectedItems(treeView).at(-1))?.virtual;
+    if (row?.kind !== 'commit' && row?.kind !== 'commitFile') return;
+    await vscode.env.clipboard.writeText(row.commit.sha);
+    void vscode.window.setStatusBarMessage(`Copied commit ${row.commit.sha.slice(0, 7)}`, 3000);
+  };
+
+  const copyContributorEmail = async (item?: FSItem) => {
+    const row = (item ?? getSelectedItems(treeView).at(-1))?.virtual;
+    if (row?.kind !== 'contributor') return;
+    await vscode.env.clipboard.writeText(row.contributor.email);
+    void vscode.window.setStatusBarMessage(`Copied ${row.contributor.email}`, 3000);
+  };
+
+  const excludeContributor = async (item?: FSItem) => {
+    const target = item ?? getSelectedItems(treeView).at(-1);
+    const row = target?.virtual;
+    if (row?.kind !== 'contributor') return;
+    let root: FSItem | undefined = target;
+    while (root && !root.smartKey) root = root.parent;
+    const entry = root && root.rootIndex >= 0 ? Settings.paths[root.rootIndex] : undefined;
+    const smart = typeof entry === 'object' && entry ? (entry.smart as Extract<SmartConfig, { kind: 'topContributors' }> | undefined) : undefined;
+    if (!root || smart?.kind !== 'topContributors') return;
+
+    const identity = row.contributor.email || row.contributor.names[0];
+    if (!identity) return;
+    const current = Array.isArray(smart.excludeContributors) ? smart.excludeContributors : [];
+    if (current.some((entry) => String(entry).toLowerCase() === identity.toLowerCase())) return;
+    const [, error] = await safePromise(
+      Promise.resolve(Settings.updatePathConfig(root.rootIndex, { smart: { ...smart, excludeContributors: [...current, identity] } })),
+    );
+    if (error) {
+      void vscode.window.showErrorMessage(`Could not exclude ${identity}: ${error.message}`);
+      return;
+    }
+    log(`Excluded contributor ${identity}`);
+    void vscode.window.setStatusBarMessage(`Excluded ${identity}`, 3000);
+  };
 
   const editSmartFolder = async (item?: FSItem) => {
     const target = item ?? getSelectedItems(treeView).at(-1);
@@ -1036,6 +1193,11 @@ export function getGeneralCommands(context: vscode.ExtensionContext, treeView: v
       vscode.window.showInformationMessage('Secondary Explorer refreshed.');
     },
     [Commands.RefreshSmartRoot]: refreshSmartRoot,
+    [Commands.OpenCommitFile]: openCommitFile,
+    [Commands.ShowMoreCommits]: (item?: FSItem) => item && provider.showMoreCommits(item),
+    [Commands.CopyCommitHash]: copyCommitHash,
+    [Commands.CopyContributorEmail]: copyContributorEmail,
+    [Commands.ExcludeContributor]: excludeContributor,
     [Commands.EditSmartFolder]: editSmartFolder,
     [Commands.EditFilteredFolder]: editFilteredFolder,
     [Commands.SwitchWorktree]: switchWorktree,

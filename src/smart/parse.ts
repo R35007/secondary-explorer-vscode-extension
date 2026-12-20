@@ -1,9 +1,15 @@
 import micromatch from 'micromatch';
 import { isCaseInsensitiveFileSystem } from '../constants';
+import { isSafeBranch } from './gitLog';
+import { DEFAULT_TIMELINE, TIMELINE_IDS, timelineLabel } from './timeline';
 import {
   CompanionTemplate,
+  DEFAULT_COMMIT_PAGE_SIZE,
+  DEFAULT_CONTRIBUTOR_LEVEL,
   DEFAULT_LIMIT,
   DEFAULT_LIMIT_RECENT,
+  MAX_COMMIT_PAGE_SIZE,
+  MAX_CONTRIBUTOR_LEVEL,
   MAX_LIMIT,
   ParseResult,
   ResolvedSmart,
@@ -204,11 +210,64 @@ export function parseSmart(raw: unknown): ParseResult {
       value = { kind, minBytes: size.bytes, sizeLabel: size.label, limit: resolveLimit(cfg.limit, DEFAULT_LIMIT, warnings) };
       break;
     }
+    case 'topContributors': {
+      const pick = <T extends string>(raw: unknown, allowed: readonly T[], fallback: T, name: string): T => {
+        if (raw === undefined || raw === null) return fallback;
+        if (typeof raw === 'string' && (allowed as readonly string[]).includes(raw)) return raw as T;
+        warnings.push(`Invalid "${name}" (${JSON.stringify(raw)}); expected one of ${allowed.join(', ')}. Using ${fallback}.`);
+        return fallback;
+      };
+      const integer = (raw: unknown, fallback: number, max: number, name: string) => {
+        if (raw === undefined || raw === null) return fallback;
+        if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1) {
+          warnings.push(`Invalid "${name}" (${JSON.stringify(raw)}); using ${fallback}.`);
+          return fallback;
+        }
+        if (raw > max) {
+          warnings.push(`"${name}" ${raw} exceeds the maximum; using ${max}.`);
+          return max;
+        }
+        return raw;
+      };
+      let branch = 'HEAD';
+      if (cfg.branch !== undefined && cfg.branch !== null) {
+        if (typeof cfg.branch === 'string' && isSafeBranch(cfg.branch.trim())) branch = cfg.branch.trim();
+        else warnings.push(`Invalid "branch" (${JSON.stringify(cfg.branch)}); using HEAD.`);
+      }
+      const messagePattern = typeof cfg.messagePattern === 'string' && cfg.messagePattern.trim() ? cfg.messagePattern.trim() : '*';
+      if (cfg.messagePattern !== undefined && typeof cfg.messagePattern !== 'string') {
+        warnings.push(`Invalid "messagePattern" (${JSON.stringify(cfg.messagePattern)}); using *.`);
+      }
+      const patternList = (raw: unknown, name: string): string[] => {
+        if (raw === undefined || raw === null) return [];
+        if (!Array.isArray(raw)) {
+          warnings.push(`Invalid "${name}" (${JSON.stringify(raw)}); expected a list of emails or names. Ignoring it.`);
+          return [];
+        }
+        const valid = raw.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '').map((entry) => entry.trim());
+        if (valid.length !== raw.length) warnings.push(`"${name}" can only contain non-empty strings; the other entries are ignored.`);
+        return valid;
+      };
+      value = {
+        kind,
+        includeContributors: patternList(cfg.includeContributors, 'includeContributors'),
+        excludeContributors: patternList(cfg.excludeContributors, 'excludeContributors'),
+        level: integer(cfg.level, DEFAULT_CONTRIBUTOR_LEVEL, MAX_CONTRIBUTOR_LEVEL, 'level'),
+        timeline: pick(cfg.timeline, TIMELINE_IDS, DEFAULT_TIMELINE, 'timeline'),
+        messagePattern,
+        merges: pick(cfg.merges, ['exclude', 'include', 'only'] as const, 'exclude', 'merges'),
+        branch,
+        weekStartsOn: pick(cfg.weekStartsOn, ['monday', 'sunday'] as const, 'monday', 'weekStartsOn'),
+        commitPageSize: integer(cfg.commitPageSize, DEFAULT_COMMIT_PAGE_SIZE, MAX_COMMIT_PAGE_SIZE, 'commitPageSize'),
+      };
+      break;
+    }
   }
   return { ok: true, value, warnings };
 }
 
 const SMART_KIND_LABELS: Record<SmartKind, string> = {
+  topContributors: 'Top Contributors',
   recentlyModified: 'Recently Modified',
   recentlyOpened: 'Recently Opened',
   gitUnStagedChanges: 'Git Changes',
@@ -222,6 +281,7 @@ const SMART_KIND_LABELS: Record<SmartKind, string> = {
 };
 
 const SMART_KIND_ICONS: Record<SmartKind, string> = {
+  topContributors: 'organization',
   recentlyModified: 'history',
   recentlyOpened: 'go-to-file',
   gitUnStagedChanges: 'source-control',
@@ -266,5 +326,14 @@ export function describeSmart(smart: ResolvedSmart): string {
       return `not modified for ${smart.days} day${smart.days === 1 ? '' : 's'} · max ${smart.limit}`;
     case 'missingCompanion':
       return `${smart.source} without ${smart.companion.template} · max ${smart.limit}`;
+    case 'topContributors': {
+      const parts = [`top ${smart.level}`, timelineLabel(smart.timeline).toLowerCase()];
+      if (smart.messagePattern !== '*') parts.push(`"${smart.messagePattern}"`);
+      if (smart.merges !== 'exclude') parts.push(smart.merges === 'only' ? 'merge commits only' : 'with merge commits');
+      if (smart.branch !== 'HEAD') parts.push(smart.branch === '--all' ? 'all branches' : smart.branch);
+      if (smart.includeContributors.length) parts.push(`${smart.includeContributors.length} included`);
+      if (smart.excludeContributors.length) parts.push(`${smart.excludeContributors.length} excluded`);
+      return parts.join(' · ');
+    }
   }
 }

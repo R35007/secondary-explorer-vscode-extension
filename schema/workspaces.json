@@ -589,6 +589,99 @@
                               "markdownDescription": "Skip files ignored by `.gitignore`."
                             }
                           }
+                        },
+                        {
+                          "type": "object",
+                          "title": "Top contributors",
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "topContributors",
+                              "description": "Contributors with the most commits in the Git repository at `basePath`, grouped by email. Expand a contributor to see their commits and the files each commit changed."
+                            },
+                            "level": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100,
+                              "default": 5,
+                              "description": "How many contributors to show. Defaults to 5."
+                            },
+                            "timeline": {
+                              "type": "string",
+                              "default": "allTime",
+                              "enum": [
+                                "thisWeek",
+                                "lastWeek",
+                                "thisMonth",
+                                "lastMonth",
+                                "thisYear",
+                                "lastYear",
+                                "thisQuarter",
+                                "lastQuarter",
+                                "thisYearQ1",
+                                "thisYearQ2",
+                                "thisYearQ3",
+                                "thisYearQ4",
+                                "lastYearQ1",
+                                "lastYearQ2",
+                                "lastYearQ3",
+                                "lastYearQ4",
+                                "allTime"
+                              ],
+                              "markdownDescription": "Period to count commits in, by author date. Quarters are calendar quarters (Q1 is January to March). Defaults to `allTime`."
+                            },
+                            "messagePattern": {
+                              "type": "string",
+                              "default": "*",
+                              "markdownDescription": "Only count commits whose message subject matches this glob. `*` matches any text, case is ignored. For example `fix*` or `*login*`. Defaults to `*`."
+                            },
+                            "merges": {
+                              "type": "string",
+                              "default": "exclude",
+                              "enum": [
+                                "exclude",
+                                "include",
+                                "only"
+                              ],
+                              "description": "Whether merge commits are excluded, included, or the only commits counted. Defaults to exclude."
+                            },
+                            "branch": {
+                              "type": "string",
+                              "default": "HEAD",
+                              "markdownDescription": "Branch to read commits from: `HEAD` for the current branch, `--all` for every branch, or a branch name. Defaults to `HEAD`."
+                            },
+                            "weekStartsOn": {
+                              "type": "string",
+                              "default": "monday",
+                              "enum": [
+                                "monday",
+                                "sunday"
+                              ],
+                              "description": "First day of the week for the week timelines. Defaults to monday."
+                            },
+                            "commitPageSize": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 500,
+                              "default": 50,
+                              "description": "How many commits are listed under a contributor before a Show more row appears. Defaults to 50."
+                            },
+                            "includeContributors": {
+                              "type": "array",
+                              "items": { "type": "string" },
+                              "default": [],
+                              "markdownDescription": "Only count these contributors. Each entry is an email or a name, matched case-insensitively; `*` and `?` are wildcards (for example `*@company.com`). Leave empty to include everyone. `excludeContributors` wins when a contributor matches both."
+                            },
+                            "excludeContributors": {
+                              "type": "array",
+                              "items": { "type": "string" },
+                              "default": [],
+                              "markdownDescription": "Never count these contributors. Each entry is an email or a name, matched case-insensitively; `*` and `?` are wildcards (for example `*[bot]*`). Takes priority over `includeContributors`. The **Exclude Contributor** context menu adds the email here."
+                            }
+                          }
                         }
                       ],
                       "defaultSnippets": [
@@ -667,6 +760,15 @@
                             "kind": "missingCompanion",
                             "source": "**/*.{ts,tsx}",
                             "companion": "{name}.test.{ext}"
+                          }
+                        },
+                        {
+                          "label": "Top contributors",
+                          "body": {
+                            "kind": "topContributors",
+                            "level": 5,
+                            "timeline": "thisYear",
+                            "messagePattern": "*"
                           }
                         }
                       ]

@@ -4,6 +4,10 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { Commands, defaultExclude, defaultInclude, NO_TAGS } from './constants';
 import { Settings, NormalizedPaths, InvalidRoot } from './Settings';
+import { buildCommitFileUri } from './providers/commitUri';
+import { contributorLabel } from './smart/contributors';
+import type { CommitInfo, Contributor } from './smart/contributors';
+import type { ChangedFile } from './smart/gitLog';
 import { describeSmart, smartKindIcon } from './smart/parse';
 import { relativeTo } from './smart/pathUtil';
 import type { ResolvedSmart } from './smart/types';
@@ -16,6 +20,19 @@ import { readCurrentBranch } from './utils/worktree';
 import { buildDisplayVars, DisplayPosition, evaluateDisplayName, hasDisplayName } from './utils/displayName';
 
 const reportedDisplayErrors = new Set<string>();
+
+export type VirtualRow =
+  | { kind: 'contributor'; repoRoot: string; contributor: Contributor }
+  | { kind: 'commit'; repoRoot: string; commit: CommitInfo }
+  | { kind: 'commitFile'; repoRoot: string; commit: CommitInfo; file: ChangedFile }
+  /** A folder inside a commit's file tree; `files` are all the files of the commit and `dir` ends with `/`. */
+  | { kind: 'commitFolder'; repoRoot: string; commit: CommitInfo; files: ChangedFile[]; dir: string }
+  | { kind: 'showMore'; repoRoot: string; contributor: Contributor; remaining: number };
+
+const CHANGE_STATUS_LABELS: Record<string, string> = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', C: 'Copied', T: 'Type changed' };
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const formatCommitDate = (ms: number) => new Date(ms).toLocaleDateString();
 
 export type SmartMessageLevel = 'info' | 'warning' | 'error';
 
@@ -91,6 +108,8 @@ export class FSItem extends vscode.TreeItem {
   baseTooltip?: string | vscode.MarkdownString;
   hasPreviewedTooltip = false;
   isMessage = false;
+  /** Set on the rows of a Top Contributors smart folder; they are message rows that carry their Git data. */
+  virtual?: VirtualRow;
   /** True for a configured root whose path is missing; it is a message row that still knows its `rootIndex`. */
   isInvalidRoot = false;
 
@@ -395,6 +414,112 @@ export class FSItem extends vscode.TreeItem {
 
   static createMessage(text: string, level: SmartMessageLevel, parent?: FSItem, tooltip?: string): FSItem {
     return new FSItem({ message: { text, level, tooltip } }, parent);
+  }
+
+  /**
+   * Virtual rows are built as message rows so every feature that skips messages (tags, drag and drop, file operations)
+   * skips them too; they then override how they look and behave.
+   */
+  private static createVirtual(virtual: VirtualRow, label: string, parent: FSItem, idPart: string, collapsible: vscode.TreeItemCollapsibleState): FSItem {
+    const item = new FSItem({ message: { text: label, level: 'info' } }, parent);
+    item.virtual = virtual;
+    item.collapsibleState = collapsible;
+    item.id = `${parent.id ?? 'virtual'}>${idPart}`;
+    return item;
+  }
+
+  static createContributor(contributor: Contributor, repoRoot: string, rangeLabel: string, parent: FSItem): FSItem {
+    const item = FSItem.createVirtual(
+      { kind: 'contributor', repoRoot, contributor },
+      contributorLabel(contributor),
+      parent,
+      `c:${contributor.key}`,
+      vscode.TreeItemCollapsibleState.Collapsed,
+    );
+    const commits = plural(contributor.count, 'commit');
+    item.contextValue = 'contributor';
+    item.iconPath = new vscode.ThemeIcon('account');
+    item.description = `${contributor.email} · ${commits}`;
+    item.tooltip = [
+      contributor.names.join(', '),
+      contributor.email,
+      `${commits} · ${rangeLabel}`,
+      `First ${formatCommitDate(contributor.firstMs)} · Last ${formatCommitDate(contributor.lastMs)}`,
+    ].join('\n');
+    item.accessibilityInformation = { label: `${contributorLabel(contributor)}, ${contributor.email}, ${commits}` };
+    return item;
+  }
+
+  static createCommit(commit: CommitInfo, repoRoot: string, parent: FSItem): FSItem {
+    const item = FSItem.createVirtual(
+      { kind: 'commit', repoRoot, commit },
+      commit.subject || '(no message)',
+      parent,
+      `m:${commit.sha}`,
+      vscode.TreeItemCollapsibleState.Collapsed,
+    );
+    const shortSha = commit.sha.slice(0, 7);
+    item.contextValue = 'contributorCommit';
+    item.iconPath = new vscode.ThemeIcon('git-commit');
+    item.description = `${formatCommitDate(commit.timeMs)} · ${shortSha}`;
+    item.tooltip = `${commit.subject}\n\n${commit.name} <${commit.email}>\n${new Date(commit.timeMs).toLocaleString()}\n${commit.sha}\n${repoRoot}`;
+    item.accessibilityInformation = { label: `Commit ${commit.subject}, ${formatCommitDate(commit.timeMs)}, ${shortSha}` };
+    return item;
+  }
+
+  static createCommitFile(file: ChangedFile, commit: CommitInfo, repoRoot: string, parent: FSItem): FSItem {
+    const item = FSItem.createVirtual(
+      { kind: 'commitFile', repoRoot, commit, file },
+      path.posix.basename(file.path),
+      parent,
+      `f:${file.path}`,
+      vscode.TreeItemCollapsibleState.None,
+    );
+    const status = CHANGE_STATUS_LABELS[file.status] ?? file.status;
+    const renamed = file.oldPath ? ` (from ${file.oldPath})` : '';
+    item.contextValue = 'contributorFile';
+    // The file icon comes from the icon theme, through the name and extension of this URI
+    item.iconPath = undefined;
+    item.resourceUri = buildCommitFileUri({ repoRoot, revision: commit.sha, filePath: file.path });
+    item.description = status;
+    item.tooltip = `${file.path}${renamed}\n${status} in ${commit.sha.slice(0, 7)}`;
+    item.accessibilityInformation = { label: `${file.path}, ${status}` };
+    item.command = { command: Commands.OpenCommitFile, title: 'Open File at This Commit', arguments: [item] };
+    return item;
+  }
+
+  /** `parentDir` is the folder row above (or an empty string); the label is the path below it, so single-child chains read as one row. */
+  static createCommitFolder(dir: string, parentDir: string, files: ChangedFile[], commit: CommitInfo, repoRoot: string, parent: FSItem): FSItem {
+    const name = dir.slice(parentDir.length).replace(/\/$/, '');
+    const item = FSItem.createVirtual(
+      { kind: 'commitFolder', repoRoot, commit, files, dir },
+      name,
+      parent,
+      `d:${dir}`,
+      vscode.TreeItemCollapsibleState.Collapsed,
+    );
+    const count = plural(files.filter((file) => file.path.startsWith(dir)).length, 'file');
+    item.contextValue = 'contributorFolder';
+    item.iconPath = vscode.ThemeIcon.Folder;
+    item.description = count;
+    item.tooltip = `${dir}\n${count} changed in ${commit.sha.slice(0, 7)}`;
+    item.accessibilityInformation = { label: `Folder ${dir}, ${count}` };
+    return item;
+  }
+
+  static createShowMore(contributor: Contributor, repoRoot: string, remaining: number, parent: FSItem): FSItem {
+    const item = FSItem.createVirtual(
+      { kind: 'showMore', repoRoot, contributor, remaining },
+      `Show more commits (${remaining} remaining)`,
+      parent,
+      'more',
+      vscode.TreeItemCollapsibleState.None,
+    );
+    item.contextValue = 'contributorMore';
+    item.iconPath = new vscode.ThemeIcon('ellipsis');
+    item.tooltip = `Show more commits by ${contributorLabel(contributor)}`;
+    item.command = { command: Commands.ShowMoreCommits, title: 'Show More Commits', arguments: [item] };
+    return item;
   }
 
   /** Builds a row for a configured root that cannot be shown, so it can be fixed or removed. `idScope` keeps ids unique across tag groups. */

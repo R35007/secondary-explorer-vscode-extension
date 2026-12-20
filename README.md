@@ -12,7 +12,7 @@ Secondary Explorer adds a dedicated file browser to VS Code for folders and file
 
 - 📁 **Secondary Explorer View**: Manage folders and files in a dedicated sidebar outside the default Explorer.
 - 🏷️ **Tagging, Grouping, and Custom Display**: Organize roots with tags, custom names, descriptions, tooltips, and icons.
-- 🔮 **Smart Folders**: Roots defined by a query: recently modified or opened files, Git changes, files containing text, or large files.
+- 🔮 **Smart Folders**: Roots defined by a query: recently modified or opened files, Git changes, files containing text, large files, or the top contributors of a Git repository.
 - 🧲 **Filtered Folders**: Click the filter icon on any folder and pick include patterns (such as `*.md` and `*.test.tsx`) and exclude patterns to show only the matching files.
 - 💾 **Saved Workspaces**: Save paths, tags and view settings under a name and switch between them from a view below the explorer.
 - 🔀 **Flexible Views and Filtering**: Switch between tree and list modes, apply include and exclude patterns, and control empty-directory visibility.
@@ -442,6 +442,7 @@ Add a `smart` property to a `secondaryExplorer.paths` entry to show the files th
 | `recentlyCreated`    | `since` (default `24h`), `limit` (default 50), `respectGitignore`, `useGitHistory`                                | Files created in the time window, newest first                                                                     |
 | `olderThan`          | `days` (number above 0), `limit` (default 200), `respectGitignore`                                                | Files not modified for `days` days, oldest first                                                                   |
 | `missingCompanion`   | `source` (glob), `companion` (name template with `{name}` and `{ext}`), `limit` (default 200), `respectGitignore` | Source files without a companion file in the same folder                                                           |
+| `topContributors`    | `level` (default 5), `timeline` (default `allTime`), `messagePattern` (default `*`), `merges`, `branch`, `weekStartsOn`, `commitPageSize` | Contributors with the most commits in the Git repository at `basePath`, grouped by author email                    |
 
 ```jsonc
 {
@@ -478,6 +479,12 @@ Add a `smart` property to a `secondaryExplorer.paths` entry to show the files th
 - `respectGitignore` skips files ignored by `.gitignore` files in `basePath`, its parent folders up to the repository root, and nested folders. Global ignore files and `.git/info/exclude` are not read, and ignored folders are still walked unless they are in `exclude`.
 - `recentlyModified`, `recentlyCreated` and `olderThan` depend on the current time, so use `Refresh Smart Folder` to re-evaluate them when no file has changed.
 - Smart folders refresh automatically (debounced) when files, Git state, or the recently opened list change.
+- `topContributors` lists contributors instead of files and refreshes only with `Refresh Smart Folder`, `Refresh` or an options change, so it does not re-read the Git history on every save. `basePath` must be inside a Git repository. Expand a contributor for their commits (message, date, short hash; the copy icon on a commit copies its hash), expand a commit for the files it changed as a folder tree (folders that only contain one folder are shown as one row, like `apps/devspace/src`), and click a file to open it read-only as it was in that commit (a deleted file opens from the parent commit). Right-click for **Copy Email** and **Copy Commit Hash**; the copy icons on a contributor and on a commit do the same.
+  - `timeline`: `thisWeek`, `lastWeek`, `thisMonth`, `lastMonth`, `thisYear`, `lastYear`, `thisQuarter`, `lastQuarter`, `thisYearQ1`..`thisYearQ4`, `lastYearQ1`..`lastYearQ4`, `allTime`. Quarters are calendar quarters (Q1 is January to March) and dates use the commit author date in local time. `weekStartsOn` is `monday` (default) or `sunday`.
+  - `messagePattern` is a case-insensitive glob matched against the whole commit subject: `*` matches anything, `fix*` commits starting with "fix", `*login*` commits that mention "login".
+  - `merges` is `exclude` (default), `include` or `only`. `branch` is `HEAD` (default), `--all` or a branch name. `commitPageSize` (default 50) sets how many commits show before **Show more commits**. Names and emails follow the repository's `.mailmap`. At most the 200,000 most recent commits are scanned.
+  - `includeContributors` and `excludeContributors` are lists of emails or names (case-insensitive, `*` and `?` are wildcards, e.g. `"*@company.com"` or `"*[bot]*"`). By default everyone is included. When `includeContributors` is not empty only matching contributors are counted, and `excludeContributors` always wins over it. The filter runs before the `level` cut, so the top N is taken from the remaining contributors. Right-click a contributor and choose **Exclude Contributor** to add their email to `excludeContributors`; remove the entry in settings to bring them back.
+  - When you add the folder, the first choice is the workspace folder(s), followed by **Browse...** to pick another folder.
 - Add an optional `id` to keep the tags of a smart folder when you rename or reorder it.
 
 ### Worktree folders

@@ -7,6 +7,7 @@ import { olderThanQuery } from './olderThan';
 import { recentlyCreatedQuery } from './recentlyCreated';
 import { recentlyModifiedQuery } from './recentlyModified';
 import { recentlyOpenedQuery } from './recentlyOpened';
+import { topContributorsQuery } from './topContributors';
 
 /** Typed so that adding a `SmartKind` without a query is a compile error. */
 const registry: { [K in SmartKind]: SmartQuery<K> } = {
@@ -20,6 +21,7 @@ const registry: { [K in SmartKind]: SmartQuery<K> } = {
   recentlyCreated: recentlyCreatedQuery,
   olderThan: olderThanQuery,
   missingCompanion: missingCompanionQuery,
+  topContributors: topContributorsQuery,
 };
 
 export function runSmartQuery(root: SmartRoot, cfg: ResolvedSmart, deps: SmartDeps, ctx: QueryContext): Promise<QueryOutcome> {
