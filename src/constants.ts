@@ -37,6 +37,8 @@ export enum Commands {
   OpenFile = 'secondary-explorer.openFile',
   OpenToTheSide = 'secondary-explorer.openToTheSide',
   OpenInTerminal = 'secondary-explorer.openInTerminal',
+  RunActionItem = 'secondary-explorer.runActionItem',
+  ConfigureActionItem = 'secondary-explorer.configureActionItem',
   OpenFolderInNewWindow = 'secondary-explorer.openFolderInNewWindow',
   OpenRootInNewWindow = 'secondary-explorer.openRootInNewWindow',
   OpenWorkspaceInCurrentWindow = 'secondary-explorer.openWorkspaceInCurrentWindow',

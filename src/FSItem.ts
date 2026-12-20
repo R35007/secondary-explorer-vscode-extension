@@ -19,6 +19,7 @@ import { getEmojiAssetUri } from './utils/emoji';
 import { readCurrentBranch } from './utils/worktree';
 import { clipboardLabel, countLines, formatCopiedAge } from './utils/clipboardHistory';
 import { buildDisplayVars, DisplayPosition, evaluateDisplayName, hasDisplayName } from './utils/displayName';
+import { ActionItem, ActionRoot, appliesTo, relativeForMatching } from './utils/actionItem';
 
 const reportedDisplayErrors = new Set<string>();
 
@@ -60,6 +61,10 @@ export type FSItemProps = {
   icon?: string;
   fileDisplayName?: string;
   folderDisplayName?: string;
+  /** Action items of the containing root, inherited by every child. */
+  actionItems?: ActionItem[];
+  /** The root that holds `actionItems`; set by the root row and inherited by its children. */
+  actionRoot?: ActionRoot;
   /** Summary of the include/exclude patterns of a filtered root; only used for roots. */
   filterSummary?: string;
   /** True for a root that can be switched between Git worktrees; only used for roots. */
@@ -92,6 +97,8 @@ export class FSItem extends vscode.TreeItem {
   itemsSortBy?: ItemsSortBy;
   fileDisplayName?: string;
   folderDisplayName?: string;
+  actionItems?: ActionItem[];
+  actionRoot?: ActionRoot;
   /** Position among the sibling folders, set when display names are applied; files use their parent's. */
   folderIndex = 0;
   /** Only these numbers are kept from the file stats to limit memory use. */
@@ -150,6 +157,8 @@ export class FSItem extends vscode.TreeItem {
       icon,
       fileDisplayName,
       folderDisplayName,
+      actionItems,
+      actionRoot,
       filterSummary,
       worktree,
       gitRepos,
@@ -282,6 +291,17 @@ export class FSItem extends vscode.TreeItem {
           : 'folder';
     if (isFile && isCodeWorkspaceFile(normalizedBasePath)) this.contextValue += '.workspace';
 
+    this.actionItems = actionItems;
+    this.actionRoot = isRoot ? { basePath: normalizedBasePath, name: itemLabel } : actionRoot;
+    const applicableActions = this.getApplicableActions(isFile ? 'file' : 'folder', isRoot, normalizedBasePath);
+    if (applicableActions.length) {
+      this.contextValue += '.action';
+      // The play icon's tooltip is its static command title, so the configured names go in the row tooltip instead
+      if (typeof this.tooltip === 'string') {
+        this.tooltip += `\nRun: ${applicableActions.map((action) => action.name ?? action.command).join(', ')}`;
+      }
+    }
+
     this.parent = parent;
     this.rootIndex = rootIndex;
     this.isTag = false;
@@ -310,6 +330,13 @@ export class FSItem extends vscode.TreeItem {
       };
       this.resourceUri = vscode.Uri.file(normalizedBasePath);
     }
+  }
+
+  /** The action items of the containing root that apply to this item. */
+  getApplicableActions(kind: 'file' | 'folder' = this.type, isRoot = this.isRoot, fsPath = this.basePath): ActionItem[] {
+    if (!this.actionItems?.length || !this.actionRoot) return [];
+    const relPath = relativeForMatching(this.actionRoot, { path: fsPath, kind, isRoot });
+    return this.actionItems.filter((action) => appliesTo(action, kind, relPath));
   }
 
   /**
@@ -360,7 +387,7 @@ export class FSItem extends vscode.TreeItem {
     const normalized = normalizePath(fsPath);
     const container = Settings.getContainingRoot(normalized);
     const options = container
-      ? { ...container }
+      ? { ...container, actionRoot: { basePath: container.basePath, name: container.name } }
       : { include: getFormattedPatternPaths(defaultInclude), exclude: getFormattedPatternPaths(defaultExclude) };
     return new FSItem({ ...options, basePath: normalized, name: path.basename(normalized), isRoot: false, rootIndex: -1 }, parent);
   }

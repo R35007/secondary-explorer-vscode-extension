@@ -8,6 +8,24 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- `actionItem` path option. Adds a play icon to matching files and folders that runs a command such as `node ${fileName}` in the terminal. Supports path variables, `cwd`, `args`, `env`, `envFile`, `include` and `exclude`, a new or reused terminal, and several actions per path.
+  - Example that shows the icon only on Jest test files:
+
+    ```json
+    {
+      "name": "Run Jest test",
+      "command": "npx jest",
+      "args": ["--config", "libs/core/jest.config.ts", "--runTestsByPath", "${filePath}"],
+      "target": "file",
+      "include": ["*.test.ts", "*.test.tsx"],
+      "cwd": "${rootPath}",
+      "terminal": "reuse",
+      "terminalName": "Jest"
+    }
+    ```
+
+  - The settings schema and the saved workspaces schema now offer this example.
+  - **Configure Action Item...** in the context menu of a root asks for the name, command, arguments, target, include, exclude and working directory, and saves the result. A new action starts with the Jest example as its values.
 - **Clipboard History** smart folder. Lists the text you copied, newest first.
   - Click an item to paste it at the cursor. The copy icon copies it again and the trash icon deletes it. The icon on the folder clears the history, and another one pauses or resumes capturing.
   - When the whole text of a file is copied, the item shows the file name with its extension.

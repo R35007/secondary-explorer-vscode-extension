@@ -13,6 +13,7 @@ A second file explorer for VS Code. Keep notes, reference material, assets, gene
 - 📁 **Dedicated view**: Browse any folder or file outside your workspace.
 - 🏷️ **Tags and grouping**: Organize roots with tags, custom names, descriptions, tooltips and icons.
 - 🧲 **Filters**: Show only the files you need with `include` and `exclude` globs.
+- ▶️ **Action items**: Configurable play icons that run a terminal command, such as a Jest test, on matching files or folders.
 - 🔮 **Smart folders**: Roots defined by a query, such as recent files, Git changes, text matches or top contributors.
 - 💾 **Saved workspaces**: Save and switch between named sets of paths, tags and view settings.
 - 🌿 **Git aware**: Switch worktrees or repositories, and dim files ignored by Git.
@@ -40,46 +41,112 @@ All settings use the `secondaryExplorer.*` namespace.
 ```jsonc
 {
   "secondaryExplorer.paths": [
-    // Simple paths
+    // Simple paths (a string is a folder or file path; variables are supported)
     "${workspaceFolder}",
     "${workspaceFolders[0]:Docs}/docs",
     "${userHome}/notes",
     "C:/path/to/folder",
 
-    // Rich objects
+    // Display: name, description, tooltip and icon (product icon name, emoji ID or absolute SVG/PNG path)
     {
       "basePath": "${workspaceFolder}",
       "name": "Project Docs",
       "description": "Documentation and guides",
+      "tooltip": "All project documentation",
       "icon": "book",
+      // Filters: include picks what to show, exclude then removes matches
       "include": ["**/*.{md,markdown,txt}"],
       "exclude": ["node_modules", "dist"],
     },
+
+    // View options per root: list or tree, sorting, details and labels
     {
       "basePath": "${userHome}/Downloads",
       "name": "Downloads",
-      "viewAsList": true,
-      "itemDetails": "${size} · ${modified}",
-      "itemsSortBy": "modified",
+      "viewAsList": true, // flat list instead of a tree
+      "showEmptyDirectories": false, // per-root override
+      "itemsSortBy": "modified", // name | modified | size | type
+      "sortOrderPattern": ["*.pdf", "*.zip"], // these patterns are listed first
+      "itemDetails": "${size} · ${modified}", // text shown next to each item
+      "fileDisplayName": "${dirname}_${name}${dotExt}", // label only; files are never renamed
+      "folderDisplayName": "${folderIndex + 1}. ${name}",
+      "hidden": false, // true hides the root without removing it
     },
-    // Smart folder: files changed in the last 24 hours
+
+    // Action items: a play icon that runs a command (one object or an array)
+    {
+      "basePath": "${userHome}/Workspace/my-app",
+      "include": ["libs/core/src/lib/components/**/*.test.{ts,tsx}"],
+      "actionItem": {
+        "name": "Run Jest test",
+        "command": "npx jest",
+        "args": ["--config", "libs/core/jest.config.ts", "--runTestsByPath", "${filePath}"],
+        "target": "file", // file | folder | both
+        "include": ["*.test.ts", "*.test.tsx"], // items that get the icon
+        "exclude": ["**/node_modules/**"],
+        "cwd": "${rootPath}",
+        "env": { "NODE_ENV": "test" },
+        "envFile": [".env"],
+        "terminal": "reuse", // new | reuse
+        "terminalName": "Jest",
+        "focus": true,
+      },
+    },
+
+    // Smart folders: files that match a query instead of folder contents
     {
       "basePath": "${workspaceFolder}",
       "name": "Today's Work",
       "icon": "history",
+      // kind: recentlyModified | recentlyCreated | recentlyOpened | olderThan | largerThan | contains |
+      //       gitUnStagedChanges | gitStagedChanges | gitConflicts | missingCompanion | topContributors
       "smart": { "kind": "recentlyModified", "since": "24h", "limit": 50 },
     },
+    {
+      "basePath": "${workspaceFolder}",
+      "name": "TODOs",
+      "smart": { "kind": "contains", "pattern": "TODO|FIXME", "isRegex": true, "caseSensitive": false },
+    },
+    { "name": "Clipboard History", "smart": { "kind": "clipboardHistory", "limit": 100 } },
+    {
+      "basePath": "${userHome}/workspaces/repo1",
+      "smart": { "kind": "gitRepos", "gitBaseFolders": "${userHome}/workspaces", "maxDepth": 5 },
+    },
   ],
+
+  // Tags: tag name -> paths (files or folders)
   "secondaryExplorer.tags": {
     "📚 Reference": ["${userHome}/notes", "${workspaceFolder}/docs"],
     "⭐ Favorite": ["${workspaceFolder}/package.json"],
   },
-  "secondaryExplorer.groupByTags": true,
-  "secondaryExplorer.viewAsList": false,
+
+  // Tree and grouping
+  "secondaryExplorer.groupByTags": true, // group roots into tag folders
+  "secondaryExplorer.showUntaggedAtRoot": false, // keep untagged roots at the top level
+  "secondaryExplorer.viewAsList": false, // flat list instead of a tree
   "secondaryExplorer.showEmptyDirectories": false,
-  "secondaryExplorer.deleteBehavior": "recycleBin",
-  "secondaryExplorer.rootPathSortOrder": "foldersFirst",
+  "secondaryExplorer.showInvalidPaths": true, // list missing paths as invalid
+  "secondaryExplorer.autoReveal": false, // select the active editor's file in the view
+
+  // Adding paths and saving
+  "secondaryExplorer.useAbsolutePath": false, // absolute paths instead of workspace variables
+  "secondaryExplorer.addFoldersOnly": false, // adding a file adds its parent folder
+  "secondaryExplorer.saveTarget": "once", // always | once | global | workspace
+
+  // Sorting
+  "secondaryExplorer.rootPathSortOrder": "foldersFirst", // default | filesFirst | foldersFirst | mixed
   "secondaryExplorer.itemsSortOrderPattern": ["*.instructions.md", "*.prompt.md", "*.md"],
+  "secondaryExplorer.itemsSortBy": "name", // name | modified | size | type
+
+  // Item details and previews
+  "secondaryExplorer.itemDetails": "${size} - ${modified}",
+  "secondaryExplorer.itemDetailsVisibility": "hide", // auto | show | hide
+  "secondaryExplorer.hoverPreview": "off", // off | images | all
+
+  // File operations
+  "secondaryExplorer.deleteBehavior": "recycleBin", // alwaysAsk | recycleBin | permanent
+  "secondaryExplorer.undoHistoryDepth": 20, // 1-100
+  "secondaryExplorer.bulkRename.requireExtensionInPattern": false,
 }
 ```
 
@@ -109,6 +176,7 @@ On macOS, use `${userHome}` instead of `~`.
 | `secondaryExplorer.showInvalidPaths`                     | Lists missing paths as invalid (default `true`). `false` ignores them.                  |
 | `secondaryExplorer.useAbsolutePath`                      | Adds absolute paths instead of workspace-relative variables.                            |
 | `secondaryExplorer.addFoldersOnly`                       | Adding a file stores its parent folder instead.                                         |
+| `secondaryExplorer.autoReveal`                           | Selects the active editor's file in the view (default `false`).                         |
 | `secondaryExplorer.saveTarget`                           | Where changes are saved: `always` ask, ask `once` per session, `global` or `workspace`. |
 | `secondaryExplorer.deleteBehavior`                       | `alwaysAsk`, `recycleBin` or `permanent`.                                               |
 | `secondaryExplorer.rootPathSortOrder`                    | Root order: `default`, `filesFirst`, `foldersFirst` or `mixed`.                         |
@@ -138,6 +206,7 @@ On macOS, use `${userHome}` instead of `~`.
 | `itemsSortBy`          | Per-root sort                                                  |
 | `fileDisplayName`      | Label pattern for nested files                                 |
 | `folderDisplayName`    | Label pattern for nested folders                               |
+| `actionItem`           | Command to run from a play icon on matching items              |
 | `smart`                | Query that makes the root a smart folder                       |
 | `id`                   | Stable id of a smart folder, used to keep its tags             |
 
@@ -394,6 +463,50 @@ These work when the Secondary Explorer view is focused.
 - Each `${...}` can hold a JavaScript expression, such as `${dirname.toUpperCase()}`.
 - A failing or empty pattern logs a warning and the real name is shown.
 - Sorting and renaming use the real name. Search and quick filter match both names.
+
+### Run actions
+
+`actionItem` adds a play icon to matching items. Clicking it runs a command in the integrated terminal. Give one object or an array. With several actions, the icon asks which one to run. Smart folders and tag rows do not get the icon.
+
+```jsonc
+"actionItem": {
+  "name": "Run with Node",
+  "command": "node ${fileName}",
+  "target": "file",              // file (default), folder or both
+  "include": ["**/*.js"],
+  "exclude": ["**/node_modules/**"],
+  "cwd": "${workspaceFolder}",    // default: ${folderPath}
+  "args": ["--inspect"],
+  "env": { "NODE_ENV": "dev" },
+  "envFile": [".env"],
+  "terminal": "new",             // new (default) or reuse
+  "terminalName": "Node",
+  "focus": true
+}
+```
+
+Example: a play icon on Jest test files only, running the clicked file.
+
+```jsonc
+"actionItem": {
+  "name": "Run Jest test",
+  "command": "npx jest",
+  "args": ["--config", "libs/core/jest.config.ts", "--runTestsByPath", "${filePath}"],
+  "target": "file",
+  "include": ["*.test.ts", "*.test.tsx"],
+  "cwd": "${rootPath}",
+  "terminal": "reuse",
+  "terminalName": "Jest"
+}
+```
+
+- Right-click a root and choose **Configure Action Item...** to set an action without editing JSON. It asks for the name, command, arguments, target, include, exclude and working directory in turn. A new action starts with the Jest example above as its values, so edit them as you go. On a root that already has actions you can edit one or add another.
+- Variables: `${filePath}`, `${fileName}`, `${fileBaseName}`, `${fileExt}`, `${fileRelativePath}`, `${fileWorkspaceRelativePath}`, `${folderPath}`, `${folderName}`, `${folderRelativePath}`, `${folderWorkspaceRelativePath}`, `${rootPath}`, `${rootName}`, `${workspaceFolder}`, `${workspaceFolderName}`, `${workspaceFolderBasename}`, `${userHome}`, `${pathSeparator}` and `${env:NAME}`.
+- `file...` variables are empty for folders, and the action then shows an error.
+- Values are quoted for the terminal shell automatically, so do not add quotes around a variable.
+- `include` and `exclude` are relative to the path. The root folder itself is decided by `target`.
+- A relative `cwd` or `envFile` resolves against `${workspaceFolder}`.
+- Actions run with the permissions of your terminal. Only add commands you trust, especially in workspace settings.
 
 ### Quick view actions
 

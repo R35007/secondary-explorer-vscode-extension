@@ -20,6 +20,7 @@ import { assignSmartKeys } from './smart/smartKey';
 import { hasDisplayName } from './utils/displayName';
 import { describeFilters, isFilteredEntry, normalizePatterns } from './utils/filteredFolder';
 import { hasGitEntry } from './utils/worktree';
+import { ActionItem, ActionItemSetting, parseActionItems } from './utils/actionItem';
 import { GitReposConfig, isGitReposConfig, resolveMaxDepth } from './utils/gitRepos';
 import type { ResolvedSmart, SmartConfig } from './smart/types';
 
@@ -43,6 +44,8 @@ export type UserPaths = {
   icon?: string;
   /** Pattern for how nested files are labelled, e.g. `${dirname}_${name}${dotExt}`. Display only; unset shows the file name. */
   fileDisplayName?: string;
+  /** Terminal command(s) run from a play icon on the files and folders of this root. */
+  actionItem?: ActionItemSetting | ActionItemSetting[];
   /** Pattern for how nested folders are labelled. Display only; unset shows the folder name. */
   folderDisplayName?: string;
 };
@@ -75,6 +78,8 @@ export type NormalizedPaths = {
   icon?: string;
   fileDisplayName?: string;
   folderDisplayName?: string;
+  /** Validated action items; unset when the root has none. */
+  actionItems?: ActionItem[];
 };
 
 /** A configured root that cannot be shown because its path is missing or cannot be resolved. */
@@ -385,7 +390,14 @@ export class Settings {
             worktree: hasGitEntry(basePath),
           };
         }
-        const { tags: _legacyTags, smart: rawSmart, id: rawId, worktree: _legacyWorktree, ...pathProps } = p as UserPaths & { tags?: unknown; worktree?: unknown };
+        const {
+          tags: _legacyTags,
+          smart: rawSmart,
+          id: rawId,
+          worktree: _legacyWorktree,
+          actionItem: rawActionItem,
+          ...pathProps
+        } = p as UserPaths & { tags?: unknown; worktree?: unknown };
         const smartKey = smartKeys.get(index);
         // A clipboard history has no folder, but a root still needs an existing base path
         const isClipboardHistory = (rawSmart as { kind?: unknown } | undefined)?.kind === 'clipboardHistory';
@@ -443,6 +455,7 @@ export class Settings {
           itemsSortBy: parseOverride(p.itemsSortBy, isItemsSortBy, 'itemsSortBy', basePath),
           fileDisplayName: hasDisplayName(p.fileDisplayName) ? p.fileDisplayName : undefined,
           folderDisplayName: hasDisplayName(p.folderDisplayName) ? p.folderDisplayName : undefined,
+          actionItems: smartKey ? undefined : parseActions(rawActionItem, basePath),
           include: ([] as string[]).concat(p.include || defaultInclude).filter(Boolean).map((pattern) => {
             if (/^[^/\\*?[\]{}()!+@]+$/.test(pattern) && pattern !== '.' && pattern !== '..') {
               const candidate = path.join(basePath, pattern);
@@ -485,6 +498,11 @@ function parseOverride<T>(value: unknown, isValid: (v: unknown) => v is T, key: 
   if (isValid(value)) return value;
   logOnce(`Invalid "${key}" value ${JSON.stringify(value)} for "${basePath}"; using the global setting.`);
   return undefined;
+}
+
+function parseActions(raw: unknown, basePath: string): ActionItem[] | undefined {
+  const actions = parseActionItems(raw, (message) => logOnce(`"${basePath}": ${message}`));
+  return actions.length ? actions : undefined;
 }
 
 const loggedOnce = new Set<string>();

@@ -180,6 +180,238 @@
                       ],
                       "markdownDescription": "How nested folders of this group are labelled in the tree. Only the label changes; folders are never renamed. Leave unset to show the folder name. Not applied to the group itself. Variables: `dirname` (parent folder name), `name` (folder name), `folderIndex` (position among the sibling folders, from 0) and `depth` (from 0). File-only variables (`ext`, `dotExt`, `fileIndex`) are empty. A pattern that fails or is empty falls back to the folder name."
                     },
+                    "actionItem": {
+                      "markdownDescription": "Shows a play icon on matching items that runs a command in the terminal. Give one action object or an array of them (the icon then asks which one to run). `command`, `args`, `cwd`, `env`, `envFile` and `terminalName` accept variables: `${filePath}`, `${fileName}`, `${fileBaseName}`, `${fileExt}`, `${fileRelativePath}`, `${fileWorkspaceRelativePath}` (file items only), `${folderPath}`, `${folderName}`, `${folderRelativePath}`, `${folderWorkspaceRelativePath}`, `${rootPath}`, `${rootName}`, `${workspaceFolder}`, `${workspaceFolderName}`, `${workspaceFolderBasename}`, `${userHome}`, `${pathSeparator}` and `${env:NAME}`. Actions run with the permissions of your terminal, so only add commands you trust.",
+                      "examples": [
+                        {
+                          "name": "Run Jest test",
+                          "command": "npx jest",
+                          "args": [
+                            "--config",
+                            "libs/core/jest.config.ts",
+                            "--runTestsByPath",
+                            "${filePath}"
+                          ],
+                          "target": "file",
+                          "include": [
+                            "*.test.ts",
+                            "*.test.tsx"
+                          ],
+                          "cwd": "${rootPath}",
+                          "terminal": "reuse",
+                          "terminalName": "Jest"
+                        }
+                      ],
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "command"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "markdownDescription": "Label shown when several actions apply to one item. Defaults to the command."
+                            },
+                            "command": {
+                              "type": "string",
+                              "examples": [
+                                "node ${fileName}",
+                                "npm run build",
+                                "python ${filePath}"
+                              ],
+                              "markdownDescription": "The command to run, for example `node ${fileName}`. Variables are replaced and quoted for the terminal shell."
+                            },
+                            "args": {
+                              "type": "array",
+                              "items": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "boolean"
+                                ]
+                              },
+                              "markdownDescription": "Extra arguments added after the command. Each one accepts variables and is quoted for the terminal shell."
+                            },
+                            "target": {
+                              "type": "string",
+                              "enum": [
+                                "file",
+                                "folder",
+                                "both"
+                              ],
+                              "default": "file",
+                              "markdownDescription": "Which items get the play icon. A root folder counts as a folder and a root file as a file."
+                            },
+                            "include": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "markdownDescription": "Glob patterns, relative to the path, that an item must match to get the icon. Applies to nested items; the root folder itself is decided by `target`."
+                            },
+                            "exclude": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "markdownDescription": "Glob patterns, relative to the path, of items that must not get the icon."
+                            },
+                            "cwd": {
+                              "type": "string",
+                              "examples": [
+                                "${workspaceFolder}",
+                                "${folderPath}",
+                                "${rootPath}"
+                              ],
+                              "markdownDescription": "Working directory of the terminal. Accepts variables such as `${workspaceFolder}`; a relative path resolves against `${workspaceFolder}`. Defaults to `${folderPath}`."
+                            },
+                            "env": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "boolean"
+                                ]
+                              },
+                              "markdownDescription": "Environment variables for the terminal. Values accept variables."
+                            },
+                            "envFile": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "markdownDescription": "`.env` files whose variables are added to the terminal environment. Values in `env` win."
+                            },
+                            "terminal": {
+                              "type": "string",
+                              "enum": [
+                                "new",
+                                "reuse"
+                              ],
+                              "default": "new",
+                              "markdownDescription": "`new` opens a new terminal on every run. `reuse` runs in a terminal that this action opened earlier with the same name, working directory and environment."
+                            },
+                            "terminalName": {
+                              "type": "string",
+                              "markdownDescription": "Terminal tab name. Accepts variables. Defaults to `name`, then `command`."
+                            },
+                            "focus": {
+                              "type": "boolean",
+                              "default": true,
+                              "markdownDescription": "Whether the terminal takes keyboard focus when the action runs."
+                            }
+                          }
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "command"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "markdownDescription": "Label shown when several actions apply to one item. Defaults to the command."
+                              },
+                              "command": {
+                                "type": "string",
+                                "examples": [
+                                  "node ${fileName}",
+                                  "npm run build",
+                                  "python ${filePath}"
+                                ],
+                                "markdownDescription": "The command to run, for example `node ${fileName}`. Variables are replaced and quoted for the terminal shell."
+                              },
+                              "args": {
+                                "type": "array",
+                                "items": {
+                                  "type": [
+                                    "string",
+                                    "number",
+                                    "boolean"
+                                  ]
+                                },
+                                "markdownDescription": "Extra arguments added after the command. Each one accepts variables and is quoted for the terminal shell."
+                              },
+                              "target": {
+                                "type": "string",
+                                "enum": [
+                                  "file",
+                                  "folder",
+                                  "both"
+                                ],
+                                "default": "file",
+                                "markdownDescription": "Which items get the play icon. A root folder counts as a folder and a root file as a file."
+                              },
+                              "include": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "markdownDescription": "Glob patterns, relative to the path, that an item must match to get the icon. Applies to nested items; the root folder itself is decided by `target`."
+                              },
+                              "exclude": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "markdownDescription": "Glob patterns, relative to the path, of items that must not get the icon."
+                              },
+                              "cwd": {
+                                "type": "string",
+                                "examples": [
+                                  "${workspaceFolder}",
+                                  "${folderPath}",
+                                  "${rootPath}"
+                                ],
+                                "markdownDescription": "Working directory of the terminal. Accepts variables such as `${workspaceFolder}`; a relative path resolves against `${workspaceFolder}`. Defaults to `${folderPath}`."
+                              },
+                              "env": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": [
+                                    "string",
+                                    "number",
+                                    "boolean"
+                                  ]
+                                },
+                                "markdownDescription": "Environment variables for the terminal. Values accept variables."
+                              },
+                              "envFile": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "markdownDescription": "`.env` files whose variables are added to the terminal environment. Values in `env` win."
+                              },
+                              "terminal": {
+                                "type": "string",
+                                "enum": [
+                                  "new",
+                                  "reuse"
+                                ],
+                                "default": "new",
+                                "markdownDescription": "`new` opens a new terminal on every run. `reuse` runs in a terminal that this action opened earlier with the same name, working directory and environment."
+                              },
+                              "terminalName": {
+                                "type": "string",
+                                "markdownDescription": "Terminal tab name. Accepts variables. Defaults to `name`, then `command`."
+                              },
+                              "focus": {
+                                "type": "boolean",
+                                "default": true,
+                                "markdownDescription": "Whether the terminal takes keyboard focus when the action runs."
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
                     "hidden": {
                       "type": "boolean",
                       "default": false,

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { FSItem } from '../FSItem';
 import { TreeDataProvider } from '../providers/TreeDataProvider';
 import { log } from '../utils';
+import { getActionItemCommands } from './actionItem';
 import { getCrudCommands } from './crud';
 import { getClipboardHistoryCommands } from './clipboardHistory';
 import { getFilterCommands } from './filter';
@@ -27,6 +28,7 @@ export function registerCommands(
     ...getFilterCommands(provider),
     ...getWorkspaceCommands(),
     ...getClipboardHistoryCommands(treeView),
+    ...getActionItemCommands(context, treeView),
   };
 
   for (let [command, callback] of Object.entries(commands)) {

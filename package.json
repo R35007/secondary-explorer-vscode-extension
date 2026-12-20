@@ -210,6 +210,11 @@
         "title": "Edit Name"
       },
       {
+        "command": "secondary-explorer.configureActionItem",
+        "category": "Secondary Explorer",
+        "title": "Configure Action Item..."
+      },
+      {
         "command": "secondary-explorer.refreshSmartRoot",
         "category": "Secondary Explorer",
         "title": "Refresh Smart Folder",
@@ -331,6 +336,12 @@
         "category": "Secondary Explorer",
         "title": "Open in Integrated Terminal",
         "icon": "$(terminal)"
+      },
+      {
+        "command": "secondary-explorer.runActionItem",
+        "category": "Secondary Explorer",
+        "title": "Run Action",
+        "icon": "$(play)"
       },
       {
         "command": "secondary-explorer.openFolderInNewWindow",
@@ -743,6 +754,238 @@
                       "${folderIndex + 1}. ${name}"
                     ],
                     "markdownDescription": "How nested folders of this group are labelled in the tree. Only the label changes; folders are never renamed. Leave unset to show the folder name. Not applied to the group itself. Variables: `dirname` (parent folder name), `name` (folder name), `folderIndex` (position among the sibling folders, from 0) and `depth` (from 0). File-only variables (`ext`, `dotExt`, `fileIndex`) are empty. A pattern that fails or is empty falls back to the folder name."
+                  },
+                  "actionItem": {
+                    "markdownDescription": "Shows a play icon on matching items that runs a command in the terminal. Give one action object or an array of them (the icon then asks which one to run). `command`, `args`, `cwd`, `env`, `envFile` and `terminalName` accept variables: `${filePath}`, `${fileName}`, `${fileBaseName}`, `${fileExt}`, `${fileRelativePath}`, `${fileWorkspaceRelativePath}` (file items only), `${folderPath}`, `${folderName}`, `${folderRelativePath}`, `${folderWorkspaceRelativePath}`, `${rootPath}`, `${rootName}`, `${workspaceFolder}`, `${workspaceFolderName}`, `${workspaceFolderBasename}`, `${userHome}`, `${pathSeparator}` and `${env:NAME}`. Actions run with the permissions of your terminal, so only add commands you trust.",
+                    "examples": [
+                      {
+                        "name": "Run Jest test",
+                        "command": "npx jest",
+                        "args": [
+                          "--config",
+                          "libs/core/jest.config.ts",
+                          "--runTestsByPath",
+                          "${filePath}"
+                        ],
+                        "target": "file",
+                        "include": [
+                          "*.test.ts",
+                          "*.test.tsx"
+                        ],
+                        "cwd": "${rootPath}",
+                        "terminal": "reuse",
+                        "terminalName": "Jest"
+                      }
+                    ],
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "command"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "markdownDescription": "Label shown when several actions apply to one item. Defaults to the command."
+                          },
+                          "command": {
+                            "type": "string",
+                            "examples": [
+                              "node ${fileName}",
+                              "npm run build",
+                              "python ${filePath}"
+                            ],
+                            "markdownDescription": "The command to run, for example `node ${fileName}`. Variables are replaced and quoted for the terminal shell."
+                          },
+                          "args": {
+                            "type": "array",
+                            "items": {
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean"
+                              ]
+                            },
+                            "markdownDescription": "Extra arguments added after the command. Each one accepts variables and is quoted for the terminal shell."
+                          },
+                          "target": {
+                            "type": "string",
+                            "enum": [
+                              "file",
+                              "folder",
+                              "both"
+                            ],
+                            "default": "file",
+                            "markdownDescription": "Which items get the play icon. A root folder counts as a folder and a root file as a file."
+                          },
+                          "include": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "markdownDescription": "Glob patterns, relative to the path, that an item must match to get the icon. Applies to nested items; the root folder itself is decided by `target`."
+                          },
+                          "exclude": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "markdownDescription": "Glob patterns, relative to the path, of items that must not get the icon."
+                          },
+                          "cwd": {
+                            "type": "string",
+                            "examples": [
+                              "${workspaceFolder}",
+                              "${folderPath}",
+                              "${rootPath}"
+                            ],
+                            "markdownDescription": "Working directory of the terminal. Accepts variables such as `${workspaceFolder}`; a relative path resolves against `${workspaceFolder}`. Defaults to `${folderPath}`."
+                          },
+                          "env": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean"
+                              ]
+                            },
+                            "markdownDescription": "Environment variables for the terminal. Values accept variables."
+                          },
+                          "envFile": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "markdownDescription": "`.env` files whose variables are added to the terminal environment. Values in `env` win."
+                          },
+                          "terminal": {
+                            "type": "string",
+                            "enum": [
+                              "new",
+                              "reuse"
+                            ],
+                            "default": "new",
+                            "markdownDescription": "`new` opens a new terminal on every run. `reuse` runs in a terminal that this action opened earlier with the same name, working directory and environment."
+                          },
+                          "terminalName": {
+                            "type": "string",
+                            "markdownDescription": "Terminal tab name. Accepts variables. Defaults to `name`, then `command`."
+                          },
+                          "focus": {
+                            "type": "boolean",
+                            "default": true,
+                            "markdownDescription": "Whether the terminal takes keyboard focus when the action runs."
+                          }
+                        }
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "command"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "markdownDescription": "Label shown when several actions apply to one item. Defaults to the command."
+                            },
+                            "command": {
+                              "type": "string",
+                              "examples": [
+                                "node ${fileName}",
+                                "npm run build",
+                                "python ${filePath}"
+                              ],
+                              "markdownDescription": "The command to run, for example `node ${fileName}`. Variables are replaced and quoted for the terminal shell."
+                            },
+                            "args": {
+                              "type": "array",
+                              "items": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "boolean"
+                                ]
+                              },
+                              "markdownDescription": "Extra arguments added after the command. Each one accepts variables and is quoted for the terminal shell."
+                            },
+                            "target": {
+                              "type": "string",
+                              "enum": [
+                                "file",
+                                "folder",
+                                "both"
+                              ],
+                              "default": "file",
+                              "markdownDescription": "Which items get the play icon. A root folder counts as a folder and a root file as a file."
+                            },
+                            "include": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "markdownDescription": "Glob patterns, relative to the path, that an item must match to get the icon. Applies to nested items; the root folder itself is decided by `target`."
+                            },
+                            "exclude": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "markdownDescription": "Glob patterns, relative to the path, of items that must not get the icon."
+                            },
+                            "cwd": {
+                              "type": "string",
+                              "examples": [
+                                "${workspaceFolder}",
+                                "${folderPath}",
+                                "${rootPath}"
+                              ],
+                              "markdownDescription": "Working directory of the terminal. Accepts variables such as `${workspaceFolder}`; a relative path resolves against `${workspaceFolder}`. Defaults to `${folderPath}`."
+                            },
+                            "env": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "boolean"
+                                ]
+                              },
+                              "markdownDescription": "Environment variables for the terminal. Values accept variables."
+                            },
+                            "envFile": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "markdownDescription": "`.env` files whose variables are added to the terminal environment. Values in `env` win."
+                            },
+                            "terminal": {
+                              "type": "string",
+                              "enum": [
+                                "new",
+                                "reuse"
+                              ],
+                              "default": "new",
+                              "markdownDescription": "`new` opens a new terminal on every run. `reuse` runs in a terminal that this action opened earlier with the same name, working directory and environment."
+                            },
+                            "terminalName": {
+                              "type": "string",
+                              "markdownDescription": "Terminal tab name. Accepts variables. Defaults to `name`, then `command`."
+                            },
+                            "focus": {
+                              "type": "boolean",
+                              "default": true,
+                              "markdownDescription": "Whether the terminal takes keyboard focus when the action runs."
+                            }
+                          }
+                        }
+                      }
+                    ]
                   },
                   "hidden": {
                     "type": "boolean",
@@ -2026,6 +2269,10 @@
           "when": "false"
         },
         {
+          "command": "secondary-explorer.configureActionItem",
+          "when": "false"
+        },
+        {
           "command": "secondary-explorer.updateInvalidPath",
           "when": "false"
         },
@@ -2063,6 +2310,10 @@
         },
         {
           "command": "secondary-explorer.openInTerminal",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.runActionItem",
           "when": "false"
         },
         {
@@ -2298,6 +2549,16 @@
       ],
       "view/item/context": [
         {
+          "command": "secondary-explorer.runActionItem",
+          "when": "view == secondaryExplorerView && viewItem =~ /\\.action$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "secondary-explorer.runActionItem",
+          "when": "view == secondaryExplorerView && viewItem =~ /\\.action$/",
+          "group": "3_open@0"
+        },
+        {
           "command": "secondary-explorer.loadSavedWorkspace",
           "when": "view == secondaryExplorerWorkspacesView && viewItem =~ /^savedWorkspace/",
           "group": "inline@0"
@@ -2484,162 +2745,167 @@
         },
         {
           "command": "secondary-explorer.switchWorktree",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(worktreeRoot|gitReposRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(worktreeRoot|gitReposRoot)(\\.action)?$/",
           "group": "inline@0"
         },
         {
           "command": "secondary-explorer.switchGitRepo",
-          "when": "view == secondaryExplorerView && viewItem == gitReposRoot",
+          "when": "view == secondaryExplorerView && viewItem =~ /^gitReposRoot(\\.action)?$/",
           "group": "inline@0"
         },
         {
           "command": "secondary-explorer.switchWorktree",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(worktreeRoot|gitReposRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(worktreeRoot|gitReposRoot)(\\.action)?$/",
           "group": "navigation@0"
         },
         {
           "command": "secondary-explorer.switchGitRepo",
-          "when": "view == secondaryExplorerView && viewItem == gitReposRoot",
+          "when": "view == secondaryExplorerView && viewItem =~ /^gitReposRoot(\\.action)?$/",
           "group": "navigation@0"
         },
         {
           "command": "secondary-explorer.editFilteredFolder",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|filteredRoot|worktreeRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|filteredRoot|worktreeRoot)(\\.action)?$/",
           "group": "inline@1"
         },
         {
           "command": "secondary-explorer.openToTheSide",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(rootFile|file)(\\.workspace)?$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(rootFile|file)(\\.workspace)?(\\.action)?$/",
           "group": "0_navigation@8"
         },
         {
           "command": "secondary-explorer.openWorkspaceInCurrentWindow",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(rootFile|file)(\\.workspace)?$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(rootFile|file)(\\.workspace)?(\\.action)?$/",
           "group": "3_open@1"
         },
         {
           "command": "secondary-explorer.revealInFileExplorer",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "2_reveal@1"
         },
         {
           "command": "secondary-explorer.revealInExplorerView",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "2_reveal@2"
         },
         {
           "command": "secondary-explorer.openWorkspaceInCurrentWindow",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|filteredRoot|worktreeRoot|gitReposRoot|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|filteredRoot|worktreeRoot|gitReposRoot|folder)(\\.action)?$/",
           "group": "3_open@1"
         },
         {
           "command": "secondary-explorer.openInTerminal",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "3_open@3"
         },
         {
           "command": "secondary-explorer.openFolderInNewWindow",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file\\.workspace)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file\\.workspace)(\\.action)?$/",
           "group": "inline@2"
         },
         {
           "command": "secondary-explorer.addSelectedToWorkspace",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "3_open@2"
         },
         {
           "command": "secondary-explorer.openInSecondaryExplorer",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "1_secondaryExplorer@1"
         },
         {
           "command": "secondary-explorer.addToSecondaryExplorer",
-          "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
+          "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?(\\.action)?$/ || viewItem =~ /^folder(\\.action)?$/)",
           "group": "1_secondaryExplorer@2"
         },
         {
           "command": "secondary-explorer.createFile",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "navigation@1"
         },
         {
           "command": "secondary-explorer.createFolder",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "navigation@2"
         },
         {
           "command": "secondary-explorer.cutEntry",
-          "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
+          "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?(\\.action)?$/ || viewItem =~ /^folder(\\.action)?$/)",
           "group": "4_clipboard@1"
         },
         {
           "command": "secondary-explorer.copyEntry",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "4_clipboard@2"
         },
         {
           "command": "secondary-explorer.pasteEntry",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "4_clipboard@3"
         },
         {
           "command": "secondary-explorer.copyPath",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "5_copy@1"
         },
         {
           "command": "secondary-explorer.copyRelativePath",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "5_copy@2"
         },
         {
           "command": "secondary-explorer.copyToWorkspaceRoot",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "5_copy@3"
         },
         {
           "command": "secondary-explorer.moveToWorkspaceRoot",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "5_copy@4"
         },
         {
           "command": "secondary-explorer.showProperties",
-          "when": "view == secondaryExplorerView && secondaryExplorer.hasPropertiesExtension &&                     !listMultiSelection && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && secondaryExplorer.hasPropertiesExtension &&                     !listMultiSelection && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "8_properties@1"
         },
         {
           "command": "secondary-explorer.toggleViewMode",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot)(\\.action)?$/",
           "group": "6_view@1"
         },
         {
           "command": "secondary-explorer.toggleEmptyDirectories",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot)(\\.action)?$/",
           "group": "6_view@2"
         },
         {
           "command": "secondary-explorer.editRootName",
-          "when": "view == secondaryExplorerView &&                     !listMultiSelection && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot)$/",
+          "when": "view == secondaryExplorerView &&                     !listMultiSelection && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot)(\\.action)?$/",
           "group": "7_editing@1"
         },
         {
+          "command": "secondary-explorer.configureActionItem",
+          "when": "view == secondaryExplorerView && !listMultiSelection && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot)(\\.action)?$/",
+          "group": "7_editing@2"
+        },
+        {
           "command": "secondary-explorer.renameEntry",
-          "when": "view == secondaryExplorerView && !listMultiSelection && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
+          "when": "view == secondaryExplorerView && !listMultiSelection && (viewItem =~ /^file(\\.workspace)?(\\.action)?$/ || viewItem =~ /^folder(\\.action)?$/)",
           "group": "7_editing@1"
         },
         {
           "command": "secondary-explorer.bulkRenameEntry",
-          "when": "view == secondaryExplorerView && listMultiSelection && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
+          "when": "view == secondaryExplorerView && listMultiSelection && (viewItem =~ /^file(\\.workspace)?(\\.action)?$/ || viewItem =~ /^folder(\\.action)?$/)",
           "group": "7_editing@1"
         },
         {
           "command": "secondary-explorer.deleteEntry",
-          "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
+          "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?(\\.action)?$/ || viewItem =~ /^folder(\\.action)?$/)",
           "group": "7_editing@2"
         },
         {
           "command": "secondary-explorer.excludeSelected",
-          "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?$/ || viewItem == folder)",
+          "when": "view == secondaryExplorerView && (viewItem =~ /^file(\\.workspace)?(\\.action)?$/ || viewItem =~ /^folder(\\.action)?$/)",
           "group": "7_editing@3"
         },
         {
@@ -2654,22 +2920,22 @@
         },
         {
           "command": "secondary-explorer.editPathTags",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot|file(\\.workspace)?|folder)(\\.action)?$/",
           "group": "7_editing@4"
         },
         {
           "command": "secondary-explorer.changeRootIcon",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot)(\\.action)?$/",
           "group": "7_editing@5"
         },
         {
           "command": "secondary-explorer.hidePath",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot|invalidRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot|invalidRoot)(\\.action)?$/",
           "group": "7_editing@6"
         },
         {
           "command": "secondary-explorer.removePath",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot|invalidRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot|invalidRoot)(\\.action)?$/",
           "group": "7_editing@7"
         },
         {
