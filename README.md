@@ -93,7 +93,7 @@ are reported before anything is renamed.
 
 You can start in any of these ways:
 
-1. Use `Add File/Folder to Secondary Explorer...` from the view title.
+1. Use `Add Folder to Secondary Explorer...` from the view title.
 2. Right-click a file or folder in the native Explorer and choose `Add to Secondary Explorer`.
 3. Use the same `Add to Secondary Explorer` action from the editor title.
 

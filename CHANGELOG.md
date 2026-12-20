@@ -4,6 +4,16 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [23.0.0] - 2026-12-20
+
+### Added
+
+- **Open Folder...** is the first item in the view title's `...` menu. It browses for a folder and opens it like **Open in Secondary Explorer**, without opening a new window.
+
+### Changed
+
+- **Add File/Folder to Secondary Explorer...** is now **Add Folder to Secondary Explorer...**.
+
 ## [22.0.0] - 2026-12-18
 
 ### Added

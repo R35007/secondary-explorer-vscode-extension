@@ -121,6 +121,22 @@ export function getWorkspaceCommands() {
     }
   };
 
+  /** Browses for a folder, then opens it like "Open in Secondary Explorer". */
+  const openFolder = async () => {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFolders: true,
+      canSelectFiles: false,
+      canSelectMany: false,
+      openLabel: 'Open Folder',
+      defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(process.env.HOME || process.env.USERPROFILE || ''),
+    });
+    if (!picked?.[0]) {
+      log('Cancelled');
+      return;
+    }
+    await openInSecondaryExplorer(picked[0]);
+  };
+
   const renameSavedWorkspace = async (given?: SavedWorkspace) => {
     const workspace = await pickWorkspace('Select a saved workspace to rename', given);
     if (!workspace) return;
@@ -444,6 +460,7 @@ export function getWorkspaceCommands() {
     [Commands.UpdateSavedWorkspace]: updateSavedWorkspace,
     [Commands.LoadSavedWorkspace]: loadSavedWorkspace,
     [Commands.OpenInSecondaryExplorer]: openInSecondaryExplorer,
+    [Commands.OpenFolder]: openFolder,
     [Commands.OpenSavedWorkspaceInCurrentWindow]: openSavedWorkspaceInCurrentWindow,
     [Commands.OpenSavedWorkspaceInNewWindow]: openSavedWorkspaceInNewWindow,
     [Commands.RenameSavedWorkspace]: renameSavedWorkspace,

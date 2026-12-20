@@ -11,6 +11,7 @@ export enum Commands {
   AddSmartFolder = 'secondary-explorer.addSmartFolder',
   AddToSecondaryExplorer = 'secondary-explorer.addToSecondaryExplorer',
   OpenInSecondaryExplorer = 'secondary-explorer.openInSecondaryExplorer',
+  OpenFolder = 'secondary-explorer.openFolder',
   AddSelectedToWorkspace = 'secondary-explorer.addSelectedToWorkspace',
   RemovePath = 'secondary-explorer.removePath',
   HidePath = 'secondary-explorer.hidePath',

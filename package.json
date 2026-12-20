@@ -2,7 +2,7 @@
   "name": "secondary-explorer",
   "displayName": "Secondary Explorer",
   "description": "Adds a secondary explorer view to manage files and folders outside the default workspace explorer.",
-  "version": "22.0.0",
+  "version": "23.0.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
@@ -437,7 +437,7 @@
       {
         "command": "secondary-explorer.pickAndAddToSecondaryExplorer",
         "category": "Secondary Explorer",
-        "title": "Add File/Folder to Secondary Explorer...",
+        "title": "Add Folder to Secondary Explorer...",
         "icon": "$(add)"
       },
       {
@@ -457,6 +457,12 @@
         "category": "Secondary Explorer",
         "title": "Open in Secondary Explorer",
         "icon": "$(root-folder)"
+      },
+      {
+        "command": "secondary-explorer.openFolder",
+        "category": "Secondary Explorer",
+        "title": "Open Folder...",
+        "icon": "$(folder-opened)"
       },
       {
         "command": "secondary-explorer.groupByTags",
@@ -1887,14 +1893,19 @@
           "group": "navigation@6"
         },
         {
-          "command": "secondary-explorer.pickAndAddToSecondaryExplorer",
+          "command": "secondary-explorer.openFolder",
           "when": "view == secondaryExplorerView",
           "group": "1_add@1"
         },
         {
-          "command": "secondary-explorer.addSmartFolder",
+          "command": "secondary-explorer.pickAndAddToSecondaryExplorer",
           "when": "view == secondaryExplorerView",
           "group": "1_add@2"
+        },
+        {
+          "command": "secondary-explorer.addSmartFolder",
+          "when": "view == secondaryExplorerView",
+          "group": "1_add@3"
         },
         {
           "command": "secondary-explorer.groupByTags",
