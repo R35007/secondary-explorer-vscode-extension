@@ -14,7 +14,8 @@ export type SmartKind =
   | 'recentlyCreated'
   | 'olderThan'
   | 'missingCompanion'
-  | 'topContributors';
+  | 'topContributors'
+  | 'clipboardHistory';
 
 export const SMART_KINDS: readonly SmartKind[] = [
   'recentlyModified',
@@ -28,11 +29,13 @@ export const SMART_KINDS: readonly SmartKind[] = [
   'olderThan',
   'missingCompanion',
   'topContributors',
+  'clipboardHistory',
 ];
 
 export type SmartConfig =
   | { kind: 'recentlyModified'; since?: string; limit?: number }
   | { kind: 'recentlyOpened'; limit?: number }
+  | { kind: 'clipboardHistory'; limit?: number }
   | { kind: 'gitUnStagedChanges' }
   | { kind: 'gitStagedChanges' }
   | { kind: 'gitConflicts' }
@@ -66,6 +69,7 @@ export interface CompanionTemplate {
 export type ResolvedSmart =
   | { kind: 'recentlyModified'; sinceMs: number; sinceLabel: string; limit: number }
   | { kind: 'recentlyOpened'; limit: number }
+  | { kind: 'clipboardHistory'; limit: number }
   | { kind: 'gitUnStagedChanges' }
   | { kind: 'gitStagedChanges' }
   | { kind: 'gitConflicts' }
@@ -126,8 +130,17 @@ export interface ContributorsResult {
   rangeLabel: string;
 }
 
+/** One copied text kept by the Clipboard History smart folder. */
+export interface ClipboardEntry {
+  id: string;
+  text: string;
+  copiedAt: number;
+  /** Name with extension of the file whose whole content was copied. */
+  source?: string;
+}
+
 export type QueryOutcome =
-  | { status: 'ok'; results: SmartResult[]; truncated: boolean; notes: string[]; contributors?: ContributorsResult }
+  | { status: 'ok'; results: SmartResult[]; truncated: boolean; notes: string[]; contributors?: ContributorsResult; clipboard?: ClipboardEntry[] }
   | { status: 'unavailable'; reason: string }
   | { status: 'aborted' };
 
@@ -163,6 +176,7 @@ export interface ContentMatcher {
 
 export interface SmartDeps {
   recentFiles(): string[];
+  clipboardHistory(): ClipboardEntry[];
   git: GitProvider;
   content: ContentMatcher;
   now(): number;

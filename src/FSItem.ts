@@ -10,13 +10,14 @@ import type { CommitInfo, Contributor } from './smart/contributors';
 import type { ChangedFile } from './smart/gitLog';
 import { describeSmart, smartKindIcon } from './smart/parse';
 import { relativeTo } from './smart/pathUtil';
-import type { ResolvedSmart } from './smart/types';
+import type { ClipboardEntry, ResolvedSmart } from './smart/types';
 import { Tags } from './Tags';
 import { getFormattedPatternPaths, getSeparators, log, normalizePath, pathKey } from './utils';
 import { describeItem, formatSize, ItemDetails, ItemsSortBy, resolveCreatedMs } from './utils/details';
 import { isCodeWorkspaceFile } from './utils/codeWorkspace';
 import { getEmojiAssetUri } from './utils/emoji';
 import { readCurrentBranch } from './utils/worktree';
+import { clipboardLabel, countLines, formatCopiedAge } from './utils/clipboardHistory';
 import { buildDisplayVars, DisplayPosition, evaluateDisplayName, hasDisplayName } from './utils/displayName';
 
 const reportedDisplayErrors = new Set<string>();
@@ -27,7 +28,8 @@ export type VirtualRow =
   | { kind: 'commitFile'; repoRoot: string; commit: CommitInfo; file: ChangedFile }
   /** A folder inside a commit's file tree; `files` are all the files of the commit and `dir` ends with `/`. */
   | { kind: 'commitFolder'; repoRoot: string; commit: CommitInfo; files: ChangedFile[]; dir: string }
-  | { kind: 'showMore'; repoRoot: string; contributor: Contributor; remaining: number };
+  | { kind: 'showMore'; repoRoot: string; contributor: Contributor; remaining: number }
+  | { kind: 'clipboardEntry'; id: string; text: string };
 
 const CHANGE_STATUS_LABELS: Record<string, string> = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', C: 'Copied', T: 'Type changed' };
 
@@ -385,7 +387,7 @@ export class FSItem extends vscode.TreeItem {
     item.smartKey = root.smartKey;
     item.smart = root.smart;
     item.smartError = root.smartError;
-    item.contextValue = 'smartRoot';
+    item.contextValue = root.smart?.kind === 'clipboardHistory' ? 'smartClipboardRoot' : 'smartRoot';
     // A folder URI would add folder decorations and make the root look like a physical folder
     item.resourceUri = undefined;
     item.tooltip = root.tooltip || `${root.name}${summary ? `\n${summary}` : ''}`;
@@ -519,6 +521,30 @@ export class FSItem extends vscode.TreeItem {
     item.iconPath = new vscode.ThemeIcon('ellipsis');
     item.tooltip = `Show more commits by ${contributorLabel(contributor)}`;
     item.command = { command: Commands.ShowMoreCommits, title: 'Show More Commits', arguments: [item] };
+    return item;
+  }
+
+  /** Builds a row of a Clipboard History folder; clicking it pastes the text. */
+  static createClipboardEntry(entry: ClipboardEntry, parent: FSItem): FSItem {
+    const label = entry.source ?? clipboardLabel(entry.text);
+    const item = FSItem.createVirtual(
+      { kind: 'clipboardEntry', id: entry.id, text: entry.text },
+      label,
+      parent,
+      `cb:${entry.id}`,
+      vscode.TreeItemCollapsibleState.None,
+    );
+    const lines = countLines(entry.text);
+    const age = formatCopiedAge(entry.copiedAt, Date.now());
+    item.contextValue = 'clipboardEntry';
+    item.iconPath = new vscode.ThemeIcon(entry.source ? 'file' : 'note');
+    item.description = lines > 1 ? `${age} \u00b7 ${plural(lines, 'line')}` : age;
+    const preview = entry.text.length > 1000 ? `${entry.text.slice(0, 1000)}\u2026` : entry.text;
+    item.tooltip = entry.source ? `${entry.source}\n\n${preview}` : preview;
+    item.accessibilityInformation = {
+      label: `${entry.source ? `File ${label}` : label}, copied ${age}${lines > 1 ? `, ${plural(lines, 'line')}` : ''}`,
+    };
+    item.command = { command: Commands.PasteClipboardEntry, title: 'Paste at Cursor', arguments: [item] };
     return item;
   }
 

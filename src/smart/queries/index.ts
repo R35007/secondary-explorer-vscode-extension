@@ -1,4 +1,5 @@
-import { ResolvedSmart, SmartDeps, SmartKind, SmartQuery, SmartRoot, QueryContext, QueryOutcome } from '../types';
+import { SmartDeps, SmartKind, SmartQuery, SmartRoot, QueryContext, QueryOutcome, ResolvedSmart } from '../types';
+import { clipboardHistoryQuery } from './clipboardHistory';
 import { containsQuery } from './contains';
 import { gitConflictsQuery, gitStagedChangesQuery, gitUnStagedChangesQuery } from './git';
 import { largerThanQuery } from './largerThan';
@@ -22,6 +23,7 @@ const registry: { [K in SmartKind]: SmartQuery<K> } = {
   olderThan: olderThanQuery,
   missingCompanion: missingCompanionQuery,
   topContributors: topContributorsQuery,
+  clipboardHistory: clipboardHistoryQuery,
 };
 
 export function runSmartQuery(root: SmartRoot, cfg: ResolvedSmart, deps: SmartDeps, ctx: QueryContext): Promise<QueryOutcome> {

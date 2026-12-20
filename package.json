@@ -2,7 +2,7 @@
   "name": "secondary-explorer",
   "displayName": "Secondary Explorer",
   "description": "Adds a secondary explorer view to manage files and folders outside the default workspace explorer.",
-  "version": "23.1.0",
+  "version": "24.0.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
@@ -241,6 +241,42 @@
         "command": "secondary-explorer.excludeContributor",
         "category": "Secondary Explorer",
         "title": "Exclude Contributor"
+      },
+      {
+        "command": "secondary-explorer.pasteClipboardEntry",
+        "category": "Secondary Explorer",
+        "title": "Paste at Cursor",
+        "icon": "$(insert)"
+      },
+      {
+        "command": "secondary-explorer.copyClipboardEntry",
+        "category": "Secondary Explorer",
+        "title": "Copy Again",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "secondary-explorer.deleteClipboardEntry",
+        "category": "Secondary Explorer",
+        "title": "Delete Copied Text",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "secondary-explorer.clearClipboardHistory",
+        "category": "Secondary Explorer",
+        "title": "Clear Clipboard History",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "secondary-explorer.pauseClipboardCapture",
+        "category": "Secondary Explorer",
+        "title": "Pause Clipboard Capture",
+        "icon": "$(debug-pause)"
+      },
+      {
+        "command": "secondary-explorer.resumeClipboardCapture",
+        "category": "Secondary Explorer",
+        "title": "Resume Clipboard Capture",
+        "icon": "$(play)"
       },
       {
         "command": "secondary-explorer.searchFiles",
@@ -891,6 +927,27 @@
                       },
                       {
                         "type": "object",
+                        "title": "Clipboard history",
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "clipboardHistory",
+                            "description": "Text you copied, most recent first. Click an item to paste it at the cursor. `basePath` is not needed. Copied text is stored unencrypted in the extension's storage."
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 50,
+                            "description": "Maximum number of copied items to keep. Defaults to 50."
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
                         "title": "Git: unstaged changes",
                         "required": [
                           "kind"
@@ -1236,6 +1293,13 @@
                         "label": "Recently opened",
                         "body": {
                           "kind": "recentlyOpened",
+                          "limit": 50
+                        }
+                      },
+                      {
+                        "label": "Clipboard history",
+                        "body": {
+                          "kind": "clipboardHistory",
                           "limit": 50
                         }
                       },
@@ -1786,6 +1850,18 @@
           "when": "false"
         },
         {
+          "command": "secondary-explorer.pasteClipboardEntry",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.copyClipboardEntry",
+          "when": "false"
+        },
+        {
+          "command": "secondary-explorer.deleteClipboardEntry",
+          "when": "false"
+        },
+        {
           "command": "secondary-explorer.excludeContributor",
           "when": "false"
         },
@@ -2332,6 +2408,61 @@
           "group": "navigation@1"
         },
         {
+          "command": "secondary-explorer.pasteClipboardEntry",
+          "when": "view == secondaryExplorerView && viewItem == clipboardEntry",
+          "group": "navigation@1"
+        },
+        {
+          "command": "secondary-explorer.copyClipboardEntry",
+          "when": "view == secondaryExplorerView && viewItem == clipboardEntry",
+          "group": "inline@1"
+        },
+        {
+          "command": "secondary-explorer.deleteClipboardEntry",
+          "when": "view == secondaryExplorerView && viewItem == clipboardEntry",
+          "group": "inline@2"
+        },
+        {
+          "command": "secondary-explorer.copyClipboardEntry",
+          "when": "view == secondaryExplorerView && viewItem == clipboardEntry",
+          "group": "1_copy@1"
+        },
+        {
+          "command": "secondary-explorer.deleteClipboardEntry",
+          "when": "view == secondaryExplorerView && viewItem == clipboardEntry",
+          "group": "7_editing@1"
+        },
+        {
+          "command": "secondary-explorer.clearClipboardHistory",
+          "when": "view == secondaryExplorerView && viewItem == smartClipboardRoot",
+          "group": "inline@1"
+        },
+        {
+          "command": "secondary-explorer.pauseClipboardCapture",
+          "when": "view == secondaryExplorerView && viewItem == smartClipboardRoot && !secondaryExplorer.clipboardPaused",
+          "group": "inline@2"
+        },
+        {
+          "command": "secondary-explorer.resumeClipboardCapture",
+          "when": "view == secondaryExplorerView && viewItem == smartClipboardRoot && secondaryExplorer.clipboardPaused",
+          "group": "inline@2"
+        },
+        {
+          "command": "secondary-explorer.clearClipboardHistory",
+          "when": "view == secondaryExplorerView && viewItem == smartClipboardRoot",
+          "group": "navigation@1"
+        },
+        {
+          "command": "secondary-explorer.pauseClipboardCapture",
+          "when": "view == secondaryExplorerView && viewItem == smartClipboardRoot && !secondaryExplorer.clipboardPaused",
+          "group": "navigation@2"
+        },
+        {
+          "command": "secondary-explorer.resumeClipboardCapture",
+          "when": "view == secondaryExplorerView && viewItem == smartClipboardRoot && secondaryExplorer.clipboardPaused",
+          "group": "navigation@2"
+        },
+        {
           "command": "secondary-explorer.editSmartFolder",
           "when": "view == secondaryExplorerView && viewItem == smartRoot",
           "group": "inline@1"
@@ -2523,22 +2654,22 @@
         },
         {
           "command": "secondary-explorer.editPathTags",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|file(\\.workspace)?|folder)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot|file(\\.workspace)?|folder)$/",
           "group": "7_editing@4"
         },
         {
           "command": "secondary-explorer.changeRootIcon",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot)$/",
           "group": "7_editing@5"
         },
         {
           "command": "secondary-explorer.hidePath",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|invalidRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot|invalidRoot)$/",
           "group": "7_editing@6"
         },
         {
           "command": "secondary-explorer.removePath",
-          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|invalidRoot)$/",
+          "when": "view == secondaryExplorerView && viewItem =~ /^(root|rootFile(\\.workspace)?|filteredRoot|worktreeRoot|gitReposRoot|smartRoot|smartClipboardRoot|invalidRoot)$/",
           "group": "7_editing@7"
         },
         {

@@ -194,6 +194,7 @@ Add a `smart` property to a path to show files that match a query instead of fol
 | `gitConflicts`       | Files with unresolved merge conflicts   | none                                                      |
 | `missingCompanion`   | Source files without a companion file   | `source`, `companion`, `limit`                            |
 | `topContributors`    | Contributors with the most commits      | `level`, `timeline`, `messagePattern`, `merges`, `branch` |
+| `clipboardHistory`   | Text you copied (see below)             | `limit` (50)                                              |
 | `gitRepos`           | Switchable Git repositories (see below) | `gitBaseFolders`, `maxDepth`                              |
 
 ```jsonc
@@ -214,6 +215,20 @@ Add a `smart` property to a path to show files that match a query instead of fol
 - `recentlyCreated` falls back to an approximate time when the platform has no creation time.
 - `respectGitignore` (on `recentlyCreated`, `olderThan` and `missingCompanion`) skips files ignored by `.gitignore`.
 - `missingCompanion` checks the same folder. `{name}` is the file name without its last extension and `{ext}` is that extension.
+
+### Clipboard history
+
+A `clipboardHistory` smart folder lists the text you copied, newest first. It needs no `basePath`.
+
+- Click an item to paste it at the cursor of the editor. Every selection is replaced. With no editable editor, the text is copied to the clipboard instead.
+- Use the copy icon to copy an item again and the trash icon to delete it. The icon in the folder row clears the whole history. The pause icon stops and resumes capturing.
+- Text is read from the clipboard about once a second while the window is focused, so very quick copies in a row can be missed. Empty text and text over 100,000 characters are skipped.
+- Capture only runs while a clipboard history folder is configured. The history is shared by all windows and workspaces, and `limit` (the largest one when there are several folders) is how many items are kept.
+- **Privacy:** copied text, including anything sensitive such as passwords or tokens, is stored unencrypted in the extension's storage. Pause capturing before copying secrets, or delete the item afterwards.
+
+```jsonc
+{ "name": "Clipboard History", "smart": { "kind": "clipboardHistory", "limit": 100 } }
+```
 
 ### Top contributors
 

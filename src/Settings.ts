@@ -1,4 +1,5 @@
 import fsx from 'fs-extra';
+import os from 'os';
 import path from 'path';
 import * as vscode from 'vscode';
 import { DEFAULT_UNDO_DEPTH, defaultExclude, defaultInclude, MAX_UNDO_DEPTH } from './constants';
@@ -386,9 +387,14 @@ export class Settings {
         }
         const { tags: _legacyTags, smart: rawSmart, id: rawId, worktree: _legacyWorktree, ...pathProps } = p as UserPaths & { tags?: unknown; worktree?: unknown };
         const smartKey = smartKeys.get(index);
+        // A clipboard history has no folder, but a root still needs an existing base path
+        const isClipboardHistory = (rawSmart as { kind?: unknown } | undefined)?.kind === 'clipboardHistory';
         const [variable, folderName] = extractVariableAndValue(p.basePath || '${workspaceFolder}') || [];
-        const interpolatedPath = interpolate(variable?.replace(/\\/g, '/') || '${workspaceFolder}', interpolateObject);
-        const resolvedBasePath = normalizePath(path.resolve(interpolateObject.workspaceFolder, interpolatedPath)); // resolve with workspace folder to support multiple folders
+        const resolvedBasePath = isClipboardHistory
+          ? normalizePath(os.homedir())
+          : normalizePath(
+              path.resolve(interpolateObject.workspaceFolder, interpolate(variable?.replace(/\\/g, '/') || '${workspaceFolder}', interpolateObject)),
+            ); // resolve with workspace folder to support multiple folders
         // a smart root scans a folder, so a file base path falls back to its parent folder
         const basePath =
           fsx.statSync(resolvedBasePath).isFile() && (smartKey || Settings.addFoldersOnly) ? path.dirname(resolvedBasePath) : resolvedBasePath;

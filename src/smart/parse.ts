@@ -3,18 +3,18 @@ import { isCaseInsensitiveFileSystem } from '../constants';
 import { isSafeBranch } from './gitLog';
 import { DEFAULT_TIMELINE, TIMELINE_IDS, timelineLabel } from './timeline';
 import {
-  CompanionTemplate,
-  DEFAULT_COMMIT_PAGE_SIZE,
-  DEFAULT_CONTRIBUTOR_LEVEL,
-  DEFAULT_LIMIT,
-  DEFAULT_LIMIT_RECENT,
-  MAX_COMMIT_PAGE_SIZE,
-  MAX_CONTRIBUTOR_LEVEL,
-  MAX_LIMIT,
-  ParseResult,
-  ResolvedSmart,
-  SMART_KINDS,
-  SmartKind,
+    CompanionTemplate,
+    DEFAULT_COMMIT_PAGE_SIZE,
+    DEFAULT_CONTRIBUTOR_LEVEL,
+    DEFAULT_LIMIT,
+    DEFAULT_LIMIT_RECENT,
+    MAX_COMMIT_PAGE_SIZE,
+    MAX_CONTRIBUTOR_LEVEL,
+    MAX_LIMIT,
+    ParseResult,
+    ResolvedSmart,
+    SMART_KINDS,
+    SmartKind,
 } from './types';
 
 const HOUR_MS = 3_600_000;
@@ -146,6 +146,9 @@ export function parseSmart(raw: unknown): ParseResult {
     case 'recentlyOpened':
       value = { kind, limit: resolveLimit(cfg.limit, DEFAULT_LIMIT, warnings) };
       break;
+    case 'clipboardHistory':
+      value = { kind, limit: resolveLimit(cfg.limit, DEFAULT_LIMIT_RECENT, warnings) };
+      break;
     case 'gitUnStagedChanges':
     case 'gitStagedChanges':
     case 'gitConflicts':
@@ -270,6 +273,7 @@ const SMART_KIND_LABELS: Record<SmartKind, string> = {
   topContributors: 'Top Contributors',
   recentlyModified: 'Recently Modified',
   recentlyOpened: 'Recently Opened',
+  clipboardHistory: 'Clipboard History',
   gitUnStagedChanges: 'Git Changes',
   gitStagedChanges: 'Git Staged Changes',
   gitConflicts: 'Git Conflicts',
@@ -284,6 +288,7 @@ const SMART_KIND_ICONS: Record<SmartKind, string> = {
   topContributors: 'organization',
   recentlyModified: 'history',
   recentlyOpened: 'go-to-file',
+  clipboardHistory: 'clippy',
   gitUnStagedChanges: 'source-control',
   gitStagedChanges: 'git-commit',
   gitConflicts: 'git-merge',
@@ -310,6 +315,8 @@ export function describeSmart(smart: ResolvedSmart): string {
       return `modified in last ${smart.sinceLabel} · max ${smart.limit}`;
     case 'recentlyOpened':
       return `recently opened · max ${smart.limit}`;
+    case 'clipboardHistory':
+      return `copied text · max ${smart.limit}`;
     case 'gitUnStagedChanges':
       return 'unstaged changes';
     case 'gitStagedChanges':

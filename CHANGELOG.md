@@ -4,7 +4,14 @@ All notable changes to the "secondary-explorer" extension will be documented in 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
-## [23.1.0] - 2026-12-20
+## [24.0.0] - 2026-12-20
+
+### Added
+
+- **Clipboard History** smart folder. Lists the text you copied, newest first.
+  - Click an item to paste it at the cursor. The copy icon copies it again and the trash icon deletes it. The icon on the folder clears the history, and another one pauses or resumes capturing.
+  - When the whole text of a file is copied, the item shows the file name with its extension.
+  - Needs no `basePath`. `limit` sets how many items are kept (50 by default). The history is stored unencrypted in the extension's global storage.
 
 ### Changed
 

@@ -86,6 +86,8 @@ export function registerPathWatchers(context: vscode.ExtensionContext, provider:
   // Smart roots that scan the same folder as another root share its watcher
   const watched = new Set<string>();
   parsedPaths.forEach((entry) => {
+    // A clipboard history has no folder; watching the home folder would be wasteful
+    if (entry.smart?.kind === 'clipboardHistory') return;
     const key = pathKey(entry.basePath);
     if (watched.has(key)) return;
     watched.add(key);
