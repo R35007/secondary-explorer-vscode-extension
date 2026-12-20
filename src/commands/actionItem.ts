@@ -220,7 +220,7 @@ export function getActionItemCommands(context: vscode.ExtensionContext, treeView
       });
       if (cwd === undefined) return;
 
-      const { name: _name, args: _args, include: _include, exclude: _exclude, cwd: _cwd, ...rest } = current;
+      const { name: _name, command: _command, args: _args, include: _include, exclude: _exclude, cwd: _cwd, ...rest } = current;
       const argList = splitArgs(args);
       const updated: ActionItemSetting = {
         ...(name.trim() ? { name: name.trim() } : {}),
